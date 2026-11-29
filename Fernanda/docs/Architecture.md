@@ -42,7 +42,7 @@ Everything is under `Fernanda/src/`, in the `Fernanda` namespace. Apart from `Ma
 | `core/files/` | File keys, the types Fernanda opens and imports, file IO (plain, JSON, and zip), and reading Word documents |
 | `core/git/` | The repository a vault is in, and reading what `git` prints: status, diffs, remote addresses, branch names as they're typed, and the folder Git refuses to trust |
 | `core/spell/` | Spellcheck: the dictionaries, the word rules, and the vault's word lists |
-| `core/vault/` | `Vault`, the buffer store, the vault tree model, the vault's configuration, and its `.fernanda` folder |
+| `core/vault/` | `Vault`, the buffer store and what a rescue of unsaved text reports, the vault tree model, the vault's configuration, and its `.fernanda` folder |
 | `core/writing/` | The focus timer and its rules, the writing history, and the word and character counts |
 | `models/` | One buffer class per file type, and the prime document |
 | `views/` | One view class per file type, and the parts only views use: the text editor with its selection handles and typing helpers, the find bar and the search functions behind it, and the zoom control with its state |
@@ -113,7 +113,7 @@ flowchart TD
 These rules are easy to break and expensive to rediscover.
 
 - **`destroyed` arrives from a half-dead object.** It is emitted from `~QObject`, after the derived parts are gone, so the sender can't be cast back to its type. A handler that needs to know which window died captures something that outlives it. `App` captures the window's `Vault`, not its path: the vault's folder may have moved while the window was open.
-- **A child's signals can reach a parent whose destructor has finished.** A widget deletes its children in `~QWidget`, after its own class's destructor has run, and Qt cuts a receiver's connections only in its `~QObject`, later still. So a parent's handler for a child's `destroyed` can run on an object that is no longer its own type, and reading any of its members then is undefined behavior. A parent that handles its children's `destroyed` cuts those connections in its own destructor, as `TabPaneLeaf` does with its pages.
+- **A child's signals can reach a parent whose destructor has finished.** A widget deletes its children in `~QWidget`, after its own class's destructor has run, and Qt cuts a receiver's connections only in its `~QObject`, later still. So a parent's handler for a child's `destroyed` can run on an object that is no longer its own type, and reading any of its members then is undefined behavior. A parent that handles its children's `destroyed` cuts those connections in its own destructor, as `TabPaneLeaf` does with its pages. `App` cuts the `BufferStore`'s connections to itself the same way: the store is its child, and windows torn down in `~QApplication`, after `~App`, can still make it emit.
 - **A `Vault` is disposed with `deleteLater`, never `delete`.** `destroyed` is emitted before the object's children are deleted, so the window's views and sidebar may still be alive and connected to the vault. Deferring puts the vault's deletion after the window is fully gone.
 - **The Common Vault's `Vault` is never disposed by a window closing** while it's the Common Vault. It belongs to `App`, and other windows still show its tree. When another vault is set, or none, the old one is disposed at once if no window holds it, and otherwise with its window.
 - **Buffers watch `destroyed`; views don't call back.** A buffer counts its views by connecting to each one's `destroyed`. No view destructor calls into its buffer, so teardown order doesn't matter.
@@ -246,7 +246,7 @@ The `BufferStore` keeps one buffer for each open file, keyed by the file's `Path
 
 When a buffer's last view closes, in any window, the buffer is saved. Then a text buffer is kept, undo history and all, among the most recently closed (`KEPT_CLOSED_BUFFERS`), so a file reopened, or gone back to in a tab's history, can undo what was typed before; past the limit, the oldest is freed. Any other buffer is freed at once, since undo is the only reason to keep one. A kept buffer stays in the store's map, watched and following renames and outside changes as an open one does, and leaves the list when it gains a view again or its file goes. When a vault closes for good (its window closes, or it stops being the Common Vault with no window of its own), `App` has the store free the kept buffers inside it, except those inside a vault still open: on Windows a buffer's watch holds its folder open, which would otherwise stop the vault's folder being renamed or deleted outside Fernanda after it closed.
 
-A buffer whose text can't be written then is never freed this way. It stays, shown by no view, until a later save: one whose save failed, and one whose file Git holds (see "Autosave and the watcher hold off while Git rewrites files", under Git). When its modified flag clears, by a later write or by a hold's release taking in Git's version, the store closes it as its last view's close would have, on the next turn of the event loop, since the save may be one of several in a loop over the store's buffers.
+A buffer whose text can't be written then is never freed this way. It stays, shown by no view, until a later save: one whose save failed, whose text is first copied to the rescue folder (see "Rescue copies"), and one whose file Git holds (see "Autosave and the watcher hold off while Git rewrites files", under Git). When its modified flag clears, by a later write or by a hold's release taking in Git's version, the store closes it as its last view's close would have, on the next turn of the event loop, since the save may be one of several in a loop over the store's buffers.
 
 Closing a tab does no file IO. It destroys a view, not a buffer.
 
@@ -352,8 +352,8 @@ Every save, whatever triggered it, goes through one private function in `BufferS
 | Typing | `BufferStore`: one debounce and one ceiling timer for every buffer |
 | App loses focus | `App` |
 | A window closes | `VaultWindow`, before it accepts the close: the files its views show, in it and its pop-outs |
-| Quit | `App`: every buffer, including one no window shows |
-| OS logout | `App`. Logout never delivers a close event |
+| Quit | `App`: every buffer, including one no window shows, then a rescue copy of whatever is still unsaved |
+| OS logout | `App`, as at quit. Logout never delivers a close event |
 | A buffer's last view closes | `BufferStore` |
 
 The debounce restarts on every edit and fires when typing pauses. The ceiling starts once per burst and is never restarted, so it still fires under input that never pauses. Whichever fires first saves every modified buffer. One pair for the whole app is enough: one writer types one burst at a time.
@@ -366,11 +366,23 @@ A buffer's file is always on disk. If it is missing at save time, it was deleted
 
 The same rule holds one level up: a workspace save never creates a missing vault folder.
 
-File IO takes an explicit create-folders argument at every call. Only two kinds of write pass yes: configuration and history writes, whose folders may not exist yet, and Go to File's create (`Vault::createFileAt`), which makes the folders in the path the user typed. Neither recreates a missing vault folder.
+File IO takes an explicit create-folders argument at every call. Only three kinds of write pass yes: configuration and history writes, whose folders may not exist yet; Go to File's create (`Vault::createFileAt`), which makes the folders in the path the user typed; and rescue copies, written into a folder of their own outside the vaults. None recreates a missing vault folder.
 
 ### Save failure
 
-Automatic saves log a failure and retry. A window close is the one moment a failure is both visible and still refusable: the window lists the files and stays open.
+Automatic saves log a failure and retry. A window close is the one moment a failure is both visible and still refusable: the window lists the files and asks whether to stay open, which is the default, or close with rescue copies of their unsaved text.
+
+### Rescue copies
+
+Unsaved text that can't reach its own file is copied to `Documents/Fernanda/Rescue Copies` (`AppDirs::rescueCopies`), so it isn't lost with its buffer or with the process.
+
+- **The store makes them,** since it does every buffer's IO. It's given the folder at construction, so tests give it a temporary one.
+- **When.** A window closing with copies (`BufferStore::rescue`, for the files its flush failed). Quit and logout, after the final flush (`rescueUnsaved`), which also catches a file found gone before the watcher said so, which a flush doesn't count as a failure. And on the store's own account: a last view's failed save, and any buffer with unsaved text dropped because its file went, a drive unplugged among them. Every way a buffer is dropped goes through one discard, which copies first, so no buffer with unsaved text leaves the store without a copy.
+- **A copy is what a save would write.** Each rescue writes into a new folder named for its moment. A file goes under the innermost vault folder holding it (the store's trees give the roots), at its path in that vault; a taken name gets a number.
+- **The same text is copied once.** The store keeps a hash of the bytes it last copied for each buffer. A window's close, its views' saves failing again as they close, and the quit after it all ask for the same text, and only the first writes it.
+- **A copy doesn't settle the buffer.** It stays modified and keeps retrying its own file.
+- **Who tells the user.** A rescue asked for outright is the caller's to tell: the window's question has already named the folder. The store announces its own (`rescued`), and `App` gathers them into one message on the next tick (`RescueNotice`). While quitting, and for the quit's and logout's own copies, `App` records the folders, and the files it couldn't copy, in `fernanda.json`, and shows them at the next launch.
+- **Beside the vaults, not in app data.** The uninstall notes call app data safe to remove, and uninstalling the Microsoft Store version deletes its app data. The Store version's app data is also redirected into the package's own storage, so a path named there may not be where a file manager finds it.
 
 ### Byte-faithful text
 
@@ -389,7 +401,7 @@ Change events are collected and handled together a moment later, so a Git checko
 
 For each changed path:
 
-- **Gone:** the buffer is discarded and its views close themselves, in every window.
+- **Gone:** the buffer is discarded and its views close themselves, in every window. Unsaved text is copied first (see "Rescue copies").
 - **Bytes equal to what Fernanda last wrote:** ignored. The store records a hash of each write, and compares disk against that hash, not against the live buffer, which typing may have moved on.
 - **Bytes equal to the buffer:** ignored.
 - **Anything else:** reloaded into the buffer as one undoable edit.
@@ -473,7 +485,7 @@ All of it but a vault's dictionary is JSON, read and written by stateless free f
 
 | What | File | Type | Owner |
 |---|---|---|---|
-| Known vaults, the Common Vault, session, last-used folders (new vault, import), update settings, the version whose beta warning was muted, interface language | `fernanda.json` in the app data folder | `AppConfig` | `App` |
+| Known vaults, the Common Vault, session, last-used folders (new vault, import), update settings, the version whose beta warning was muted, interface language, rescue copies made at the last exit and not yet told | `fernanda.json` in the app data folder | `AppConfig` | `App` |
 | Per-vault settings | `.fernanda/settings.json`, `.fernanda/appearance.json` | `VaultConfig` | `Vault` |
 | Window and tab layout | `.fernanda/workspace.json` | `WorkspaceFile` | `VaultWindow` |
 | A vault's dictionary | `.fernanda/dictionary.txt`, one word per line | `WordList` | `Vault` |
@@ -678,7 +690,7 @@ Every user-facing string is wrapped in `tr()` where it is used, in a class with 
 - **The catalogs are embedded.** `qt_add_translations` builds a `.qm` file from each `.ts` file and embeds it under `:/i18n`, beside Qt's own `qtbase_<lang>.qm` from the Qt install. Every platform loads them from the same place, and nothing is installed. `APP_LANGUAGES` in `CMakeLists.txt` lists the languages; `Translations` finds them at run time by looking in `:/i18n`, so there is no second list.
 - **English has a catalog too.** `Translation_en.ts` holds only plural forms, so that `tr("%Ln word(s)", nullptr, n)` reads "1 word" and "2 words".
 - **Translators are installed before any text is made.** Text is set once, as each widget and action is built, so `App::init` loads `fernanda.json`, installs the translators, and only then builds its actions and windows. For the same reason a new language setting takes effect at the next launch.
-- **Relaunch is Quit, then a new process.** The General page's Relaunch triggers an `App` action that quits by the usual path (so every window closes and saves, and a failed save refuses) and marks the quit as a restart. `main` starts the next copy only after `App` and its single-instance guard (`Coco::StartCop`) are destroyed: a copy started while the guard still listens would hand itself to this one and exit. An AppImage restarts from the path in `APPIMAGE`, since the folder it runs from is unmounted when it exits.
+- **Relaunch is Quit, then a new process.** The General page's Relaunch triggers an `App` action that quits by the usual path (so every window closes and saves, and a failed save asks before its window closes) and marks the quit as a restart. `main` starts the next copy only after `App` and its single-instance guard (`Coco::StartCop`) are destroyed: a copy started while the guard still listens would hand itself to this one and exit. An AppImage restarts from the path in `APPIMAGE`, since the folder it runs from is unmounted when it exits.
 - **The language is the setting, or the system's.** `Translations::pick` takes the saved setting if it is available, otherwise the first of the system's preferred languages that is, otherwise English. Numbers and dates follow the system's regional format regardless; only text follows the language.
 - **`lupdate` is a manual step.** It rewrites the tracked `.ts` files, so it isn't part of the build; see "Translations" in [CodeStyle.md](CodeStyle.md). `lrelease` is, so a `.ts` change reaches the app on the next build.
 
@@ -689,10 +701,10 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
 - The settings dialog is window-modal and opened without `exec()`: Quit can be triggered from inside it and deletes its window.
 - The licenses dialog is window-modal over Manage Vaults, opened without `exec()`, and deletes itself when closed.
 - The writing history dialog is modeless, opened with `show()`, and deletes itself when closed. Its window owns it, so it stays above that window and closes with it, and holds one at a time: either window's word counter brings the open one forward rather than making another.
-- Go to File, the non-UTF-8 warning (`LossyOpenPrompt`, asked from inside `VaultWindow::makeView_`), and the save-failure message on a window close (`VaultWindow::showSaveFailure_`, from inside `closeEvent`) use `exec()`, and are application-modal so that no other window can close their host meanwhile: Quit from another window can't reach `App` while one is up.
+- Go to File, the non-UTF-8 warning (`LossyOpenPrompt`, asked from inside `VaultWindow::makeView_`), and the save-failure question on a window close, with its follow-up when copies can't be made (`VaultWindow::askToCloseWithCopies_` and `showRescueFailure_`, from inside `closeEvent`), use `exec()`, and are application-modal so that no other window can close their host meanwhile: Quit from another window can't reach `App` while one is up.
 - The other dialogs run with `exec()` (the new-vault and rename dialogs, the file tree's delete confirmation) set no modality of their own, so `exec()` makes them application-modal, with the same effect.
 - **The vault-folder check waits while a nested event loop runs.** Modality blocks input, not activation, and `App::checkVaultFolders_` runs when Fernanda becomes active and may close a window. A window closed inside a nested loop (a dialog's `exec()`, a drag) is deleted with that loop still on its stack, since a deferred delete runs in the loop it was posted from, and its children go with it, a dialog on the stack included. So while `QThread::loopLevel()` is above 1 the check only marks itself pending, and runs on the next focus change (`focusWindowChanged`), which a closing dialog brings. If that change arrives while the dialog's loop is still unwinding, the check waits for the next activation instead. A dialog opened with `open()` runs no loop of its own and holds nothing up.
-- The Git page's confirmations and failure messages, and the New Branch dialog, are opened with `open()` and delete themselves when closed.
+- The Git page's confirmations and failure messages, the New Branch dialog, and the rescue copies message (`RescueNotice`) are opened with `open()` and delete themselves when closed. The rescue message can come from inside a tab's close or the watcher's reconcile, and starts no loop there.
 - No dialog is shown while a window is being constructed. Workspace restore, which runs then, refuses a file that would need a prompt.
 - The settings dialog has no default button. In a `QDialog` every push button is auto-default unless told otherwise, so one would become the default, take the accent, and be pressed by Enter anywhere in the dialog. `SettingsPage::addRow` turns auto-default off for every button in a row's control, so a page's buttons need nothing of their own.
 

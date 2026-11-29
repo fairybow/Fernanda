@@ -58,15 +58,33 @@ There is no Save command and no unsaved state.
 - Every file exists on disk from the moment it is created. There are no untitled, in-memory documents
 - Changes are written about a second after you stop typing, and at least every three seconds while you keep typing
 - Everything is also written when Fernanda loses focus, on quit, and on logout. A window that closes writes the files it shows
-- If a file can't be saved, the window refuses to close and names the files, so nothing is lost by closing
+- If a file can't be saved when its window closes, the window names the files and asks: keep it open, to close it again once the problem is fixed, or close it and keep copies of your latest changes (see [Rescue copies](#rescue-copies)). Keeping it open is the default
 - Text is written back exactly as it was read, apart from your edits: line endings (LF or CRLF), a byte order mark, no-break spaces, and other special characters are preserved. A new file uses LF
+
+### Rescue copies
+
+When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda copies them to `Documents/Fernanda/Rescue Copies`, so nothing you typed is lost. Copies are made:
+
+- When you close a window whose files won't save, and choose **Close and Keep Copies**
+- When you close a file's last tab and it won't save
+- When a file with changes not yet saved is deleted outside Fernanda, or the drive it's on goes away
+- When you quit or log out with changes that still won't save
+
+What you get:
+
+- Each time, the copies go in a new folder named for the date and time. Inside it, each file is under its vault's folder name, at its place in the vault, exactly as it would have been saved
+- A message names the files, with a **Show Folder** button. Copies made as Fernanda quits, or as you log out, are announced the next time it starts. A window you closed with copies says where they'll go before it closes
+- If a copy can't be made either, the message names the files whose latest changes may be lost
+- The same changes are copied once, however many times Fernanda tries
+- Your files themselves are left as they were last saved, and Fernanda keeps trying to save them while it runs
+- Copies are never deleted for you. The folder sits beside your vaults, not in Fernanda's app data, so uninstalling Fernanda leaves it
 
 ## Changes made outside Fernanda
 
 Files are expected to be edited elsewhere too: in another editor, by Git, by a sync client.
 
 - A file changed outside Fernanda reloads in place. The reload is one undo step, so Ctrl+Z brings back what you had
-- A file deleted, moved, or renamed outside Fernanda has its tabs closed, in every window
+- A file deleted, moved, or renamed outside Fernanda has its tabs closed, in every window. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
 - Files and folders created, renamed, or removed outside Fernanda appear in the file trees on their own
 - If an open vault's folder is deleted or moved, Fernanda tells you and closes that vault's window when you return to it. It never recreates the folder. If it was the Common Vault's, there is no Common Vault until you set one
 - Many files changing at once (a Git checkout, a sync) are handled as one pass
@@ -459,7 +477,8 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **A Common Vault shared by every vault** (see [The Common Vault](#the-common-vault)). Obsidian has no way to share files between vaults; its help advises against the symlinks people use for it
 - **Vaults inside vaults are supported.** A file inside two open vaults is one document in every window, and the vaults' file operations keep every window in step. Obsidian's help has recommended against nesting vaults
 - **Line endings are preserved.** Obsidian rewrites them to LF
-- **A failed save refuses the window close.** Obsidian shows a notice and closes
+- **A failed save doesn't simply close the window.** Closing a window whose files won't save asks first, and closes only with rescue copies of the unsaved text. Obsidian shows a notice and closes
+- **Rescue copies** of changes that can't be saved. Obsidian has none; its File Recovery takes snapshots of files at intervals instead
 - **A dropped file opens.** A file dragged onto an editor opens there; in Obsidian it inserts a link
 - **Bold and italic font settings**, since there is no Markdown styling to carry emphasis
 - **A margin setting** in place of "Readable line length", and a switch to turn wrapping off
