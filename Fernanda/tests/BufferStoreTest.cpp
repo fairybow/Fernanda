@@ -168,6 +168,22 @@ private:
         cursor.insertText(text);
     }
 
+    // Deletes the last character of a text buffer, as Backspace at its end
+    // would
+    static void backspace_(AbstractFileModel* model)
+    {
+        auto* text_model = qobject_cast<TextFileModel*>(model);
+        QVERIFY(text_model);
+
+        QTextDocument document{};
+        document.setDocumentLayout(new QPlainTextDocumentLayout(&document));
+        text_model->registerView(&document);
+
+        QTextCursor cursor(&document);
+        cursor.movePosition(QTextCursor::End);
+        cursor.deletePreviousChar();
+    }
+
     // A plain QObject stands in for a view: the buffer only counts its views
     // and watches for each one's destruction. Shows the buffer in a view and
     // closes the view again, as a tab would
@@ -1047,9 +1063,8 @@ private slots:
         QCOMPARE(rescue.copies.size(), 1);
         QVERIFY(rescue.failed.isEmpty());
         QVERIFY(rescue.copies[0].key == f.key(u"a.txt"_s));
-        QCOMPARE(
-            rescue.copies[0].path.prettyQString(),
-            (rescue.folder / u"a.txt"_s).prettyQString());
+        QVERIFY(rescue.copies[0].path.isUnder(rescue.folder));
+        QCOMPARE(rescue.copies[0].path.nameQString(), u"a.txt"_s);
         QCOMPARE(
             rescue.folder.parent().prettyQString(),
             f.rescueRoot.prettyQString());
@@ -1114,34 +1129,129 @@ private slots:
         QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!?"));
     }
 
-    // Two files of one name, in no vault's tree, both go by their own name in
-    // one folder, so the second is numbered
+    // A copy deleted from the rescue folder is made again, so the text is
+    // never left in the buffer alone
+    void rescueCopiesAgainWhenTheCopyIsGone()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        auto first = f.store.rescue({ f.key(u"a.txt"_s) });
+        QCOMPARE(first.copies.size(), 1);
+        QVERIFY(QFile::remove(first.copies[0].path.toQString()));
+
+        auto again = f.store.rescueUnsaved();
+
+        QCOMPARE(again.copies.size(), 1);
+        QCOMPARE(readFile_(again.copies[0].path), QByteArray("one!"));
+    }
+
+    // A save puts the text on disk, so the buffer's last copy no longer
+    // counts: the same text unsaved again is copied again
+    void rescueCopiesAgainAfterASave()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+        QVERIFY(f.store.flush().isEmpty());
+        QVERIFY(!model->isModified());
+
+        type_(model, u"?"_s);
+        backspace_(model);
+        QVERIFY(model->isModified());
+
+        auto rescue = f.store.rescue({ f.key(u"a.txt"_s) });
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));
+    }
+
+    // Two vaults whose folders share a name, each with a file at the same
+    // place: the second copy is numbered
     void rescueNumbersATakenName()
     {
         Fixture_ f{};
-        f.write(u"one/a.txt"_s, "one");
-        f.write(u"two/a.txt"_s, "two");
-        auto* one = f.open(u"one/a.txt"_s);
-        auto* two = f.open(u"two/a.txt"_s);
+        f.write(u"one/Novel/ch/a.txt"_s, "one");
+        f.write(u"two/Novel/ch/a.txt"_s, "two");
+
+        VaultTreeModel one_tree(f.absolute(u"one/Novel"_s), nullptr);
+        VaultTreeModel two_tree(f.absolute(u"two/Novel"_s), nullptr);
+        f.store.addTree(&one_tree);
+        f.store.addTree(&two_tree);
+
+        auto* one = f.open(u"one/Novel/ch/a.txt"_s);
+        auto* two = f.open(u"two/Novel/ch/a.txt"_s);
         QVERIFY(one && two);
         type_(one, u"!"_s);
         type_(two, u"!"_s);
 
-        auto rescue =
-            f.store.rescue({ f.key(u"one/a.txt"_s), f.key(u"two/a.txt"_s) });
+        auto rescue = f.store.rescueUnsaved();
 
         QCOMPARE(rescue.copies.size(), 2);
 
-        QSet<QString> names{};
+        QSet<QString> paths{};
         QSet<QByteArray> contents{};
 
         for (const auto& copy : rescue.copies) {
-            names << copy.path.nameQString();
+            paths << copy.path.prettyQString();
             contents << readFile_(copy.path);
         }
 
-        QVERIFY(names == (QSet<QString>{ u"a.txt"_s, u"a 1.txt"_s }));
+        QVERIFY(
+            paths ==
+            (QSet<QString>{
+                (rescue.folder / u"Novel/ch/a.txt"_s).prettyQString(),
+                (rescue.folder / u"Novel/ch/a 1.txt"_s).prettyQString() }));
         QVERIFY(contents == (QSet<QByteArray>{ "one!", "two!" }));
+    }
+
+    // A file no open vault holds (its window closed before its text was
+    // copied) goes at its full path, its root a folder, so two files of one
+    // name keep their own folders and neither is numbered
+    void rescuePlacesAFileInNoVaultAtItsFullPath()
+    {
+        Fixture_ f{};
+        f.write(u"Novel/ch1/notes.md"_s, "one");
+        f.write(u"Novel/ch2/notes.md"_s, "two");
+
+        auto* tree = new VaultTreeModel(f.absolute(u"Novel"_s), nullptr);
+        f.store.addTree(tree);
+
+        auto* one = f.open(u"Novel/ch1/notes.md"_s);
+        auto* two = f.open(u"Novel/ch2/notes.md"_s);
+        QVERIFY(one && two);
+        type_(one, u"!"_s);
+        type_(two, u"!"_s);
+
+        delete tree;
+
+        auto rescue = f.store.rescueUnsaved();
+        QCOMPARE(rescue.copies.size(), 2);
+
+        auto folder_name = QDir(f.folder.path()).dirName();
+        auto folder_prefix = rescue.folder.prettyQString() + u"/"_s;
+
+        for (const auto& copy : rescue.copies) {
+            auto path = copy.path.prettyQString();
+            QVERIFY(path.startsWith(folder_prefix));
+
+            auto inside = path.mid(folder_prefix.size());
+            QVERIFY(!inside.startsWith(u'/'));
+            QVERIFY(!inside.contains(u':'));
+
+            auto expected_end = copy.key == f.key(u"Novel/ch1/notes.md"_s)
+                                    ? u"/Novel/ch1/notes.md"_s
+                                    : u"/Novel/ch2/notes.md"_s;
+
+            QVERIFY(inside.endsWith(folder_name + expected_end));
+        }
     }
 
     // A copy is filed under its vault folder's name, at its path inside the

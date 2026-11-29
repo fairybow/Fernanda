@@ -266,12 +266,14 @@ public:
     // A copy of a buffer's unsaved text, written into a new folder in the
     // rescue folder, named for the moment it was made. Inside it, a file is
     // at its path inside the innermost vault that holds it, under that vault
-    // folder's name. A copy holds exactly what a save would have written. The
-    // buffer stays as it is, and keeps trying its own file.
+    // folder's name, or at its full path when no vault holds it. A copy holds
+    // exactly what a save would have written. The buffer stays as it is, and
+    // keeps trying its own file.
     //
     // A buffer with nothing unsaved is passed over, and so is one whose
-    // unsaved text was already copied as it is now, so a window's close, its
-    // views closing, and the quit after it make one copy between them
+    // unsaved text was already copied as it is now, while that copy is still
+    // where it was written, so a window's close, its views closing, and the
+    // quit after it make one copy between them
 
     // These files' buffers, for a window closing over files that won't save.
     // A key with no buffer is passed over. Announces nothing: the caller says
@@ -575,10 +577,18 @@ private:
     // Where rescue copies go. Made when the first copy is written
     Coco::Path rescueDir_;
 
-    // A hash of the bytes last copied for each buffer, keyed like models_, so
-    // the same unsaved text isn't copied twice. Dropped when a buffer is
-    // discarded or freed
-    QHash<PathKey, size_t> rescuedHash_{};
+    // A buffer's last rescue copy: a hash of the bytes copied and where they
+    // went, so the same unsaved text isn't copied twice while that copy is
+    // there
+    struct RescuedCopy_
+    {
+        size_t hash = 0;
+        Coco::Path path{};
+    };
+
+    // Each buffer's last rescue copy, keyed like models_. Dropped when the
+    // buffer is saved (its text is then on disk), discarded, or freed
+    QHash<PathKey, RescuedCopy_> rescuedCopies_{};
 
     // Keyed by each file's PathKey. Models are parented to the store. A model
     // is freed when its file is deleted on disk (external deletion, below) or
@@ -752,9 +762,9 @@ private:
             lastWrittenHash_.insert(new_key, hash);
         }
 
-        if (rescuedHash_.contains(old_key)) {
-            auto hash = rescuedHash_.take(old_key);
-            rescuedHash_.insert(new_key, hash);
+        if (rescuedCopies_.contains(old_key)) {
+            auto copy = rescuedCopies_.take(old_key);
+            rescuedCopies_.insert(new_key, copy);
         }
 
         // Dropped before the disk op, re-armed here
@@ -837,6 +847,7 @@ private:
         // compares disk to this, so our own save — and its watcher echo — is
         // recognized and ignored no matter what the buffer does next
         lastWrittenHash_.insert(key, qHash(bytes));
+        rescuedCopies_.remove(key);
         watcher_->addPath(q_abs);
 
         model->setModified(false);
@@ -869,7 +880,7 @@ private:
         keptClosed_.removeOne(model);
         watcher_->removePath(key.path().toQString());
         lastWrittenHash_.remove(key);
-        rescuedHash_.remove(key);
+        rescuedCopies_.remove(key);
         model->notifyRemovedFromDisk();
         model->deleteLater();
     }
@@ -996,7 +1007,7 @@ private:
         models_.remove(key);
         watcher_->removePath(key.path().toQString());
         lastWrittenHash_.remove(key);
-        rescuedHash_.remove(key);
+        rescuedCopies_.remove(key);
         model->deleteLater();
 
         DEBUG(
@@ -1024,8 +1035,9 @@ private:
             auto bytes = model->data();
             auto hash = qHash(bytes);
 
-            if (auto it = rescuedHash_.constFind(key);
-                it != rescuedHash_.constEnd() && *it == hash) {
+            if (auto it = rescuedCopies_.constFind(key);
+                it != rescuedCopies_.constEnd() && it->hash == hash &&
+                it->path.exists()) {
                 continue;
             }
 
@@ -1042,7 +1054,7 @@ private:
                 continue;
             }
 
-            rescuedHash_.insert(key, hash);
+            rescuedCopies_.insert(key, { hash, path });
             result.copies << Rescue::Copy{ key, path };
 
             INFO(
@@ -1073,7 +1085,8 @@ private:
     // Where a file's copy goes inside a rescue's folder: under the name of the
     // innermost vault folder holding it (the longest tree root above it), at
     // its path inside that vault, so the copies read as the vaults do. A file
-    // in no vault's tree goes by its own name
+    // in no open vault's tree (its window closed before its text was copied)
+    // goes at its full path, so it can't be mistaken for another
     [[nodiscard]] Coco::Path rescuePathOf_(const PathKey& key) const
     {
         PathKey innermost{};
@@ -1088,7 +1101,7 @@ private:
         }
 
         if (innermost.isEmpty()) {
-            return key.path().nameQString();
+            return fullRescuePathOf_(key);
         }
 
         auto relative = key.relativeTo(innermost);
@@ -1097,6 +1110,25 @@ private:
         // A vault at a drive's root has no folder name
         return vault_name.isEmpty() ? relative
                                     : Coco::Path(vault_name) / relative;
+    }
+
+    // A file's full path as a relative one, its root a folder: "C:/Novel/a.md"
+    // becomes "C/Novel/a.md", "//server/share/a.md" "server/share/a.md", and
+    // "/home/a.md" "home/a.md". Only a drive letter's colon goes, since a colon
+    // can be part of a name outside Windows
+    [[nodiscard]] static Coco::Path fullRescuePathOf_(const PathKey& key)
+    {
+        auto path = key.path().prettyQString();
+
+        if (path.size() > 1 && path[0].isLetter() && path[1] == u':') {
+            path.remove(1, 1);
+        }
+
+        while (path.startsWith(u'/')) {
+            path.remove(0, 1);
+        }
+
+        return path;
     }
 
     // The path, or, when something is already there, its name with a number

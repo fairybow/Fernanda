@@ -25,8 +25,8 @@ namespace Fernanda {
 
 // What one rescue did (BufferStore::rescue): the copies it wrote of unsaved
 // text that couldn't be saved to its own files, and the files it couldn't copy
-// either. A buffer whose unsaved text was already copied as it is now is in
-// neither list
+// either. A buffer whose unsaved text was already copied as it is now, to a
+// copy that's still there, is in neither list
 struct Rescue
 {
     struct Copy
