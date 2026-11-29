@@ -71,8 +71,9 @@ using namespace Qt::StringLiterals;
 //
 // Unsaved text that can't reach its own file is copied into the rescue folder
 // given at construction (rescue), so it's never lost: when a closing window
-// asks, at quit and logout, when a last view's save fails, and when a buffer
-// with unsaved text is dropped because its file went.
+// asks, at quit and logout, when a last view's save fails, when a buffer
+// with unsaved text is dropped because its file went, and when a change from
+// outside Fernanda is taken in over unsaved text.
 //
 // See docs/Architecture.md, "Saving" and "Watching the filesystem".
 class BufferStore : public QObject
@@ -288,13 +289,16 @@ public:
             }
         }
 
-        return rescueModels_(models);
+        return rescueModels_(models, Rescue::Reason::NotSaved);
     }
 
     // Every buffer, for quit and logout, after the final flush: whatever it
     // couldn't write, and whatever it found gone from disk before the watcher
     // reported it. Announces nothing
-    Rescue rescueUnsaved() { return rescueModels_(models_.values()); }
+    Rescue rescueUnsaved()
+    {
+        return rescueModels_(models_.values(), Rescue::Reason::NotSaved);
+    }
 
     // --- Following a Vault's file operations ---------------------------------
     //
@@ -569,8 +573,9 @@ signals:
     void fileWritten(const PathKey& key);
 
     // Rescue copies made on the store's own account: a buffer's last view
-    // closed and its save failed, or a buffer with unsaved text was dropped
-    // because its file went. Not emitted for rescue or rescueUnsaved
+    // closed and its save failed, a buffer with unsaved text was dropped
+    // because its file went, or a change from outside was taken in over
+    // unsaved text. Not emitted for rescue or rescueUnsaved
     void rescued(const Rescue& rescue);
 
 private:
@@ -871,7 +876,7 @@ private:
     void discardModel_(AbstractFileModel* model)
     {
         if (model->isModified()) {
-            rescueAndAnnounce_({ model });
+            rescueAndAnnounce_({ model }, Rescue::Reason::NotSaved);
         }
 
         auto key = model->key();
@@ -929,7 +934,7 @@ private:
             auto result = writeModel_(model);
 
             if (result == WriteResult_::Failed) {
-                rescueAndAnnounce_({ model });
+                rescueAndAnnounce_({ model }, Rescue::Reason::NotSaved);
             }
 
             if (result != WriteResult_::Written) {
@@ -1020,9 +1025,12 @@ private:
     // Copy each modified buffer's unsaved text into one new folder, named for
     // this moment (the rescue copies comment above). The folder is made with
     // the first copy, so a rescue with nothing to copy leaves nothing behind
-    Rescue rescueModels_(const QList<AbstractFileModel*>& models)
+    Rescue rescueModels_(
+        const QList<AbstractFileModel*>& models,
+        Rescue::Reason reason)
     {
         Rescue result{};
+        result.reason = reason;
         auto folder =
             rescueDir_ / Coco::Time::nowQString(u"yyyy-MM-dd HH-mm-ss"_s);
 
@@ -1073,9 +1081,11 @@ private:
 
     // A rescue on the store's own account, announced when it copied or failed
     // to copy anything
-    void rescueAndAnnounce_(const QList<AbstractFileModel*>& models)
+    void rescueAndAnnounce_(
+        const QList<AbstractFileModel*>& models,
+        Rescue::Reason reason)
     {
-        auto result = rescueModels_(models);
+        auto result = rescueModels_(models, reason);
 
         if (!result.isEmpty()) {
             emit rescued(result);
@@ -1321,6 +1331,12 @@ private:
             return;
         }
 
+        // Typing not yet saved is copied before the change replaces it, so it
+        // outlives the undo history that also keeps it
+        if (model->isModified()) {
+            rescueAndAnnounce_({ model }, Rescue::Reason::ChangedOutside);
+        }
+
         // An external tool re-encoded the file out of UTF-8. There's no GUI
         // here to ask, so it's adopted like any external change: the
         // undecodable sequences become U+FFFD in the buffer and reach disk
@@ -1338,10 +1354,10 @@ private:
         // as an UNDOABLE replace, so Ctrl+Z reverts it and the next
         // autosave rewrites the buffer — the escape hatch that lets us
         // adopt unconditionally rather than prompting. A dirty buffer's
-        // unsaved edits are exactly what undo restores, so nothing is lost
-        // that the user can't get back. (If a future case ever needs to
-        // BLOCK an external rewrite — a merge in progress, a protected file
-        // — the gate goes here, on model->isModified().)
+        // unsaved edits are exactly what undo restores, and were copied
+        // above, so nothing is lost that the user can't get back. (If a future
+        // case ever needs to BLOCK an external rewrite — a merge in progress, a
+        // protected file — the gate goes here, on model->isModified().)
         DEBUG(this, "External change — reload: {}", path.prettyQString());
         model->reloadContent(*disk);
         lastWrittenHash_.insert(key, disk_hash);

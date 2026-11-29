@@ -643,10 +643,67 @@ private slots:
 
         QTRY_COMPARE(heard.size(), 1);
         QCOMPARE(heard[0].copies.size(), 1);
+        QVERIFY(heard[0].reason == Rescue::Reason::NotSaved);
 
         QFile copy(heard[0].copies[0].path.toQString());
         QVERIFY(copy.open(QIODevice::ReadOnly));
         QCOMPARE(copy.readAll(), QByteArray("one\ntwo"));
+    }
+
+    // An outside change over typing not yet saved is still taken in, and the
+    // typing is copied first, so it outlives the undo history, and the copy is
+    // announced
+    void anOutsideChangeOverUnsavedTypingIsRescued()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        QList<Rescue> heard{};
+
+        QObject::connect(
+            &f.store,
+            &BufferStore::rescued,
+            &f.store,
+            [&heard](const Rescue& rescue) { heard << rescue; });
+
+        type_(model, u"unsaved"_s);
+        f.replace(u"a.txt"_s, "two\n");
+
+        QTRY_COMPARE(model->data(), QByteArray("two\n"));
+        QCOMPARE(heard.size(), 1);
+        QVERIFY(heard[0].reason == Rescue::Reason::ChangedOutside);
+        QCOMPARE(heard[0].copies.size(), 1);
+
+        QFile copy(heard[0].copies[0].path.toQString());
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), QByteArray("one\nunsaved"));
+    }
+
+    // With everything saved, an outside change replaces nothing unsaved, so
+    // nothing is copied
+    void anOutsideChangeOfSavedTextRescuesNothing()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        QSignalSpy reloaded(model, &AbstractFileModel::reloaded);
+        auto heard = 0;
+
+        QObject::connect(&f.store, &BufferStore::rescued, &f.store, [&heard] {
+            ++heard;
+        });
+
+        f.replace(u"a.txt"_s, "two\n");
+
+        QTRY_COMPARE(reloaded.count(), 1);
+        QCOMPARE(heard, 0);
+        QVERIFY(QDir(f.rescueFolder.path()).isEmpty());
     }
 
     // With everything saved, there is nothing to copy

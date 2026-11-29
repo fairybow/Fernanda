@@ -24,9 +24,8 @@
 namespace Fernanda {
 
 // What one rescue did (BufferStore::rescue): the copies it wrote of unsaved
-// text that couldn't be saved to its own files, and the files it couldn't copy
-// either. A buffer whose unsaved text was already copied as it is now, to a
-// copy that's still there, is in neither list
+// text, why, and the files it couldn't copy. A buffer whose unsaved text was
+// already copied as it is now, to a copy that's still there, is in neither list
 struct Rescue
 {
     struct Copy
@@ -34,6 +33,17 @@ struct Rescue
         PathKey key{};
         Coco::Path path{};
     };
+
+    // Why the text was copied: it couldn't be saved to its file, or its file
+    // changed outside Fernanda before it was saved, and the change was taken
+    // in over it
+    enum class Reason
+    {
+        NotSaved,
+        ChangedOutside
+    };
+
+    Reason reason = Reason::NotSaved;
 
     // The folder this rescue wrote into, inside the rescue copies folder.
     // Empty when nothing was copied
