@@ -77,6 +77,12 @@ inline constexpr int TAB_HEADER_RIGHT_MARGIN = 12;
 inline constexpr int TAB_HEADER_MARK_EXTENT = 12;
 inline constexpr int TAB_HEADER_MARK_GAP = 6;
 
+// Whether a new tab shows the header over its page. A new tab never has
+// anywhere to step back or forward to, so its header would show only two
+// greyed arrows. Off, the page area moves by the header's height when a tab
+// switches between a new tab and a file
+inline constexpr bool TAB_HEADER_ON_NEW_TAB_PAGE = false;
+
 // The Common Vault glyph, shared by the Common Vault drawer's header and the
 // tab mark on a Common Vault file's tab. One path so swapping the Lucide icon
 // is a one-place edit

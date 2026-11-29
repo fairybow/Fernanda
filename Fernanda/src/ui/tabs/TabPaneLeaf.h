@@ -34,6 +34,7 @@
 
 #include "ui/UiConstants.h"
 #include "ui/tabs/NewTabButton.h"
+#include "ui/tabs/PageHeader.h"
 #include "ui/tabs/PageIcon.h"
 #include "ui/tabs/PagePin.h"
 #include "ui/tabs/TabBar.h"
@@ -276,8 +277,13 @@ public:
 
     // Show or hide the header (TabHeader) over the pages. Hidden, it takes no
     // room. The tree passes on the window's setting (TabPaneTree::
-    // setHeadersShown), to every leaf it makes
-    void setHeaderShown(bool shown) { header_->setVisible(shown); }
+    // setHeadersShown), to every leaf it makes. Shown, it still hides over a
+    // page that hides it (pageHidesHeader)
+    void setHeaderShown(bool shown)
+    {
+        headerShown_ = shown;
+        applyHeaderVisibility_(currentPage());
+    }
 
     // Show page in the header again, after something the header shows
     // changed under it (its history: setPageHistory). Nothing when page isn't
@@ -354,6 +360,9 @@ private:
     QStackedWidget* mainStack_ = new QStackedWidget(this);
     QWidget* pageArea_ = new QWidget(this);
     TabHeader* header_ = new TabHeader(pageArea_);
+
+    // The window's setting for the header (setHeaderShown)
+    bool headerShown_ = true;
     QStackedWidget* pageStack_ = new QStackedWidget(pageArea_);
     QWidget* underlay_ = new QWidget(this);
 
@@ -691,6 +700,7 @@ private:
         if (index < 0) {
             setFocusProxy(nullptr);
             header_->showPage(nullptr, QString{});
+            applyHeaderVisibility_(nullptr);
             emit currentPageChanged(nullptr);
             return;
         }
@@ -703,7 +713,14 @@ private:
         pageStack_->setCurrentWidget(page);
         setFocusProxy(page);
         header_->showPage(page, bar_->tabText(index));
+        applyHeaderVisibility_(page);
         emit currentPageChanged(page);
+    }
+
+    // The window's setting, unless the page showing hides the header
+    void applyHeaderVisibility_(QWidget* page)
+    {
+        header_->setVisible(headerShown_ && !pageHidesHeader(page));
     }
 };
 

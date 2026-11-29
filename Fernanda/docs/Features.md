@@ -174,6 +174,7 @@ Ctrl+O, or "Go to file" on a new tab. A search field over every file in the vaul
 - Each pane has a header over its tab (Obsidian's tab title bar): the back and forward arrows, greyed when there's nowhere to go, then the path of the file it shows, from the root of its vault as the file tree shows it. The folders are muted and the file's name is not. A Common Vault file in a project's window starts with the box icon, as its tab does; a diff shows its path in the repository, with the diff icon. Hover over the path to see it whole, extension included
 - In a narrow pane the name keeps its full width while there's room for it. The folders share what's left, each shortened to a few letters if need be, and when even that doesn't fit, the innermost go first, with "…" in their place
 - Settings → Appearance → Show tab title bar hides the header in every pane of the vault's windows
+- A new tab shows no header: it never has anywhere to go back or forward to
 - The same file can be open in any number of tabs, panes, and windows. All of them stay in sync and share one undo history
 - Right-click a tab to close, pin, or unpin it. A pinned tab keeps its file when another is opened and shows a pin in place of its close button
 - Drag a tab along the bar to reorder it, onto another pane's bar to move it there, onto the edge of a pane to split that pane, or anywhere else to pop it out into its own window
@@ -498,6 +499,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **No Move Vault command.** Obsidian's vault switcher can move a vault to another folder. In Fernanda, move the folder from the file tree of a vault that contains it, and the vault follows; or move it in your file manager, then open it from its new place
 - **The mouse's back and forward buttons step the pane under the pointer.** Obsidian's step the current tab wherever the pointer is
 - **The tab title bar's arrows have no list.** Right-clicking one of Obsidian's lists where it leads. Clicking its title doesn't rename the file, and its folders don't show themselves in the file tree, as Obsidian's do
+- **A new tab has no tab title bar.** Obsidian shows one over its empty tab, though neither app can go back to an empty tab or forward from one
 - **The tab title bar keeps the outermost folders.** Obsidian shortens every folder alike; where even shortened folders don't fit, Fernanda drops the innermost first
 - **Undo outlasts a change made outside Fernanda.** Obsidian keeps the undo history of the last 20 files you've moved away from, unless the file was changed outside it. Fernanda keeps that of the last 20 text files closed or replaced, and an outside change to one is one more undo step, as it is for an open file
 - **Licenses are in the app.** Obsidian lists its third-party credits on its help site

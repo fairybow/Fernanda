@@ -342,6 +342,7 @@ set(APP_HEADERS
     src/ui/tabs/BreadcrumbFit.h
     src/ui/tabs/NewTabButton.h
     src/ui/tabs/NewTabPage.h
+    src/ui/tabs/PageHeader.h
     src/ui/tabs/PageIcon.h
     src/ui/tabs/PagePath.h
     src/ui/tabs/PagePin.h

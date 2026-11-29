@@ -22,6 +22,9 @@
 
 #include <Coco/Debug.h>
 
+#include "ui/UiConstants.h"
+#include "ui/tabs/PageHeader.h"
+
 namespace Fernanda::Ui {
 
 // The empty page shown in a fresh tab. A plain QWidget, not an AbstractFileView
@@ -88,6 +91,8 @@ private:
         // Primary action doubles as the focus target, so a freshly opened
         // new-tab page is keyboard-ready
         setFocusProxy(create);
+
+        setPageHidesHeader(this, !TAB_HEADER_ON_NEW_TAB_PAGE);
     }
 };
 

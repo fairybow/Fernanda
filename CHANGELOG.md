@@ -132,7 +132,6 @@ git push origin v0.0.0-beta.0
 
 - Backups [placeholder]
 - Menu bar setting and persistence [placeholder]
-- Toggle for showing the tab header on New tab page
 
 **Rescue copies.** When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda now copies them to `Documents/Fernanda/Rescue Copies` and tells you, so nothing you typed is lost.
 
