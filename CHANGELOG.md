@@ -133,6 +133,7 @@ git push origin v0.0.0-beta.0
 - Backups [placeholder]
 - Rescue copies [placeholder]
 - Menu bar setting and persistence [placeholder]
+- Toggle for showing the tab header on New tab page
 
 **Back and forward in a tab.** Each tab now keeps its own history, as in Obsidian. **Navigate back** (Ctrl+Alt+Left, or your mouse's back button) takes a tab back to what it showed before, at the same cursor, scroll, and zoom, and **Navigate forward** (Ctrl+Alt+Right, or the forward button) returns. Both are in the View menu too, and work in pop-outs and in pinned tabs.
 
