@@ -38,8 +38,8 @@ using Fernanda::VaultOrder;
 
 // The app's own settings file (core/app/AppConfig.h): the known-vaults list,
 // whose records name folders by any spelling, the Common Vault's three states,
-// the vault list's order, Import's starting folder, and what survives a save
-// and a load.
+// the vault list's order, Import's starting folder, the rescue copies to tell
+// about at the next launch, and what survives a save and a load.
 //
 // Qt's test mode puts the settings file in a folder of its own, away from the
 // real one, and each test starts with no file there. The vault folders are
@@ -396,6 +396,57 @@ private slots:
         AppConfig config{};
         config.setImportMruDir(gone);
         QCOMPARE(config.importMruDir(), Coco::Path::Documents());
+    }
+
+    // --- Rescue copies to tell about ----------------------------------------
+
+    void thereAreNoUnseenRescuesAtFirst()
+    {
+        AppConfig config{};
+        config.load();
+
+        QVERIFY(config.unseenRescueFolders().isEmpty());
+        QVERIFY(config.unseenRescueFailures().isEmpty());
+    }
+
+    // Each folder and file is recorded once, however often it's added
+    void unseenRescuesAreSavedAndLoaded()
+    {
+        QTemporaryDir folder{};
+        Coco::Path rescue(folder.path());
+        auto failed = rescue / u"lost.txt"_s;
+
+        AppConfig config{};
+        config.addUnseenRescueFolder(rescue);
+        config.addUnseenRescueFolder(rescue);
+        config.addUnseenRescueFailure(failed);
+        config.addUnseenRescueFailure(failed);
+        QVERIFY(config.save());
+
+        AppConfig reloaded{};
+        reloaded.load();
+        QCOMPARE(reloaded.unseenRescueFolders(), Coco::PathList({ rescue }));
+        QCOMPARE(reloaded.unseenRescueFailures(), Coco::PathList({ failed }));
+    }
+
+    // Once told, they're gone from the file
+    void clearedUnseenRescuesStayCleared()
+    {
+        QTemporaryDir folder{};
+        Coco::Path rescue(folder.path());
+
+        AppConfig config{};
+        config.addUnseenRescueFolder(rescue);
+        config.addUnseenRescueFailure(rescue / u"lost.txt"_s);
+        QVERIFY(config.save());
+
+        config.clearUnseenRescues();
+        QVERIFY(config.save());
+
+        AppConfig reloaded{};
+        reloaded.load();
+        QVERIFY(reloaded.unseenRescueFolders().isEmpty());
+        QVERIFY(reloaded.unseenRescueFailures().isEmpty());
     }
 };
 

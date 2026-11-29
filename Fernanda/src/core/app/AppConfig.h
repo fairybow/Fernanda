@@ -157,6 +157,41 @@ public:
 
     void setVaultOrder(VaultOrder order) noexcept { vaultOrder_ = order; }
 
+    // Rescue copies made as Fernanda closed (at quit or logout), and the files
+    // it couldn't copy, for App to tell the user about at the next launch
+    // (RescueNotice). Each is a folder in AppDirs::rescueCopies, or a file's
+    // own path
+    [[nodiscard]] Coco::PathList unseenRescueFolders() const
+    {
+        return unseenRescueFolders_;
+    }
+
+    [[nodiscard]] Coco::PathList unseenRescueFailures() const
+    {
+        return unseenRescueFailures_;
+    }
+
+    void addUnseenRescueFolder(const Coco::Path& folder)
+    {
+        if (!unseenRescueFolders_.contains(folder)) {
+            unseenRescueFolders_ << folder;
+        }
+    }
+
+    void addUnseenRescueFailure(const Coco::Path& file)
+    {
+        if (!unseenRescueFailures_.contains(file)) {
+            unseenRescueFailures_ << file;
+        }
+    }
+
+    // Once the user has been told
+    void clearUnseenRescues()
+    {
+        unseenRescueFolders_.clear();
+        unseenRescueFailures_.clear();
+    }
+
     // The vaults list, most-recently-used first — the backing store for the
     // surfaces ManageVaults' recents column and each VaultSwitcher render.
     // Derived: the registry sorted by lastUsedEpochMs descending. Like
@@ -306,6 +341,11 @@ public:
         language_ = root.value(u"language"_s).toString();
         vaultOrder_ = vaultOrderOf_(root.value(VAULT_ORDER_KEY_).toString());
 
+        unseenRescueFolders_ =
+            readPaths_(root.value(UNSEEN_RESCUE_FOLDERS_KEY_).toArray());
+        unseenRescueFailures_ =
+            readPaths_(root.value(UNSEEN_RESCUE_FAILURES_KEY_).toArray());
+
         vaults_ = readVaults_(root.value(u"vaults"_s).toArray());
         listCommonVault_();
     }
@@ -355,6 +395,16 @@ public:
             root[VAULT_ORDER_KEY_] = nameOf_(vaultOrder_);
         }
 
+        if (!unseenRescueFolders_.isEmpty()) {
+            root[UNSEEN_RESCUE_FOLDERS_KEY_] =
+                writePaths_(unseenRescueFolders_);
+        }
+
+        if (!unseenRescueFailures_.isEmpty()) {
+            root[UNSEEN_RESCUE_FAILURES_KEY_] =
+                writePaths_(unseenRescueFailures_);
+        }
+
         if (!vaults_.isEmpty()) {
             root[u"vaults"_s] = writeVaults_();
         }
@@ -369,6 +419,11 @@ private:
     static inline const QString VAULT_ORDER_KEY_ = u"vaultOrder"_s;
     static inline const QString NAME_ASCENDING_ = u"nameAscending"_s;
     static inline const QString NAME_DESCENDING_ = u"nameDescending"_s;
+
+    static inline const QString UNSEEN_RESCUE_FOLDERS_KEY_ =
+        u"unseenRescueFolders"_s;
+    static inline const QString UNSEEN_RESCUE_FAILURES_KEY_ =
+        u"unseenRescueFailures"_s;
 
     // No value until set up; then an empty path while unset, else the path
     std::optional<Coco::Path> commonVaultPath_{};
@@ -387,6 +442,8 @@ private:
     QString betaAlertMutedFor_{};
     QString language_{};
     VaultOrder vaultOrder_ = VaultOrder::Recent;
+    Coco::PathList unseenRescueFolders_{};
+    Coco::PathList unseenRescueFailures_{};
 
     // One registry entry: path is identity, lastUsedEpochMs is a recency stamp
     // (ms since the Unix epoch, Coco::Time::epoch) that orders the list and the
@@ -499,6 +556,34 @@ private:
         if (!value.isEmpty()) {
             target = Coco::Path(value);
         }
+    }
+
+    // An array of path strings ⇒ paths. Blank entries are skipped (a
+    // hand-trimmed file)
+    static Coco::PathList readPaths_(const QJsonArray& array)
+    {
+        Coco::PathList paths{};
+
+        for (const auto& value : array) {
+            auto path = value.toString();
+
+            if (!path.isEmpty()) {
+                paths << Coco::Path(path);
+            }
+        }
+
+        return paths;
+    }
+
+    static QJsonArray writePaths_(const Coco::PathList& paths)
+    {
+        QJsonArray array{};
+
+        for (const auto& path : paths) {
+            array.append(path.prettyQString());
+        }
+
+        return array;
     }
 
     // { path, lastUsedEpochMs, open }[] ⇒ records. Blank-path entries are

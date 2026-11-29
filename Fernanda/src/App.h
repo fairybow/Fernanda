@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <utility>
+
 #include <QAction>
 #include <QApplication>
 #include <QHash>
@@ -51,9 +53,11 @@
 #include "core/files/PathKey.h"
 #include "core/spell/SpellCheckers.h"
 #include "core/vault/BufferStore.h"
+#include "core/vault/Rescue.h"
 #include "core/vault/Vault.h"
 #include "ui/Style.h"
 #include "ui/dialogs/BetaAlert.h"
+#include "ui/dialogs/RescueNotice.h"
 #include "ui/windows/ManageVaults.h"
 #include "ui/windows/VaultWindow.h"
 
@@ -72,7 +76,15 @@ public:
         setup_();
     }
 
-    ~App() override { TRACER; }
+    // The store is App's child, so it outlives App's own destructor: Qt cuts
+    // a receiver's connections only in ~QObject, and windows closing in
+    // ~QApplication, after this, can still make the store emit. Its signals
+    // must not reach slots of an App no longer of its type
+    ~App() override
+    {
+        TRACER;
+        disconnect(bufferStore_, nullptr, this, nullptr);
+    }
 
     void init()
     {
@@ -107,6 +119,7 @@ public:
         initCommonVault_();
         auto* front = restoreSessionOrShowManageVaults_();
         maybeShowBetaAlert_(front);
+        maybeShowLastExitRescues_(front);
 
         // The Store updates its own version, and allows no other way to
         // update, so the Store version never checks
@@ -213,6 +226,12 @@ private:
     // check runs when focus next moves (focusWindowChanged), as it does when a
     // dialog closes
     bool vaultFolderCheckPending_ = false;
+
+    // Rescue copies the store made on its own account (onStoreRescued_) and
+    // hasn't told the user about yet, shown together on the next tick, or
+    // recorded for the next launch if Fernanda is quitting
+    QList<Rescue> pendingRescues_{};
+    bool rescueNoticeScheduled_ = false;
 
     struct OpenVault_
     {
@@ -339,6 +358,12 @@ private:
                     onVaultFoldersTrashed_(entry);
                 });
             });
+
+        connect(
+            bufferStore_,
+            &BufferStore::rescued,
+            this,
+            &App::onStoreRescued_);
 
         connect(
             &updater_,
@@ -472,6 +497,82 @@ private:
         });
     }
 
+    // Rescue copies made as Fernanda last closed, told over the window in
+    // front. Cleared as soon as shown, so they're told once
+    void maybeShowLastExitRescues_(QWidget* front)
+    {
+        auto folders = appConfig_.unseenRescueFolders();
+        auto failures = appConfig_.unseenRescueFailures();
+
+        if (folders.isEmpty() && failures.isEmpty()) {
+            return;
+        }
+
+        appConfig_.clearUnseenRescues();
+        appConfig_.save();
+
+        RescueNotice::openForLastExit(front, folders, failures);
+    }
+
+    // The store copied unsaved text on its own account: a last view's save
+    // failed, or a buffer with unsaved text was dropped because its file
+    // went. Copies made in one pass (a deleted folder's files, say) arrive
+    // one by one, so they're gathered and told in one message a tick later.
+    // While quitting, they wait for onAboutToQuit_ to record them for the
+    // next launch; a quit a window refuses tells them then
+    void onStoreRescued_(const Rescue& rescue)
+    {
+        pendingRescues_ << rescue;
+
+        if (!quitting_) {
+            scheduleRescueNotice_();
+        }
+    }
+
+    // Over the active window, if any. The message is opened, not run, so it
+    // starts no event loop wherever the copies were made. With no window left
+    // (the last vault window's close is starting the quit), the copies wait
+    // for onAboutToQuit_, rather than show in a box the quit takes away
+    void scheduleRescueNotice_()
+    {
+        if (rescueNoticeScheduled_ || pendingRescues_.isEmpty()) {
+            return;
+        }
+
+        rescueNoticeScheduled_ = true;
+
+        Coco::Time::onNextTick(this, [this] {
+            rescueNoticeScheduled_ = false;
+
+            if (quitting_ || pendingRescues_.isEmpty() ||
+                (openVaults_.isEmpty() && !manageVaults_)) {
+                return;
+            }
+
+            RescueNotice::openForRescues(
+                activeWindow(),
+                std::exchange(pendingRescues_, {}));
+        });
+    }
+
+    // At quit and logout, after the final flush: copy whatever is still
+    // unsaved, and record it, with every copy not yet told, for the next
+    // launch. The caller saves fernanda.json
+    void rescueForNextLaunch_()
+    {
+        pendingRescues_ << bufferStore_->rescueUnsaved();
+
+        for (const auto& rescue : std::exchange(pendingRescues_, {})) {
+            if (!rescue.folder.isEmpty()) {
+                appConfig_.addUnseenRescueFolder(rescue.folder);
+            }
+
+            for (const auto& key : rescue.failed) {
+                appConfig_.addUnseenRescueFailure(key.path());
+            }
+        }
+    }
+
     void openManageVaults_()
     {
         if (manageVaults_) {
@@ -571,9 +672,11 @@ private:
     }
 
     // A vault's folder was deleted or moved outside Fernanda. The user contract
-    // is "don't do that", so nothing is rescued. An open vault's window closes,
-    // the Common Vault's own included: its files are gone, so nothing flushes,
-    // and its workspace isn't saved, since a missing root is never recreated.
+    // is "don't do that", so nothing follows the folder. An open vault's window
+    // closes, the Common Vault's own included: its files are gone, so nothing
+    // flushes (unsaved text is copied to the rescue folder as each buffer is
+    // dropped), and its workspace isn't saved, since a missing root is never
+    // recreated.
     // A Common Vault whose folder went is unset, as where it went can't be
     // known. One message comes first, as closing the last window quits.
     //
@@ -1171,6 +1274,7 @@ private:
         for (const auto& entry : entries) {
             if (entry.vaultWindow && !entry.vaultWindow->close()) {
                 quitting_ = false;
+                scheduleRescueNotice_();
                 return;
             }
         }
@@ -1245,6 +1349,7 @@ private:
 
         flushAll_();
         saveAllWorkspaces_();
+        rescueForNextLaunch_();
         appConfig_.save();
     }
 
@@ -1255,15 +1360,16 @@ private:
         // closeEvent, so this is where open vaults get their final write — and
         // the canonical multi-vault exit, since it pre-empts the
         // close-each-window path with several vaults still open. Best-effort:
-        // we save rather than cancel the shutdown — a failed write is logged
-        // and the dirty buffer dies with us, which no amount of blocking would
-        // prevent. No quitting_ set here: any window teardown that could clear
+        // we save rather than cancel the shutdown — a failed write is logged,
+        // and its text copied to the rescue folder, to be told at the next
+        // launch. No quitting_ set here: any window teardown that could clear
         // the open flags runs during ~QApplication, after exec() returns, after
         // aboutToQuit — so onAboutToQuit_ has already set it. If the SM instead
         // hard-kills us right after this returns, nothing is destroyed and
         // there's nothing to guard
         flushAll_();
         saveAllWorkspaces_();
+        rescueForNextLaunch_();
         appConfig_.save();
     }
 };

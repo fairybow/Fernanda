@@ -76,7 +76,8 @@ private:
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
-        BufferStore store{ nullptr };
+        QTemporaryDir rescueFolder{};
+        BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
         Vault* vault = nullptr;
         VaultTreeModel* model = nullptr;
         QAbstractItemModelTester* tester = nullptr;
