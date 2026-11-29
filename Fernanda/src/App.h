@@ -226,7 +226,7 @@ private:
     // Every open file's buffer, for every vault and window. Made before any
     // Vault, which is given it, and a child of App, so it outlives every
     // window and every view of its buffers
-    BufferStore* bufferStore_ = new BufferStore(this);
+    BufferStore* bufferStore_ = new BufferStore(AppDirs::rescueCopies(), this);
 
     Vault* commonVault_ = nullptr;
 

@@ -36,6 +36,7 @@
 #include "core/files/FileTypes.h"
 #include "core/files/Io.h"
 #include "core/files/PathKey.h"
+#include "core/vault/Rescue.h"
 #include "core/vault/VaultTreeModel.h"
 #include "models/AbstractFileModel.h"
 #include "models/ImageFileModel.h"
@@ -43,6 +44,8 @@
 #include "models/text/TextFileModel.h"
 
 namespace Fernanda {
+
+using namespace Qt::StringLiterals;
 
 // Every open file's buffer, one per file however many vaults and windows show
 // it: a map of buffers keyed by PathKey, a watcher over their files, and the
@@ -66,14 +69,20 @@ namespace Fernanda {
 // and hands them to setData() on open, and reads data() back to write. One
 // place writes, so one place suppresses the watcher's self-write.
 //
+// Unsaved text that can't reach its own file is copied into the rescue folder
+// given at construction (rescue), so it's never lost: when a closing window
+// asks, at quit and logout, when a last view's save fails, and when a buffer
+// with unsaved text is dropped because its file went.
+//
 // See docs/Architecture.md, "Saving" and "Watching the filesystem".
 class BufferStore : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit BufferStore(QObject* parentApp)
+    BufferStore(const Coco::Path& rescueDir, QObject* parentApp)
         : QObject(parentApp)
+        , rescueDir_(rescueDir)
     {
         setup_();
     }
@@ -251,6 +260,39 @@ public:
 
         return failed;
     }
+
+    // --- Rescue copies -------------------------------------------------------
+    //
+    // A copy of a buffer's unsaved text, written into a new folder in the
+    // rescue folder, named for the moment it was made. Inside it, a file is
+    // at its path inside the innermost vault that holds it, under that vault
+    // folder's name. A copy holds exactly what a save would have written. The
+    // buffer stays as it is, and keeps trying its own file.
+    //
+    // A buffer with nothing unsaved is passed over, and so is one whose
+    // unsaved text was already copied as it is now, so a window's close, its
+    // views closing, and the quit after it make one copy between them
+
+    // These files' buffers, for a window closing over files that won't save.
+    // A key with no buffer is passed over. Announces nothing: the caller says
+    // what it did
+    Rescue rescue(const QList<PathKey>& keys)
+    {
+        QList<AbstractFileModel*> models{};
+
+        for (const auto& key : keys) {
+            if (auto* model = models_.value(key)) {
+                models << model;
+            }
+        }
+
+        return rescueModels_(models);
+    }
+
+    // Every buffer, for quit and logout, after the final flush: whatever it
+    // couldn't write, and whatever it found gone from disk before the watcher
+    // reported it. Announces nothing
+    Rescue rescueUnsaved() { return rescueModels_(models_.values()); }
 
     // --- Following a Vault's file operations ---------------------------------
     //
@@ -524,7 +566,20 @@ signals:
     // so a slot that would save or flush again should be queued
     void fileWritten(const PathKey& key);
 
+    // Rescue copies made on the store's own account: a buffer's last view
+    // closed and its save failed, or a buffer with unsaved text was dropped
+    // because its file went. Not emitted for rescue or rescueUnsaved
+    void rescued(const Rescue& rescue);
+
 private:
+    // Where rescue copies go. Made when the first copy is written
+    Coco::Path rescueDir_;
+
+    // A hash of the bytes last copied for each buffer, keyed like models_, so
+    // the same unsaved text isn't copied twice. Dropped when a buffer is
+    // discarded or freed
+    QHash<PathKey, size_t> rescuedHash_{};
+
     // Keyed by each file's PathKey. Models are parented to the store. A model
     // is freed when its file is deleted on disk (external deletion, below) or
     // trashed in-app (applyRemoval) — both through discardModel_ — or once its
@@ -697,6 +752,11 @@ private:
             lastWrittenHash_.insert(new_key, hash);
         }
 
+        if (rescuedHash_.contains(old_key)) {
+            auto hash = rescuedHash_.take(old_key);
+            rescuedHash_.insert(new_key, hash);
+        }
+
         // Dropped before the disk op, re-armed here
         watcher_->addPath(new_key.path().toQString());
         model->renameTo(new_key);
@@ -793,15 +853,23 @@ private:
     // fingerprint, announce (every view on it self-closes — this window's
     // pop-outs, and every window for a common file), free. Each view's late
     // lastViewClosed then lands on onLastViewClosed_'s stale-signal guard. A
-    // kept closed buffer leaves keptClosed_ with it
+    // kept closed buffer leaves keptClosed_ with it.
+    //
+    // A buffer with unsaved text (typing the file's deletion beat to disk, or
+    // a drive pulled out) is copied first, so nothing typed goes with it
     void discardModel_(AbstractFileModel* model)
     {
+        if (model->isModified()) {
+            rescueAndAnnounce_({ model });
+        }
+
         auto key = model->key();
 
         models_.remove(key);
         keptClosed_.removeOne(model);
         watcher_->removePath(key.path().toQString());
         lastWrittenHash_.remove(key);
+        rescuedHash_.remove(key);
         model->notifyRemovedFromDisk();
         model->deleteLater();
     }
@@ -819,8 +887,10 @@ private:
     //     and writing would put the old text over Git's. The release takes
     //     Git's version in as an undoable change, or autosave writes the
     //     buffer if Git left the file alone
-    //   - The write failed: writeModel_ logged it, and the exit sweeps retry it
-    //   - Its file is gone: the reconcile pass writeModel_ queued discards it
+    //   - The write failed: writeModel_ logged it, the text is copied (rescue),
+    //     and the exit sweeps retry it
+    //   - Its file is gone: the reconcile pass writeModel_ queued discards it,
+    //     copying the text first
     //
     // SAFE because a view firing this always reaches a live store: the store
     // is App's child and outlives every window close, and at quit,
@@ -844,9 +914,16 @@ private:
             return;
         }
 
-        if (model->isModified() &&
-            writeModel_(model) != WriteResult_::Written) {
-            return;
+        if (model->isModified()) {
+            auto result = writeModel_(model);
+
+            if (result == WriteResult_::Failed) {
+                rescueAndAnnounce_({ model });
+            }
+
+            if (result != WriteResult_::Written) {
+                return;
+            }
         }
 
         if (!model->isUserEditable()) {
@@ -919,6 +996,7 @@ private:
         models_.remove(key);
         watcher_->removePath(key.path().toQString());
         lastWrittenHash_.remove(key);
+        rescuedHash_.remove(key);
         model->deleteLater();
 
         DEBUG(
@@ -926,6 +1004,117 @@ private:
             "Freed viewless model for {} (total: {})",
             key.path(),
             models_.size());
+    }
+
+    // Copy each modified buffer's unsaved text into one new folder, named for
+    // this moment (the rescue copies comment above). The folder is made with
+    // the first copy, so a rescue with nothing to copy leaves nothing behind
+    Rescue rescueModels_(const QList<AbstractFileModel*>& models)
+    {
+        Rescue result{};
+        auto folder =
+            rescueDir_ / Coco::Time::nowQString(u"yyyy-MM-dd HH-mm-ss"_s);
+
+        for (auto* model : models) {
+            if (!model->isModified()) {
+                continue;
+            }
+
+            auto key = model->key();
+            auto bytes = model->data();
+            auto hash = qHash(bytes);
+
+            if (auto it = rescuedHash_.constFind(key);
+                it != rescuedHash_.constEnd() && *it == hash) {
+                continue;
+            }
+
+            auto path = freeRescuePath_(folder / rescuePathOf_(key));
+
+            if (!Io::write(bytes, path, Io::CreateDirs::Yes)) {
+                CRITICAL(
+                    this,
+                    "Couldn't write a rescue copy of {} to {}!",
+                    key.path().prettyQString(),
+                    path.prettyQString());
+
+                result.failed << key;
+                continue;
+            }
+
+            rescuedHash_.insert(key, hash);
+            result.copies << Rescue::Copy{ key, path };
+
+            INFO(
+                this,
+                "Rescue copy of {} written to {}",
+                key.path().prettyQString(),
+                path.prettyQString());
+        }
+
+        if (!result.copies.isEmpty()) {
+            result.folder = folder;
+        }
+
+        return result;
+    }
+
+    // A rescue on the store's own account, announced when it copied or failed
+    // to copy anything
+    void rescueAndAnnounce_(const QList<AbstractFileModel*>& models)
+    {
+        auto result = rescueModels_(models);
+
+        if (!result.isEmpty()) {
+            emit rescued(result);
+        }
+    }
+
+    // Where a file's copy goes inside a rescue's folder: under the name of the
+    // innermost vault folder holding it (the longest tree root above it), at
+    // its path inside that vault, so the copies read as the vaults do. A file
+    // in no vault's tree goes by its own name
+    [[nodiscard]] Coco::Path rescuePathOf_(const PathKey& key) const
+    {
+        PathKey innermost{};
+
+        for (auto* tree : trees_) {
+            auto root_key = PathKey::of(tree->root());
+
+            if (key.isUnder(root_key) &&
+                (innermost.isEmpty() || root_key.isUnder(innermost))) {
+                innermost = root_key;
+            }
+        }
+
+        if (innermost.isEmpty()) {
+            return key.path().nameQString();
+        }
+
+        auto relative = key.relativeTo(innermost);
+        auto vault_name = innermost.path().nameQString();
+
+        // A vault at a drive's root has no folder name
+        return vault_name.isEmpty() ? relative
+                                    : Coco::Path(vault_name) / relative;
+    }
+
+    // The path, or, when something is already there, its name with a number
+    // before the extension, counted from 1 as a vault numbers a taken name
+    [[nodiscard]] static Coco::Path freeRescuePath_(const Coco::Path& path)
+    {
+        auto dir = path.parent();
+        auto stem = path.stemQString();
+        auto ext = path.extQString();
+
+        auto candidate = path;
+        auto n = 0;
+
+        while (candidate.exists()) {
+            candidate = dir / (stem + u" "_s + QString::number(++n) + ext);
+        }
+
+        return candidate;
     }
 
     // Either timer fired: write every dirty buffer, and stop BOTH — whichever

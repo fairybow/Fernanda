@@ -273,6 +273,7 @@ set(APP_HEADERS
     src/core/spell/WordList.h
 
     src/core/vault/BufferStore.h
+    src/core/vault/Rescue.h
     src/core/vault/Vault.h
     src/core/vault/VaultConfig.h
     src/core/vault/VaultDotDir.h

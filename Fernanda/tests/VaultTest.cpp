@@ -70,7 +70,8 @@ private:
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
-        BufferStore store{ nullptr };
+        QTemporaryDir rescueFolder{};
+        BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
         Vault vault{ root, &store, nullptr };
 
         [[nodiscard]] Coco::Path absolute(const QString& relative) const
@@ -1046,7 +1047,8 @@ private slots:
     {
         QTemporaryDir folder{};
         Coco::Path root(folder.path());
-        BufferStore store{ nullptr };
+        QTemporaryDir rescue_folder{};
+        BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
 
         {
             Vault vault(root, &store, nullptr);
@@ -1085,7 +1087,8 @@ private slots:
     {
         QTemporaryDir folder{};
         Coco::Path root(folder.path());
-        BufferStore store{ nullptr };
+        QTemporaryDir rescue_folder{};
+        BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
 
         {
             Vault first(root, &store, nullptr);
@@ -1169,7 +1172,8 @@ private slots:
 
         QTemporaryDir folder{};
         Coco::Path root(folder.path());
-        BufferStore store{ nullptr };
+        QTemporaryDir rescue_folder{};
+        BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
 
         {
             Vault vault(root, &store, nullptr);
@@ -1215,7 +1219,8 @@ private slots:
 
         QTemporaryDir folder{};
         Coco::Path root(folder.path());
-        BufferStore store{ nullptr };
+        QTemporaryDir rescue_folder{};
+        BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
 
         QDir(folder.path()).mkpath(u".fernanda/history"_s);
         auto other_path =
@@ -1254,7 +1259,8 @@ private slots:
 
         QTemporaryDir folder{};
         Coco::Path root(folder.path());
-        BufferStore store{ nullptr };
+        QTemporaryDir rescue_folder{};
+        BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
 
         QDir(folder.path()).mkpath(u".fernanda/history"_s);
         QByteArray other(
@@ -1289,7 +1295,8 @@ private slots:
 
         QTemporaryDir folder{};
         Coco::Path root(folder.path());
-        BufferStore store{ nullptr };
+        QTemporaryDir rescue_folder{};
+        BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
 
         {
             Vault vault(root, &store, nullptr);
