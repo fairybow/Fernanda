@@ -1185,9 +1185,10 @@ private slots:
 
         QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
 
-        QVERIFY(QFile::rename(
-            f.absolute(u"a.txt"_s).toQString(),
-            f.absolute(u"b.txt"_s).toQString()));
+        QVERIFY(
+            QFile::rename(
+                f.absolute(u"a.txt"_s).toQString(),
+                f.absolute(u"b.txt"_s).toQString()));
         f.store.applyRelocation(f.key(u"a.txt"_s), f.key(u"b.txt"_s));
 
         QCOMPARE(model->key(), f.key(u"b.txt"_s));
