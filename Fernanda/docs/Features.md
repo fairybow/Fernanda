@@ -63,19 +63,25 @@ There is no Save command and no unsaved state.
 
 ### Rescue copies
 
-When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda copies them to `Documents/Fernanda/Rescue Copies`, so nothing you typed is lost. Copies are made:
+When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda copies them to `Documents/Fernanda/Rescue Copies`, so nothing you typed is lost.
+
+Fernanda never discards your writing without saving it, copying it to Rescue Copies, or telling you which files it couldn't. Two things are beyond it: a crash or power cut can lose the last few seconds of typing, which autosave hadn't reached yet; and if neither your file nor your Documents folder can be written, nothing can be saved, though Fernanda names the files.
+
+Copies are made:
 
 - When you close a window whose files won't save, and choose **Close and Keep Copies**
 - When you close a file's last tab and it won't save
 - When a file with changes not yet saved is deleted outside Fernanda, or the drive it's on goes away
+- When a file with changes not yet saved is changed outside Fernanda (by another editor, a sync, or Git). The outside change is still taken in, and Undo brings your changes back too
 - When you quit or log out with changes that still won't save
 
 What you get:
 
-- Each time, the copies go in a new folder named for the date and time. Inside it, each file is under its vault's folder name, at its place in the vault, exactly as it would have been saved
+- Each time, the copies go in a new folder named for the date and time. Inside it, each file is under its vault's folder name, at its place in the vault, exactly as it would have been saved. So a copy is a piece of your vault, and restoring it is copying it back
+- A file whose vault's window had already closed when it was copied (closed within a moment of its drive going away, say) is at its full path instead, the drive or root a folder: `D/Novel/Chapter 1.md`
 - A message names the files, with a **Show Folder** button. Copies made as Fernanda quits, or as you log out, are announced the next time it starts. A window you closed with copies says where they'll go before it closes
 - If a copy can't be made either, the message names the files whose latest changes may be lost
-- The same changes are copied once, however many times Fernanda tries
+- The same changes are copied once, however many times Fernanda tries. If you delete a copy while its changes are still unsaved, they're copied again
 - Your files themselves are left as they were last saved, and Fernanda keeps trying to save them while it runs
 - Copies are never deleted for you. The folder sits beside your vaults, not in Fernanda's app data, so uninstalling Fernanda leaves it
 
@@ -83,7 +89,7 @@ What you get:
 
 Files are expected to be edited elsewhere too: in another editor, by Git, by a sync client.
 
-- A file changed outside Fernanda reloads in place. The reload is one undo step, so Ctrl+Z brings back what you had
+- A file changed outside Fernanda reloads in place. The reload is one undo step, so Ctrl+Z brings back what you had. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
 - A file deleted, moved, or renamed outside Fernanda has its tabs closed, in every window. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
 - Files and folders created, renamed, or removed outside Fernanda appear in the file trees on their own
 - If an open vault's folder is deleted or moved, Fernanda tells you and closes that vault's window when you return to it. It never recreates the folder. If it was the Common Vault's, there is no Common Vault until you set one

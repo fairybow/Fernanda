@@ -137,8 +137,9 @@ git push origin v0.0.0-beta.0
 
 - Closing a window whose files won't save asks whether to keep it open or close it and keep copies. Before, the window couldn't close until they saved
 - A tab closed over a file that won't save, and a file with unsaved typing that's deleted outside Fernanda or on a drive that goes away, are copied too, with a message and a **Show Folder** button. Before, that typing was lost
+- Unsaved typing that a change from outside Fernanda replaces (another editor, a sync, Git) is copied too. The change is still taken in, and Undo still brings the typing back. Before, Undo was the only way back, until Fernanda closed
 - Changes that still won't save when you quit or log out are copied, and Fernanda tells you about them the next time it starts
-- Each rescue goes in its own dated folder, with your files under their vault's name. Copies are never deleted for you
+- Each rescue goes in its own dated folder, with your files under their vault's name, at their place in the vault, so restoring is copying back. Copies are never deleted for you
 
 See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.30.0-beta.0/Fernanda/docs/Features.md#rescue-copies) for the details.
 
