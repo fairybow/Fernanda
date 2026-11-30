@@ -360,11 +360,11 @@ private:
     QStackedWidget* mainStack_ = new QStackedWidget(this);
     QWidget* pageArea_ = new QWidget(this);
     TabHeader* header_ = new TabHeader(pageArea_);
+    QStackedWidget* pageStack_ = new QStackedWidget(pageArea_);
+    QWidget* underlay_ = new QWidget(this);
 
     // The window's setting for the header (setHeaderShown)
     bool headerShown_ = true;
-    QStackedWidget* pageStack_ = new QStackedWidget(pageArea_);
-    QWidget* underlay_ = new QWidget(this);
 
     // Every mark today is the same glyph, so one slot serves every tab
     Glyph::Cache markGlyph_{};

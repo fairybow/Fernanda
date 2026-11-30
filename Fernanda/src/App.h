@@ -525,15 +525,17 @@ private:
         pendingRescues_ << rescue;
 
         if (!quitting_) {
-            scheduleRescueNotice_();
+            maybeScheduleRescueNotice_();
         }
     }
 
-    // Over the active window, if any. The message is opened, not run, so it
-    // starts no event loop wherever the copies were made. With no window left
+    // Over the active window, if any, a tick after the first copies arrive;
+    // nothing when one is already scheduled or no copies wait. The message is
+    // opened, not run, so it starts no event loop wherever the copies were
+    // made. With no window left
     // (the last vault window's close is starting the quit), the copies wait
     // for onAboutToQuit_, rather than show in a box the quit takes away
-    void scheduleRescueNotice_()
+    void maybeScheduleRescueNotice_()
     {
         if (rescueNoticeScheduled_ || pendingRescues_.isEmpty()) {
             return;
@@ -560,7 +562,7 @@ private:
     // launch. The caller saves fernanda.json
     void rescueForNextLaunch_()
     {
-        pendingRescues_ << bufferStore_->rescueUnsaved();
+        pendingRescues_ << bufferStore_->rescueAll();
 
         for (const auto& rescue : std::exchange(pendingRescues_, {})) {
             if (!rescue.folder.isEmpty()) {
@@ -1274,7 +1276,7 @@ private:
         for (const auto& entry : entries) {
             if (entry.vaultWindow && !entry.vaultWindow->close()) {
                 quitting_ = false;
-                scheduleRescueNotice_();
+                maybeScheduleRescueNotice_();
                 return;
             }
         }

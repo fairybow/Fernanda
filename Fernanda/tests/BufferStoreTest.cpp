@@ -1109,7 +1109,7 @@ private slots:
 
         QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
         QVERIFY(f.store.rescue({ f.key(u"a.txt"_s) }).isEmpty());
-        QVERIFY(f.store.rescueUnsaved().isEmpty());
+        QVERIFY(f.store.rescueAll().isEmpty());
     }
 
     void rescueCopiesAgainAfterMoreTyping()
@@ -1143,7 +1143,7 @@ private slots:
         QCOMPARE(first.copies.size(), 1);
         QVERIFY(QFile::remove(first.copies[0].path.toQString()));
 
-        auto again = f.store.rescueUnsaved();
+        auto again = f.store.rescueAll();
 
         QCOMPARE(again.copies.size(), 1);
         QCOMPARE(readFile_(again.copies[0].path), QByteArray("one!"));
@@ -1173,6 +1173,28 @@ private slots:
         QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));
     }
 
+    // A buffer's last copy follows it to its new name, so its text, still
+    // unsaved, isn't copied again under that name
+    void rescueCopiesTheSameTextOnceAcrossARename()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+
+        QVERIFY(QFile::rename(
+            f.absolute(u"a.txt"_s).toQString(),
+            f.absolute(u"b.txt"_s).toQString()));
+        f.store.applyRelocation(f.key(u"a.txt"_s), f.key(u"b.txt"_s));
+
+        QCOMPARE(model->key(), f.key(u"b.txt"_s));
+        QVERIFY(model->isModified());
+        QVERIFY(f.store.rescue({ f.key(u"b.txt"_s) }).isEmpty());
+    }
+
     // Two vaults whose folders share a name, each with a file at the same
     // place: the second copy is numbered
     void rescueNumbersATakenName()
@@ -1192,7 +1214,7 @@ private slots:
         type_(one, u"!"_s);
         type_(two, u"!"_s);
 
-        auto rescue = f.store.rescueUnsaved();
+        auto rescue = f.store.rescueAll();
 
         QCOMPARE(rescue.copies.size(), 2);
 
@@ -1232,7 +1254,7 @@ private slots:
 
         delete tree;
 
-        auto rescue = f.store.rescueUnsaved();
+        auto rescue = f.store.rescueAll();
         QCOMPARE(rescue.copies.size(), 2);
 
         auto folder_name = QDir(f.folder.path()).dirName();
@@ -1273,7 +1295,7 @@ private slots:
         type_(a, u"!"_s);
         type_(b, u"!"_s);
 
-        auto rescue = f.store.rescueUnsaved();
+        auto rescue = f.store.rescueAll();
         QCOMPARE(rescue.copies.size(), 2);
 
         for (const auto& copy : rescue.copies) {
@@ -1285,7 +1307,7 @@ private slots:
         }
     }
 
-    void rescueUnsavedCopiesEveryModifiedBuffer()
+    void rescueAllCopiesEveryModifiedBuffer()
     {
         Fixture_ f{};
         f.write(u"a.txt"_s, "a");
@@ -1297,7 +1319,7 @@ private slots:
         type_(a, u"!"_s);
         type_(b, u"!"_s);
 
-        auto rescue = f.store.rescueUnsaved();
+        auto rescue = f.store.rescueAll();
 
         QCOMPARE(rescue.copies.size(), 2);
         QVERIFY(rescue.failed.isEmpty());
@@ -1306,7 +1328,7 @@ private slots:
     // A file deleted outside, with typing not yet saved: the flush finds it
     // gone before the watcher says so, which isn't a failed save, and the
     // quit's rescue still copies it
-    void rescueUnsavedCopiesAFileFoundGone()
+    void rescueAllCopiesAFileFoundGone()
     {
         Fixture_ f{};
         f.write(u"a.txt"_s, "one");
@@ -1317,7 +1339,7 @@ private slots:
         QVERIFY(QFile::remove(f.folder.filePath(u"a.txt"_s)));
         QVERIFY(f.store.flush().isEmpty());
 
-        auto rescue = f.store.rescueUnsaved();
+        auto rescue = f.store.rescueAll();
 
         QCOMPARE(rescue.copies.size(), 1);
         QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));

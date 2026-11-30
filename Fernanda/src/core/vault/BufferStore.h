@@ -36,6 +36,7 @@
 #include "core/files/FileTypes.h"
 #include "core/files/Io.h"
 #include "core/files/PathKey.h"
+#include "core/files/UniqueChildPath.h"
 #include "core/vault/Rescue.h"
 #include "core/vault/VaultTreeModel.h"
 #include "models/AbstractFileModel.h"
@@ -295,7 +296,7 @@ public:
     // Every buffer, for quit and logout, after the final flush: whatever it
     // couldn't write, and whatever it found gone from disk before the watcher
     // reported it. Announces nothing
-    Rescue rescueUnsaved()
+    Rescue rescueAll()
     {
         return rescueModels_(models_.values(), Rescue::Reason::NotSaved);
     }
@@ -575,7 +576,7 @@ signals:
     // Rescue copies made on the store's own account: a buffer's last view
     // closed and its save failed, a buffer with unsaved text was dropped
     // because its file went, or a change from outside was taken in over
-    // unsaved text. Not emitted for rescue or rescueUnsaved
+    // unsaved text. Not emitted for rescue or rescueAll
     void rescued(const Rescue& rescue);
 
 private:
@@ -1049,7 +1050,11 @@ private:
                 continue;
             }
 
-            auto path = freeRescuePath_(folder / rescuePathOf_(key));
+            auto planned = folder / rescuePathOf_(key);
+            auto path = uniqueChildPath(
+                planned.parent(),
+                planned.stemQString(),
+                planned.extQString());
 
             if (!Io::write(bytes, path, Io::CreateDirs::Yes)) {
                 CRITICAL(
@@ -1139,24 +1144,6 @@ private:
         }
 
         return path;
-    }
-
-    // The path, or, when something is already there, its name with a number
-    // before the extension, counted from 1 as a vault numbers a taken name
-    [[nodiscard]] static Coco::Path freeRescuePath_(const Coco::Path& path)
-    {
-        auto dir = path.parent();
-        auto stem = path.stemQString();
-        auto ext = path.extQString();
-
-        auto candidate = path;
-        auto n = 0;
-
-        while (candidate.exists()) {
-            candidate = dir / (stem + u" "_s + QString::number(++n) + ext);
-        }
-
-        return candidate;
     }
 
     // Either timer fired: write every dirty buffer, and stop BOTH — whichever

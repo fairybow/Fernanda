@@ -38,6 +38,7 @@
 #include "core/files/Io.h"
 #include "core/files/JsonIo.h"
 #include "core/files/PathKey.h"
+#include "core/files/UniqueChildPath.h"
 #include "core/spell/WordList.h"
 #include "core/vault/BufferStore.h"
 #include "core/vault/VaultConfig.h"
@@ -174,7 +175,7 @@ public:
         }
 
         auto absolute =
-            uniqueChildPath_(dir.path(), visibleStem_(stem), u".txt"_s);
+            uniqueChildPath(dir.path(), visibleStem_(stem), u".txt"_s);
 
         // CreateDirs::No: a folder deleted before the create (between a
         // right-click and the click, or while an import ran) stays deleted,
@@ -219,7 +220,7 @@ public:
             return {};
         }
 
-        auto absolute = uniqueChildPath_(
+        auto absolute = uniqueChildPath(
             dir.path(),
             visibleStem_(source.stemQString()),
             source.extQString());
@@ -259,7 +260,7 @@ public:
             return {};
         }
 
-        auto absolute = uniqueChildPath_(dir.path(), UNTITLED_NAME_, QString{});
+        auto absolute = uniqueChildPath(dir.path(), UNTITLED_NAME_, QString{});
 
         if (!Coco::mkdir(absolute)) {
             WARN("Failed to create a new folder at {}!", absolute);
@@ -825,24 +826,6 @@ private:
         }
 
         return base;
-    }
-
-    // "Untitled.txt", then "Untitled 1.txt", ... — the first not already
-    // present inside absoluteDir. An empty ext gives a folder name. Absolute
-    // in, absolute out; the caller makes the key
-    Coco::Path uniqueChildPath_(
-        const Coco::Path& absoluteDir,
-        const QString& base,
-        const QString& ext) const
-    {
-        auto candidate = absoluteDir / (base + ext);
-        auto n = 0;
-
-        while (candidate.exists()) {
-            candidate = absoluteDir / (base + " " + QString::number(++n) + ext);
-        }
-
-        return candidate;
     }
 
     // The shared core of rename (in-place) and move (new parent): both relocate

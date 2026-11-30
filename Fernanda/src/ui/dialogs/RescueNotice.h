@@ -47,7 +47,7 @@ namespace Internal {
 {
     lines.removeDuplicates();
 
-    auto bullet = u"\n• "_s;
+    auto bullet = u"\n\u2022 "_s;
     return bullet + lines.join(bullet);
 }
 
@@ -102,25 +102,27 @@ open_(QWidget* parent, const QString& text, const Coco::Path& folder)
 // Copies made while Fernanda runs: a tab closed over a file that wouldn't
 // save, a file with unsaved text deleted outside Fernanda or on a drive that
 // went away, or a file changed outside Fernanda over unsaved text. Names each
-// file copied, by why, and each that couldn't be
+// file copied, and each that couldn't be, by why
 inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
 {
-    QStringList copied{};
+    QStringList not_saved{};
     QStringList changed_outside{};
-    QStringList failed{};
+    QStringList not_saved_uncopied{};
+    QStringList changed_outside_uncopied{};
     QList<Coco::Path> folders{};
 
     for (const auto& rescue : rescues) {
-        auto& list = rescue.reason == Rescue::Reason::ChangedOutside
-                         ? changed_outside
-                         : copied;
+        auto changed = rescue.reason == Rescue::Reason::ChangedOutside;
+        auto& copied = changed ? changed_outside : not_saved;
+        auto& uncopied =
+            changed ? changed_outside_uncopied : not_saved_uncopied;
 
         for (const auto& copy : rescue.copies) {
-            list << copy.key.path().prettyQString();
+            copied << copy.key.path().prettyQString();
         }
 
         for (const auto& key : rescue.failed) {
-            failed << key.path().prettyQString();
+            uncopied << key.path().prettyQString();
         }
 
         if (!rescue.folder.isEmpty() && !folders.contains(rescue.folder)) {
@@ -128,48 +130,56 @@ inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
         }
     }
 
-    if (copied.isEmpty() && changed_outside.isEmpty() && failed.isEmpty()) {
+    auto any_copied = !not_saved.isEmpty() || !changed_outside.isEmpty();
+
+    if (!any_copied && not_saved_uncopied.isEmpty() &&
+        changed_outside_uncopied.isEmpty()) {
         return;
     }
 
     QStringList paragraphs{};
 
-    if (copied.isEmpty() && changed_outside.isEmpty()) {
+    if (!not_saved.isEmpty()) {
+        paragraphs << QCoreApplication::translate(
+                          "RescueNotice",
+                          "Fernanda couldn't save your latest changes to "
+                          "these files, so it saved copies of them in "
+                          "Rescue Copies:%1")
+                          .arg(Internal::bulleted_(not_saved));
+    }
+
+    if (!changed_outside.isEmpty()) {
+        paragraphs << QCoreApplication::translate(
+                          "RescueNotice",
+                          "These files changed outside Fernanda before "
+                          "your latest changes to them were saved. The "
+                          "files now hold the outside changes, so "
+                          "Fernanda saved copies of your versions in "
+                          "Rescue Copies, and Undo brings them back:%1")
+                          .arg(Internal::bulleted_(changed_outside));
+    }
+
+    if (!not_saved_uncopied.isEmpty()) {
         paragraphs << QCoreApplication::translate(
                           "RescueNotice",
                           "Fernanda couldn't save your latest changes to "
                           "these files, or make copies of them, so those "
                           "changes may be lost:%1")
-                          .arg(Internal::bulleted_(failed));
-    } else {
-        if (!copied.isEmpty()) {
-            paragraphs << QCoreApplication::translate(
-                              "RescueNotice",
-                              "Fernanda couldn't save your latest changes to "
-                              "these files, so it saved copies of them in "
-                              "Rescue Copies:%1")
-                              .arg(Internal::bulleted_(copied));
-        }
+                          .arg(Internal::bulleted_(not_saved_uncopied));
+    }
 
-        if (!changed_outside.isEmpty()) {
-            paragraphs << QCoreApplication::translate(
-                              "RescueNotice",
-                              "These files changed outside Fernanda before "
-                              "your latest changes to them were saved. The "
-                              "files now hold the outside changes, so "
-                              "Fernanda saved copies of your versions in "
-                              "Rescue Copies, and Undo brings them back:%1")
-                              .arg(Internal::bulleted_(changed_outside));
-        }
+    if (!changed_outside_uncopied.isEmpty()) {
+        paragraphs << QCoreApplication::translate(
+                          "RescueNotice",
+                          "These files changed outside Fernanda before "
+                          "your latest changes to them were saved, and "
+                          "Fernanda couldn't make copies of your versions. "
+                          "Undo in each file still brings them back, so "
+                          "copy them somewhere safe before closing it:%1")
+                          .arg(Internal::bulleted_(changed_outside_uncopied));
+    }
 
-        if (!failed.isEmpty()) {
-            paragraphs << QCoreApplication::translate(
-                              "RescueNotice",
-                              "It couldn't make copies of these files either, "
-                              "so their latest changes may be lost:%1")
-                              .arg(Internal::bulleted_(failed));
-        }
-
+    if (any_copied) {
         paragraphs << QCoreApplication::translate(
             "RescueNotice",
             "The copies are kept until you delete them.");
