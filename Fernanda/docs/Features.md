@@ -80,7 +80,7 @@ What you get:
 - Each time, the copies go in a new folder named for the date and time. Inside it, each file is under its vault's folder name, at its place in the vault, exactly as it would have been saved. So a copy is a piece of your vault, and restoring it is copying it back
 - A file whose vault's window had already closed when it was copied (closed within a moment of its drive going away, say) is at its full path instead, the drive or root a folder: `D/Novel/Chapter 1.md`
 - A message names the files, with a **Show Folder** button. Copies made as Fernanda quits, or as you log out, are announced the next time it starts. A window you closed with copies says where they'll go before it closes
-- If a copy can't be made either, the message names the files whose latest changes may be lost
+- If a copy can't be made either, the message names the files whose latest changes may be lost. For a file changed outside Fernanda, it says instead that Undo in the file still brings your changes back, so you can copy them somewhere safe before you close it
 - The same changes are copied once, however many times Fernanda tries. If you delete a copy while its changes are still unsaved, they're copied again
 - Your files themselves are left as they were last saved, and Fernanda keeps trying to save them while it runs
 - Copies are never deleted for you. The folder sits beside your vaults, not in Fernanda's app data, so uninstalling Fernanda leaves it
