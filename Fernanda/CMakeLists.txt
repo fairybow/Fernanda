@@ -257,6 +257,7 @@ set(APP_HEADERS
     src/core/files/Io.h
     src/core/files/JsonIo.h
     src/core/files/PathKey.h
+    src/core/files/UniqueChildPath.h
     src/core/files/Zip.h
 
     src/core/git/GitDiff.h
@@ -273,6 +274,7 @@ set(APP_HEADERS
     src/core/spell/WordList.h
 
     src/core/vault/BufferStore.h
+    src/core/vault/Rescue.h
     src/core/vault/Vault.h
     src/core/vault/VaultConfig.h
     src/core/vault/VaultDotDir.h
@@ -301,6 +303,7 @@ set(APP_HEADERS
     src/ui/dialogs/LossyOpenPrompt.h
     src/ui/dialogs/NewVaultDialog.h
     src/ui/dialogs/RenameDialog.h
+    src/ui/dialogs/RescueNotice.h
     src/ui/dialogs/UpdateNotice.h
     src/ui/dialogs/WritingHistoryDialog.h
 
@@ -340,6 +343,7 @@ set(APP_HEADERS
     src/ui/tabs/BreadcrumbFit.h
     src/ui/tabs/NewTabButton.h
     src/ui/tabs/NewTabPage.h
+    src/ui/tabs/PageHeader.h
     src/ui/tabs/PageIcon.h
     src/ui/tabs/PagePath.h
     src/ui/tabs/PagePin.h

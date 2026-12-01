@@ -25,6 +25,7 @@
 #include <QList>
 #include <QObject>
 #include <QPlainTextDocumentLayout>
+#include <QSet>
 #include <QSignalSpy>
 #include <QString>
 #include <QTemporaryDir>
@@ -37,6 +38,8 @@
 #include "core/CoreConstants.h"
 #include "core/files/PathKey.h"
 #include "core/vault/BufferStore.h"
+#include "core/vault/Rescue.h"
+#include "core/vault/VaultTreeModel.h"
 #include "models/AbstractFileModel.h"
 #include "models/ImageFileModel.h"
 #include "models/PdfFileModel.h"
@@ -47,14 +50,16 @@ using Fernanda::AbstractFileModel;
 using Fernanda::BufferStore;
 using Fernanda::KEPT_CLOSED_BUFFERS;
 using Fernanda::PathKey;
+using Fernanda::Rescue;
 using Fernanda::TextFileModel;
+using Fernanda::VaultTreeModel;
 
 // What the buffer store does with open files (core/vault/BufferStore.h), for
-// everything that happens at once: opening, flushing, freeing, and following
-// a vault's file operations. What waits on a timer or the file watcher
-// (autosave, external changes) is BufferStoreTimedTest's. Renames, moves, and
-// trashes are driven through a Vault in VaultTest, which checks that buffers
-// follow.
+// everything that happens at once: opening, flushing, freeing, following a
+// vault's file operations, and copying unsaved text to the rescue folder. What
+// waits on a timer or the file watcher (autosave, external changes) is
+// BufferStoreTimedTest's. Renames, moves, and trashes are driven through a
+// Vault in VaultTest, which checks that buffers follow.
 //
 // Each test gets its own store, and its files in a temporary folder.
 //
@@ -67,12 +72,15 @@ private:
     // A store, a temporary folder, and the file work a test does around them.
     // Paths given to these functions are relative to the folder.
     //
-    // The store is declared after the folder so it is destroyed first
+    // The store is declared after the folders so it is destroyed first. Its
+    // rescue copies go in a folder of their own
     struct Fixture_
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
-        BufferStore store{ nullptr };
+        QTemporaryDir rescueFolder{};
+        Coco::Path rescueRoot{ rescueFolder.path() };
+        BufferStore store{ rescueRoot, nullptr };
 
         [[nodiscard]] Coco::Path absolute(const QString& relative) const
         {
@@ -160,6 +168,22 @@ private:
         cursor.insertText(text);
     }
 
+    // Deletes the last character of a text buffer, as Backspace at its end
+    // would
+    static void backspace_(AbstractFileModel* model)
+    {
+        auto* text_model = qobject_cast<TextFileModel*>(model);
+        QVERIFY(text_model);
+
+        QTextDocument document{};
+        document.setDocumentLayout(new QPlainTextDocumentLayout(&document));
+        text_model->registerView(&document);
+
+        QTextCursor cursor(&document);
+        cursor.movePosition(QTextCursor::End);
+        cursor.deletePreviousChar();
+    }
+
     // A plain QObject stands in for a view: the buffer only counts its views
     // and watches for each one's destruction. Shows the buffer in a view and
     // closes the view again, as a tab would
@@ -209,6 +233,23 @@ private:
 
         runQueuedDeletes_();
         return destroyed.count() == 1;
+    }
+
+    [[nodiscard]] static QByteArray readFile_(const Coco::Path& path)
+    {
+        QFile file(path.toQString());
+
+        if (!file.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+
+        return file.readAll();
+    }
+
+    // Whether anything was written in the rescue folder
+    [[nodiscard]] static bool rescueFolderIsEmpty_(const Fixture_& f)
+    {
+        return QDir(f.rescueFolder.path()).isEmpty();
     }
 
     [[nodiscard]] static QByteArray pngBytes_()
@@ -1003,6 +1044,351 @@ private slots:
         QCOMPARE(heard.size(), 1);
         QVERIFY(heard[0] == f.key(u"one"_s));
         QVERIFY(a_removed_when_heard);
+    }
+
+    // --- Rescue copies ------------------------------------------------------
+
+    // A copy holds what a save would write, the file's line ending included.
+    // The buffer keeps its unsaved text, and its own file is left alone
+    void rescueCopiesAModifiedBuffer()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one\r\n");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"two"_s);
+
+        auto rescue = f.store.rescue({ f.key(u"a.txt"_s) });
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QVERIFY(rescue.failed.isEmpty());
+        QVERIFY(rescue.copies[0].key == f.key(u"a.txt"_s));
+        QVERIFY(rescue.copies[0].path.isUnder(rescue.folder));
+        QCOMPARE(rescue.copies[0].path.nameQString(), u"a.txt"_s);
+        QCOMPARE(
+            rescue.folder.parent().prettyQString(),
+            f.rescueRoot.prettyQString());
+        QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one\r\ntwo"));
+
+        QVERIFY(model->isModified());
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("one\r\n"));
+    }
+
+    // Nothing unsaved, nothing copied, and no folder made
+    void rescuePassesOverAnUnmodifiedBuffer()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        QVERIFY(f.open(u"a.txt"_s));
+
+        auto rescue = f.store.rescue({ f.key(u"a.txt"_s) });
+
+        QVERIFY(rescue.isEmpty());
+        QVERIFY(rescue.folder.isEmpty());
+        QVERIFY(rescueFolderIsEmpty_(f));
+    }
+
+    void rescuePassesOverAFileWithNoBuffer()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+
+        QVERIFY(f.store.rescue({ f.key(u"a.txt"_s) }).isEmpty());
+        QVERIFY(rescueFolderIsEmpty_(f));
+    }
+
+    // A window's close, its views closing, and the quit after it each ask for
+    // a copy of the same text, and only the first makes one
+    void rescueCopiesTheSameTextOnce()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+        QVERIFY(f.store.rescue({ f.key(u"a.txt"_s) }).isEmpty());
+        QVERIFY(f.store.rescueAll().isEmpty());
+    }
+
+    void rescueCopiesAgainAfterMoreTyping()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        type_(model, u"!"_s);
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+
+        type_(model, u"?"_s);
+        auto rescue = f.store.rescue({ f.key(u"a.txt"_s) });
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!?"));
+    }
+
+    // A copy deleted from the rescue folder is made again, so the text is
+    // never left in the buffer alone
+    void rescueCopiesAgainWhenTheCopyIsGone()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        auto first = f.store.rescue({ f.key(u"a.txt"_s) });
+        QCOMPARE(first.copies.size(), 1);
+        QVERIFY(QFile::remove(first.copies[0].path.toQString()));
+
+        auto again = f.store.rescueAll();
+
+        QCOMPARE(again.copies.size(), 1);
+        QCOMPARE(readFile_(again.copies[0].path), QByteArray("one!"));
+    }
+
+    // A save puts the text on disk, so the buffer's last copy no longer
+    // counts: the same text unsaved again is copied again
+    void rescueCopiesAgainAfterASave()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+        QVERIFY(f.store.flush().isEmpty());
+        QVERIFY(!model->isModified());
+
+        type_(model, u"?"_s);
+        backspace_(model);
+        QVERIFY(model->isModified());
+
+        auto rescue = f.store.rescue({ f.key(u"a.txt"_s) });
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));
+    }
+
+    // A buffer's last copy follows it to its new name, so its text, still
+    // unsaved, isn't copied again under that name
+    void rescueCopiesTheSameTextOnceAcrossARename()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+
+        QVERIFY(
+            QFile::rename(
+                f.absolute(u"a.txt"_s).toQString(),
+                f.absolute(u"b.txt"_s).toQString()));
+        f.store.applyRelocation(f.key(u"a.txt"_s), f.key(u"b.txt"_s));
+
+        QCOMPARE(model->key(), f.key(u"b.txt"_s));
+        QVERIFY(model->isModified());
+        QVERIFY(f.store.rescue({ f.key(u"b.txt"_s) }).isEmpty());
+    }
+
+    // Two vaults whose folders share a name, each with a file at the same
+    // place: the second copy is numbered
+    void rescueNumbersATakenName()
+    {
+        Fixture_ f{};
+        f.write(u"one/Novel/ch/a.txt"_s, "one");
+        f.write(u"two/Novel/ch/a.txt"_s, "two");
+
+        VaultTreeModel one_tree(f.absolute(u"one/Novel"_s), nullptr);
+        VaultTreeModel two_tree(f.absolute(u"two/Novel"_s), nullptr);
+        f.store.addTree(&one_tree);
+        f.store.addTree(&two_tree);
+
+        auto* one = f.open(u"one/Novel/ch/a.txt"_s);
+        auto* two = f.open(u"two/Novel/ch/a.txt"_s);
+        QVERIFY(one && two);
+        type_(one, u"!"_s);
+        type_(two, u"!"_s);
+
+        auto rescue = f.store.rescueAll();
+
+        QCOMPARE(rescue.copies.size(), 2);
+
+        QSet<QString> paths{};
+        QSet<QByteArray> contents{};
+
+        for (const auto& copy : rescue.copies) {
+            paths << copy.path.prettyQString();
+            contents << readFile_(copy.path);
+        }
+
+        QVERIFY(
+            paths ==
+            (QSet<QString>{
+                (rescue.folder / u"Novel/ch/a.txt"_s).prettyQString(),
+                (rescue.folder / u"Novel/ch/a 1.txt"_s).prettyQString() }));
+        QVERIFY(contents == (QSet<QByteArray>{ "one!", "two!" }));
+    }
+
+    // A file no open vault holds (its window closed before its text was
+    // copied) goes at its full path, its root a folder, so two files of one
+    // name keep their own folders and neither is numbered
+    void rescuePlacesAFileInNoVaultAtItsFullPath()
+    {
+        Fixture_ f{};
+        f.write(u"Novel/ch1/notes.md"_s, "one");
+        f.write(u"Novel/ch2/notes.md"_s, "two");
+
+        auto* tree = new VaultTreeModel(f.absolute(u"Novel"_s), nullptr);
+        f.store.addTree(tree);
+
+        auto* one = f.open(u"Novel/ch1/notes.md"_s);
+        auto* two = f.open(u"Novel/ch2/notes.md"_s);
+        QVERIFY(one && two);
+        type_(one, u"!"_s);
+        type_(two, u"!"_s);
+
+        delete tree;
+
+        auto rescue = f.store.rescueAll();
+        QCOMPARE(rescue.copies.size(), 2);
+
+        auto folder_name = QDir(f.folder.path()).dirName();
+        auto folder_prefix = rescue.folder.prettyQString() + u"/"_s;
+
+        for (const auto& copy : rescue.copies) {
+            auto path = copy.path.prettyQString();
+            QVERIFY(path.startsWith(folder_prefix));
+
+            auto inside = path.mid(folder_prefix.size());
+            QVERIFY(!inside.startsWith(u'/'));
+            QVERIFY(!inside.contains(u':'));
+
+            auto expected_end = copy.key == f.key(u"Novel/ch1/notes.md"_s)
+                                    ? u"/Novel/ch1/notes.md"_s
+                                    : u"/Novel/ch2/notes.md"_s;
+
+            QVERIFY(inside.endsWith(folder_name + expected_end));
+        }
+    }
+
+    // A copy is filed under its vault folder's name, at its path inside the
+    // vault. In nested vaults, the innermost vault is the one
+    void rescuePlacesACopyUnderItsVaultsFolder()
+    {
+        Fixture_ f{};
+        f.write(u"Outer/b.txt"_s, "b");
+        f.write(u"Outer/Inner/chapters/a.txt"_s, "a");
+
+        VaultTreeModel outer(f.absolute(u"Outer"_s), nullptr);
+        VaultTreeModel inner(f.absolute(u"Outer/Inner"_s), nullptr);
+        f.store.addTree(&outer);
+        f.store.addTree(&inner);
+
+        auto* a = f.open(u"Outer/Inner/chapters/a.txt"_s);
+        auto* b = f.open(u"Outer/b.txt"_s);
+        QVERIFY(a && b);
+        type_(a, u"!"_s);
+        type_(b, u"!"_s);
+
+        auto rescue = f.store.rescueAll();
+        QCOMPARE(rescue.copies.size(), 2);
+
+        for (const auto& copy : rescue.copies) {
+            auto expected = copy.key == f.key(u"Outer/b.txt"_s)
+                                ? rescue.folder / u"Outer/b.txt"_s
+                                : rescue.folder / u"Inner/chapters/a.txt"_s;
+
+            QCOMPARE(copy.path.prettyQString(), expected.prettyQString());
+        }
+    }
+
+    void rescueAllCopiesEveryModifiedBuffer()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "a");
+        f.write(u"b.txt"_s, "b");
+        f.write(u"c.txt"_s, "c");
+        auto* a = f.open(u"a.txt"_s);
+        auto* b = f.open(u"b.txt"_s);
+        QVERIFY(a && b && f.open(u"c.txt"_s));
+        type_(a, u"!"_s);
+        type_(b, u"!"_s);
+
+        auto rescue = f.store.rescueAll();
+
+        QCOMPARE(rescue.copies.size(), 2);
+        QVERIFY(rescue.failed.isEmpty());
+    }
+
+    // A file deleted outside, with typing not yet saved: the flush finds it
+    // gone before the watcher says so, which isn't a failed save, and the
+    // quit's rescue still copies it
+    void rescueAllCopiesAFileFoundGone()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QVERIFY(QFile::remove(f.folder.filePath(u"a.txt"_s)));
+        QVERIFY(f.store.flush().isEmpty());
+
+        auto rescue = f.store.rescueAll();
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));
+        QVERIFY(!f.exists(u"a.txt"_s));
+    }
+
+    // No buffer with unsaved text is dropped without a copy. The copy is the
+    // store's own doing, so it's announced
+    void aBufferDroppedWithUnsavedTextIsRescued()
+    {
+        Fixture_ f{};
+        f.write(u"one/a.txt"_s, "a");
+        auto* model = f.open(u"one/a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QList<Rescue> heard{};
+
+        QObject::connect(
+            &f.store,
+            &BufferStore::rescued,
+            &f.store,
+            [&heard](const Rescue& rescue) { heard << rescue; });
+
+        f.store.applyRemoval(f.key(u"one"_s));
+
+        QCOMPARE(heard.size(), 1);
+        QCOMPARE(heard[0].copies.size(), 1);
+        QCOMPARE(readFile_(heard[0].copies[0].path), QByteArray("a!"));
+    }
+
+    // Asked for outright, a rescue is the caller's to announce
+    void rescueAskedForIsNotAnnounced()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "a");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        auto heard = 0;
+
+        QObject::connect(&f.store, &BufferStore::rescued, &f.store, [&heard] {
+            ++heard;
+        });
+
+        QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
+        QCOMPARE(heard, 0);
     }
 };
 

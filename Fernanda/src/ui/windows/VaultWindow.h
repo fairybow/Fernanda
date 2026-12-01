@@ -33,6 +33,7 @@
 #include <QMetaObject>
 #include <QPalette>
 #include <QPoint>
+#include <QPushButton>
 #include <QSplitter>
 #include <QString>
 #include <QStringList>
@@ -48,6 +49,7 @@
 #include "core/WorkspaceKeys.h"
 #include "core/app/ActionIds.h"
 #include "core/app/AppActions.h"
+#include "core/app/AppDirs.h"
 #include "core/app/Translations.h"
 #include "core/app/VaultEntry.h"
 #include "core/dist/Updater.h"
@@ -57,6 +59,7 @@
 #include "core/git/GitStatus.h"
 #include "core/spell/SpellCheckers.h"
 #include "core/vault/BufferStore.h"
+#include "core/vault/Rescue.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
 #include "core/writing/FocusCycle.h"
@@ -227,23 +230,27 @@ protected:
         // buffer, flushed here; a file only another window shows is left to
         // that window, so a failure there can't hold this one open. It's also
         // the only teardown that can still refuse, so it runs before any: on a
-        // failed write we name the files, keep the window open (the buffers
-        // stay dirty and keep retrying), and bail before touching the pop-outs
+        // failed write we name the files and ask, and bail before touching the
+        // pop-outs unless the user closes with copies.
+        //
+        // The buffers are the only copy of what wasn't saved, so the window
+        // closes over them only once that text is copied to the rescue folder
+        // (BufferStore::rescue). Kept open, the buffers stay dirty and keep
+        // retrying. Closed, they stay in the store, still retrying, until
+        // quit. If the copies can't be written either, the window stays open
         if (auto failed = bufferStore_->flush(shownKeys_());
             !failed.isEmpty()) {
-            // Refuse: these buffers are the only copy, so we keep the window
-            // open rather than lose them. That can trap the user if the vault's
-            // location is permanently unwritable (drive gone, read-only). The
-            // planned escape is a window showing each failed buffer's text to
-            // copy out by hand, which needs no disk (docs/Future.md, "Saving
-            // and safety")
-            //
-            // TODO: Reexamine save-failure handling. Obsidian is the general
-            // model, but its choices here may not suit: do what is sane and
-            // simple, and never lose writing if at all possible
-            showSaveFailure_(failed);
-            event->ignore();
-            return;
+            if (!askToCloseWithCopies_(failed)) {
+                event->ignore();
+                return;
+            }
+
+            if (auto rescue = bufferStore_->rescue(failed);
+                !rescue.failed.isEmpty()) {
+                showRescueFailure_(rescue.failed);
+                event->ignore();
+                return;
+            }
         }
 
         // A settings change or writing history a moment old is written now,
@@ -1796,41 +1803,75 @@ private:
         tree->replacePage(page, view, view->model()->title());
     }
 
-    // The one save-failure prompt that survives. Autosave-class triggers —
-    // debounce, ceiling, focus-loss, quit — only log and retry; a window close
-    // is the sole place a failure is visible and can still refuse, so the
-    // message says as much. Names the files (vault-relative, as the tree shows
-    // them) and offers only OK: the window stays open, and the dirty buffers
-    // keep retrying on every autosave tick and on the next close attempt
-    void showSaveFailure_(const QList<PathKey>& failed)
+    // The one save-failure prompt. Autosave-class triggers (debounce,
+    // ceiling, focus loss) only log and retry; a window close is the one place
+    // a failure is visible and can still refuse. Names the files
+    // (vault-relative, as the tree shows them) and asks whether to keep the
+    // window open, the default, or close it with copies of the unsaved text in
+    // the rescue folder. True to close
+    [[nodiscard]] bool askToCloseWithCopies_(const QList<PathKey>& failed)
     {
-        QStringList names{};
-        for (const auto& key : failed) {
-            names << displayPathOf_(key).prettyQString();
-        }
-
-        auto bullet = u"\n\u2022 "_s;
-        auto list = bullet + names.join(bullet);
-
         QMessageBox box(this);
         box.setIcon(QMessageBox::Warning);
         box.setWindowTitle(tr("Couldn't save"));
         box.setText(
-            tr("Fernanda couldn't save these files:%1\n\nThe window will stay "
-               "open so you don't lose your changes. Once the problem is "
-               "resolved (for example, freeing disk space or reconnecting a "
-               "drive), close again to retry.")
-                .arg(list));
+            tr("Fernanda couldn't save these files:%1\n\nYou can keep the "
+               "window open and close it again once the problem is resolved "
+               "(for example, by freeing disk space or reconnecting a drive). "
+               "Or you can close it now, and Fernanda will keep copies of "
+               "your latest changes in %2.")
+                .arg(
+                    bulletedNames_(failed),
+                    AppDirs::rescueCopies().prettyQString()));
         box.setTextInteractionFlags(Qt::TextSelectableByMouse);
 
         // Application-modal: it runs with exec() from inside closeEvent, so no
         // other window may close this one, or start closing it again, meanwhile
         box.setWindowModality(Qt::ApplicationModal);
 
+        auto* keep_open =
+            box.addButton(tr("Keep Window Open"), QMessageBox::RejectRole);
+        auto* close_with_copies =
+            box.addButton(tr("Close and Keep Copies"), QMessageBox::AcceptRole);
+        box.setDefaultButton(keep_open);
+        box.setEscapeButton(keep_open);
+        box.exec();
+
+        return box.clickedButton() == close_with_copies;
+    }
+
+    // The copies the user closed for couldn't be written, so the window stays
+    // open with the text still in it
+    void showRescueFailure_(const QList<PathKey>& failed)
+    {
+        QMessageBox box(this);
+        box.setIcon(QMessageBox::Warning);
+        box.setWindowTitle(tr("Couldn't save"));
+        box.setText(
+            tr("Fernanda couldn't make copies of these files either, so the "
+               "window will stay open and keep your changes:%1")
+                .arg(bulletedNames_(failed)));
+        box.setTextInteractionFlags(Qt::TextSelectableByMouse);
+
+        // Application-modal, as askToCloseWithCopies_ is
+        box.setWindowModality(Qt::ApplicationModal);
+
         auto* ok = box.addButton(QMessageBox::Ok);
         box.setDefaultButton(ok);
         box.setEscapeButton(ok);
         box.exec();
+    }
+
+    // Each file vault-relative, as the tree shows it, one to a line
+    [[nodiscard]] QString bulletedNames_(const QList<PathKey>& keys) const
+    {
+        QStringList names{};
+        for (const auto& key : keys) {
+            names << displayPathOf_(key).prettyQString();
+        }
+
+        auto bullet = u"\n\u2022 "_s;
+        return bullet + names.join(bullet);
     }
 
     // Track a freshly-made pop-out and bind its teardown. WA_DeleteOnClose

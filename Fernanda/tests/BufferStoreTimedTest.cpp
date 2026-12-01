@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QIODevice>
 #include <QImage>
+#include <QList>
 #include <QObject>
 #include <QPlainTextDocumentLayout>
 #include <QSaveFile>
@@ -34,6 +35,7 @@
 
 #include "core/files/PathKey.h"
 #include "core/vault/BufferStore.h"
+#include "core/vault/Rescue.h"
 #include "models/AbstractFileModel.h"
 #include "models/text/TextFileModel.h"
 
@@ -41,6 +43,7 @@ using namespace Qt::StringLiterals;
 using Fernanda::AbstractFileModel;
 using Fernanda::BufferStore;
 using Fernanda::PathKey;
+using Fernanda::Rescue;
 using Fernanda::TextFileModel;
 
 // What the buffer store does a moment later (core/vault/BufferStore.h): saving
@@ -73,12 +76,14 @@ private:
     // A store, a temporary folder, and the file work a test does around them.
     // Paths given to these functions are relative to the folder.
     //
-    // The store is declared after the folder so it is destroyed first
+    // The store is declared after the folders so it is destroyed first. Its
+    // rescue copies go in a folder of their own
     struct Fixture_
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
-        BufferStore store{ nullptr };
+        QTemporaryDir rescueFolder{};
+        BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
 
         // Written the way most editors and sync tools save: to a temporary
         // file that then replaces the original
@@ -612,6 +617,117 @@ private slots:
 
         QTRY_COMPARE(removed.count(), 1);
         QVERIFY(!f.exists(u"one"_s));
+    }
+
+    // Typing the deletion beat to disk is copied to the rescue folder before
+    // the buffer goes, and the copy is announced
+    void anOutsideDeleteOverUnsavedTypingIsRescued()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        QList<Rescue> heard{};
+
+        QObject::connect(
+            &f.store,
+            &BufferStore::rescued,
+            &f.store,
+            [&heard](const Rescue& rescue) { heard << rescue; });
+
+        type_(model, u"two"_s);
+        QVERIFY(QFile::remove(f.folder.filePath(u"a.txt"_s)));
+
+        QTRY_COMPARE(heard.size(), 1);
+        QCOMPARE(heard[0].copies.size(), 1);
+        QVERIFY(heard[0].reason == Rescue::Reason::NotSaved);
+
+        QFile copy(heard[0].copies[0].path.toQString());
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), QByteArray("one\ntwo"));
+    }
+
+    // An outside change over typing not yet saved is still taken in, and the
+    // typing is copied first, so it outlives the undo history, and the copy is
+    // announced
+    void anOutsideChangeOverUnsavedTypingIsRescued()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        QList<Rescue> heard{};
+
+        QObject::connect(
+            &f.store,
+            &BufferStore::rescued,
+            &f.store,
+            [&heard](const Rescue& rescue) { heard << rescue; });
+
+        type_(model, u"unsaved"_s);
+        f.replace(u"a.txt"_s, "two\n");
+
+        QTRY_COMPARE(model->data(), QByteArray("two\n"));
+        QCOMPARE(heard.size(), 1);
+        QVERIFY(heard[0].reason == Rescue::Reason::ChangedOutside);
+        QCOMPARE(heard[0].copies.size(), 1);
+
+        QFile copy(heard[0].copies[0].path.toQString());
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), QByteArray("one\nunsaved"));
+    }
+
+    // With everything saved, an outside change replaces nothing unsaved, so
+    // nothing is copied
+    void anOutsideChangeOfSavedTextRescuesNothing()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        QSignalSpy reloaded(model, &AbstractFileModel::reloaded);
+        auto heard = 0;
+
+        QObject::connect(&f.store, &BufferStore::rescued, &f.store, [&heard] {
+            ++heard;
+        });
+
+        f.replace(u"a.txt"_s, "two\n");
+
+        QTRY_COMPARE(reloaded.count(), 1);
+        QCOMPARE(heard, 0);
+        QVERIFY(QDir(f.rescueFolder.path()).isEmpty());
+    }
+
+    // With everything saved, there is nothing to copy
+    void anOutsideDeleteOfSavedTextRescuesNothing()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        QSignalSpy removed(model, &AbstractFileModel::removedFromDisk);
+        auto heard = 0;
+
+        QObject::connect(&f.store, &BufferStore::rescued, &f.store, [&heard] {
+            ++heard;
+        });
+
+        QVERIFY(QFile::remove(f.folder.filePath(u"a.txt"_s)));
+
+        QTRY_COMPARE(removed.count(), 1);
+        QTest::qWait(SETTLE_MS_);
+
+        QCOMPARE(heard, 0);
+        QVERIFY(QDir(f.rescueFolder.path()).isEmpty());
     }
 };
 

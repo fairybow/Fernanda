@@ -65,8 +65,7 @@ Nothing here is a promise or a schedule.
 
 ### Saving and safety
 
-- **Rescue copies.** When a save fails at a moment its text could be lost, the text is written somewhere Fernanda can still write, outside the vault: a folder in its application data, usually on another drive than a vault that has gone missing. The moments are a tab's last view closing, Quit, logging out of the system, and a window close the user goes ahead with after its save failed. A message says copies were made and where, when they're made or at the next launch. Today, closing the tab of a file that won't save shows nothing, and the text is kept in memory only until Fernanda quits; logging out loses it too; and a window whose file will never save again (a drive gone for good) can't close without losing the text. Copies need nothing from backups and come first
-- When a save fails and can't be retried (a drive gone for good), a window showing each unsaved file's text to copy out by hand. It needs no disk, so it works when every write fails
+- When a save fails and a rescue copy can't be made either (every write failing), a window showing each unsaved file's text to copy out by hand. It needs no disk. Until then, a window whose files can't be saved or copied stays open
 - A status indicator that shows a failed save when it happens, not only when the window is closed
 
 ### Writing history
@@ -123,7 +122,9 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 
 ## Maybe
 
-- **Recovery copies of files that vanish.** When a file is deleted outside Fernanda while open, its tab closes and up to three seconds of typing can go with it. Before closing, Fernanda could write the text to a recovery folder off the vault's drive and say so once. Periodic snapshots kept outside the vault (Obsidian's File Recovery) are the larger version. Worth building if a real loss is reported
+- **Snapshots of files over time,** kept outside the vault, like Obsidian's File Recovery, to go back to a version from an hour ago. Rescue copies already keep unsaved text that can't reach its file; snapshots would keep text that was saved and then regretted. Worth building if a saved change regretted later proves a real loss
+- **Clearing out old rescue copies.** They are never deleted for the user, so the folder only grows. A setting could delete copies older than some age, or a message could offer to. Worth building if the folder grows enough to be a nuisance
+- **A rescue copies message that stays open after Show Folder.** A message box closes on any of its buttons. Keeping it open would need a dialog of Fernanda's own. Worth building if opening the folder and then reading the list proves awkward
 - **Refusing an outside change.** Outside changes are always adopted, undoably. A file could instead be held against them: during a merge, or when explicitly locked
 - **Ignoring a format-only outside change.** When another program changes only a file's line endings or byte order mark, the reload adds an undo step that visibly changes nothing and moves every cursor. The reload could be skipped. Leaning toward leaving it alone
 - **Put Back on macOS.** Qt moves an item to the trash through `NSFileManager`, which records nothing Finder can use, so Finder offers no Put Back for a file Fernanda deleted or discarded. Having Finder do the trashing (through AppleScript) would give it Put Back, at the cost of asking the user for permission to control Finder. Needs a Mac to build and test
