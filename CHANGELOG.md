@@ -130,6 +130,8 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
+- PDF automatic dark mode
+- Using relative paths for workspace.json open tabs and etc, so moving a vault means you won't lose your pinned tabs (if possible)
 - Backups [placeholder]
 - Menu bar setting and persistence [placeholder]
 
