@@ -5,6 +5,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Probably want to make the rescue copies folder and backups folder start with a dot!
 - [ ] Automatic dark mode conversion for PDF? Possible?
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)
