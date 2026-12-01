@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 
 #include <QByteArray>
@@ -26,6 +27,7 @@
 #include <QSet>
 #include <QString>
 #include <Qt>
+#include <QtMinMax>
 #include <QtTypes>
 
 #include <miniz.h>
@@ -33,19 +35,31 @@
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
 
-#include "core/files/Io.h"
-
 // Zip archives, as stateless free functions over miniz. miniz is built without
 // its own file functions, so every archive is read through a QFile and written
-// through a QSaveFile, via miniz's read and write callbacks
+// through a QSaveFile, via miniz's read and write callbacks. A file going into
+// an archive is read the same way, a piece at a time, so a large one is never
+// held in memory whole
 namespace Fernanda::Zip {
 
-// A file on disk and the name it takes inside the archive: relative, with
-// "/" between folders
+// A file or folder on disk and the name it takes inside the archive: relative,
+// with "/" between folders. A folder entry holds nothing; it keeps a folder in
+// the archive, so unpacking makes it even when it's empty. Its name is given
+// without a trailing "/", which the archive adds
 struct Entry
 {
     Coco::Path source{};
     QString name{};
+    bool isFolder = false;
+};
+
+// What an archive lists for one entry: its name (a folder's without the
+// trailing "/"), the size its bytes unpack to, and whether it's a folder
+struct EntryInfo
+{
+    QString name{};
+    qint64 size = 0;
+    bool isFolder = false;
 };
 
 // Is the name one an entry may take? Relative, "/" between folders, and no
@@ -79,6 +93,11 @@ struct Entry
 }
 
 namespace Internal {
+
+[[nodiscard]] inline bool isCancelled_(const std::function<bool()>& isCancelled)
+{
+    return isCancelled && isCancelled();
+}
 
 // miniz asks for reads and writes at file offsets. It writes an entry's
 // header, then its data, then goes back to fill the header in, so the write
@@ -115,47 +134,111 @@ inline std::size_t writeToDevice_(
     return written == qint64(size) ? size : 0;
 }
 
+// A file being added, read as miniz compresses it. size is the file's size
+// when its entry began: a file that grows meanwhile is taken up to that size,
+// and one that shrinks ends where it now ends, so the entry holds the file as
+// it was read. miniz takes a read of 0 bytes as the end of the file, not a
+// failure, so a failed read or a stop asked for sets failed, and the entry is
+// refused afterward
+struct FileReader_
+{
+    QFile* file = nullptr;
+    qint64 size = 0;
+    const std::function<bool()>* isCancelled = nullptr;
+    bool failed = false;
+};
+
+inline std::size_t
+readFromFile_(void* reader, mz_uint64 offset, void* buffer, std::size_t size)
+{
+    auto source = static_cast<FileReader_*>(reader);
+    auto position = static_cast<qint64>(offset);
+
+    if (isCancelled_(*source->isCancelled)) {
+        source->failed = true;
+        return 0;
+    }
+
+    if (position >= source->size) {
+        return 0;
+    }
+
+    auto file = source->file;
+
+    if (file->pos() != position && !file->seek(position)) {
+        source->failed = true;
+        return 0;
+    }
+
+    auto wanted = qMin(qint64(size), source->size - position);
+    auto read = file->read(static_cast<char*>(buffer), wanted);
+
+    if (read < 0) {
+        source->failed = true;
+        return 0;
+    }
+
+    return std::size_t(read);
+}
+
 [[nodiscard]] inline QString lastError_(mz_zip_archive& zip)
 {
     return QString::fromUtf8(
         mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
 }
 
-// An entry keeps its file's modification time, to the second
-[[nodiscard]] inline bool addEntry_(mz_zip_archive& zip, const Entry& entry)
+// An entry keeps its file's or folder's modification time, to the second
+[[nodiscard]] inline MZ_TIME_T modifiedTime_(const Coco::Path& source)
 {
-    if (!isEntryName(entry.name)) {
-        ASSERT(false, "Invalid zip entry name: {}!", entry.name);
-        WARN("Invalid zip entry name: {}!", entry.name);
+    return static_cast<MZ_TIME_T>(source.lastModifiedEpochMs() / 1000);
+}
+
+[[nodiscard]] inline bool addFile_(
+    mz_zip_archive& zip,
+    const Entry& entry,
+    const std::function<bool()>& isCancelled)
+{
+    QFile file(entry.source.toQString());
+
+    if (!file.open(QIODevice::ReadOnly)) {
+        WARN(
+            "Failed to open {} for zipping (Error: {})!",
+            entry.source,
+            file.errorString());
         return false;
     }
 
-    auto data = Io::tryRead(entry.source);
-
-    if (!data) {
-        WARN("Failed to read {} for zipping!", entry.source);
-        return false;
-    }
-
+    FileReader_ reader{ &file, file.size(), &isCancelled };
     auto name = entry.name.toUtf8();
-    auto modified =
-        static_cast<MZ_TIME_T>(entry.source.lastModifiedEpochMs() / 1000);
+    auto modified = modifiedTime_(entry.source);
 
-    if (!mz_zip_writer_add_mem_ex_v2(
-            &zip,
-            name.constData(),
-            data->constData(),
-            std::size_t(data->size()),
-            nullptr,
-            0,
-            MZ_DEFAULT_LEVEL,
-            0,
-            0,
-            &modified,
-            nullptr,
-            0,
-            nullptr,
-            0)) {
+    auto added = mz_zip_writer_add_read_buf_callback(
+        &zip,
+        name.constData(),
+        readFromFile_,
+        &reader,
+        mz_uint64(reader.size),
+        &modified,
+        nullptr,
+        0,
+        MZ_DEFAULT_LEVEL,
+        nullptr,
+        0,
+        nullptr,
+        0);
+
+    if (reader.failed) {
+        if (!isCancelled_(isCancelled)) {
+            WARN(
+                "Failed to read {} for zipping (Error: {})!",
+                entry.source,
+                file.errorString());
+        }
+
+        return false;
+    }
+
+    if (!added) {
         WARN(
             "Failed to add {} to a zip as {} (Error: {})!",
             entry.source,
@@ -167,11 +250,69 @@ inline std::size_t writeToDevice_(
     return true;
 }
 
+[[nodiscard]] inline bool addFolder_(mz_zip_archive& zip, const Entry& entry)
+{
+    if (!entry.source.isDir()) {
+        WARN("Folder {} not found for zipping!", entry.source);
+        return false;
+    }
+
+    auto name = (entry.name + u'/').toUtf8();
+    auto modified = modifiedTime_(entry.source);
+
+    if (!mz_zip_writer_add_mem_ex_v2(
+            &zip,
+            name.constData(),
+            nullptr,
+            0,
+            nullptr,
+            0,
+            MZ_NO_COMPRESSION,
+            0,
+            0,
+            &modified,
+            nullptr,
+            0,
+            nullptr,
+            0)) {
+        WARN(
+            "Failed to add folder {} to a zip as {} (Error: {})!",
+            entry.source,
+            entry.name,
+            lastError_(zip));
+        return false;
+    }
+
+    return true;
+}
+
+[[nodiscard]] inline bool addEntry_(
+    mz_zip_archive& zip,
+    const Entry& entry,
+    const std::function<bool()>& isCancelled)
+{
+    if (!isEntryName(entry.name)) {
+        ASSERT(false, "Invalid zip entry name: {}!", entry.name);
+        WARN("Invalid zip entry name: {}!", entry.name);
+        return false;
+    }
+
+    if (isCancelled_(isCancelled)) {
+        return false;
+    }
+
+    return entry.isFolder ? addFolder_(zip, entry)
+                          : addFile_(zip, entry, isCancelled);
+}
+
 // A name used twice is refused, since miniz would write both entries and a
-// reader finds only one. Names are matched exactly: two that differ only in
-// letter case are two files on macOS and Linux
-[[nodiscard]] inline bool
-addEntries_(mz_zip_archive& zip, const QList<Entry>& entries)
+// reader finds only one. A file and a folder count as the same name, since
+// unpacking can't make both. Names are matched exactly: two that differ only
+// in letter case are two files on macOS and Linux
+[[nodiscard]] inline bool addEntries_(
+    mz_zip_archive& zip,
+    const QList<Entry>& entries,
+    const std::function<bool()>& isCancelled)
 {
     QSet<QString> names{};
 
@@ -184,13 +325,40 @@ addEntries_(mz_zip_archive& zip, const QList<Entry>& entries)
 
         names.insert(entry.name);
 
-        if (!addEntry_(zip, entry)) {
+        if (!addEntry_(zip, entry, isCancelled)) {
             return false;
         }
     }
 
     if (!mz_zip_writer_finalize_archive(&zip)) {
         WARN("Failed to finish a zip (Error: {})!", lastError_(zip));
+        return false;
+    }
+
+    return true;
+}
+
+// Opens the archive through file and readies zip to read it. When this
+// succeeds, the caller ends the reader (mz_zip_reader_end)
+[[nodiscard]] inline bool
+beginReading_(mz_zip_archive& zip, QFile& file, const Coco::Path& archive)
+{
+    if (!file.open(QIODevice::ReadOnly)) {
+        WARN(
+            "Failed to open {} for reading (Error: {})!",
+            archive,
+            file.errorString());
+        return false;
+    }
+
+    zip.m_pRead = readFromDevice_;
+    zip.m_pIO_opaque = &file;
+
+    if (!mz_zip_reader_init(&zip, mz_uint64(file.size()), 0)) {
+        WARN(
+            "Failed to read {} as a zip (Error: {})!",
+            archive,
+            lastError_(zip));
         return false;
     }
 
@@ -259,13 +427,59 @@ addEntries_(mz_zip_archive& zip, const QList<Entry>& entries)
     return data;
 }
 
+// The name is asked for on its own, rather than taken from the entry's stat,
+// which cuts a name at miniz's fixed buffer
+[[nodiscard]] inline std::optional<QList<EntryInfo>>
+list_(mz_zip_archive& zip, const Coco::Path& archive)
+{
+    QList<EntryInfo> infos{};
+    auto count = mz_zip_reader_get_num_files(&zip);
+    infos.reserve(qsizetype(count));
+
+    for (mz_uint i = 0; i < count; ++i) {
+        mz_zip_archive_file_stat stat{};
+        auto size_with_end = mz_zip_reader_get_filename(&zip, i, nullptr, 0);
+
+        if (size_with_end == 0 || !mz_zip_reader_file_stat(&zip, i, &stat)) {
+            WARN(
+                "Failed to read entry {} of {} (Error: {})!",
+                i,
+                archive,
+                lastError_(zip));
+            return std::nullopt;
+        }
+
+        QByteArray utf8_name(qsizetype(size_with_end), Qt::Uninitialized);
+        mz_zip_reader_get_filename(&zip, i, utf8_name.data(), size_with_end);
+        utf8_name.chop(1);
+
+        auto name = QString::fromUtf8(utf8_name);
+        auto is_folder = stat.m_is_directory != 0;
+
+        if (is_folder && name.endsWith(u'/')) {
+            name.chop(1);
+        }
+
+        infos << EntryInfo{ name, qint64(stat.m_uncomp_size), is_folder };
+    }
+
+    return infos;
+}
+
 } // namespace Internal
 
 // Writes the entries, in order, to a new archive at the path, replacing any
 // archive there. Each name must pass isEntryName and be used once. All or
 // nothing: if any entry fails, nothing is written and an existing archive is
-// left as it was. The archive's folder must exist
-inline bool write(const Coco::Path& archive, const QList<Entry>& entries)
+// left as it was. The archive's folder must exist.
+//
+// isCancelled, when given, is asked before each entry and between the pieces
+// of each file, from the thread doing the write; once it answers true, the
+// write stops and fails, writing nothing
+inline bool write(
+    const Coco::Path& archive,
+    const QList<Entry>& entries,
+    const std::function<bool()>& isCancelled)
 {
     if (archive.isEmpty()) {
         DEBUG("Path empty!");
@@ -295,11 +509,16 @@ inline bool write(const Coco::Path& archive, const QList<Entry>& entries)
         return false;
     }
 
-    auto added = Internal::addEntries_(zip, entries);
+    auto added = Internal::addEntries_(zip, entries, isCancelled);
     mz_zip_writer_end(&zip);
 
     if (!added) {
-        WARN("Failed to write the zip at {}!", archive);
+        if (Internal::isCancelled_(isCancelled)) {
+            DEBUG("Stopped writing the zip at {}", archive);
+        } else {
+            WARN("Failed to write the zip at {}!", archive);
+        }
+
         return false;
     }
 
@@ -312,6 +531,35 @@ inline bool write(const Coco::Path& archive, const QList<Entry>& entries)
     }
 
     return true;
+}
+
+// As above, for a write that is never stopped partway
+inline bool write(const Coco::Path& archive, const QList<Entry>& entries)
+{
+    return write(archive, entries, {});
+}
+
+// Every entry the archive lists, in the archive's order. nullopt when the
+// archive can't be read. Only the archive's directory is read: nothing is
+// unpacked
+inline std::optional<QList<EntryInfo>> listEntries(const Coco::Path& archive)
+{
+    if (archive.isEmpty()) {
+        DEBUG("Path empty!");
+        return std::nullopt;
+    }
+
+    QFile file(archive.toQString());
+    mz_zip_archive zip{};
+
+    if (!Internal::beginReading_(zip, file, archive)) {
+        return std::nullopt;
+    }
+
+    auto infos = Internal::list_(zip, archive);
+    mz_zip_reader_end(&zip);
+
+    return infos;
 }
 
 // The named entry's bytes. With Qt::CaseInsensitive, letter case is ignored
@@ -335,24 +583,9 @@ inline std::optional<QByteArray> readEntry(
     }
 
     QFile file(archive.toQString());
-
-    if (!file.open(QIODevice::ReadOnly)) {
-        WARN(
-            "Failed to open {} for reading (Error: {})!",
-            archive,
-            file.errorString());
-        return std::nullopt;
-    }
-
     mz_zip_archive zip{};
-    zip.m_pRead = Internal::readFromDevice_;
-    zip.m_pIO_opaque = &file;
 
-    if (!mz_zip_reader_init(&zip, mz_uint64(file.size()), 0)) {
-        WARN(
-            "Failed to read {} as a zip (Error: {})!",
-            archive,
-            Internal::lastError_(zip));
+    if (!Internal::beginReading_(zip, file, archive)) {
         return std::nullopt;
     }
 
