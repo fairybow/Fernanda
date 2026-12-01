@@ -130,7 +130,6 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
-- PDF automatic dark mode
 - Backups [placeholder]
 - Menu bar setting and persistence [placeholder]
 
