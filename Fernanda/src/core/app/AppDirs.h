@@ -66,8 +66,13 @@ GEN_DIR_METHOD_(dictionaries, appData() / "dictionaries")
 // Where copies of unsaved text go when it can't be saved to its own file
 // (BufferStore's rescue copies). Beside the default vaults, not in app data:
 // app data is meant to hold nothing of the user's own, and uninstalling the
-// Microsoft Store version deletes it. Not made until a copy is written there,
+// Microsoft Store version deletes it.
+//
+// Its name starts with a dot, so a vault opened on defaultDocs itself doesn't
+// list it in its tree, and so it sorts above the vaults beside it. On macOS
+// and Linux that hides it in the file manager too, so whatever tells the user
+// about it offers to show the folder. Not made until a copy is written there,
 // so doesn't use the macro
-inline Coco::Path rescueCopies() { return defaultDocs() / "Rescue Copies"; }
+inline Coco::Path rescueCopies() { return defaultDocs() / ".rescue-copies"; }
 
 } // namespace Fernanda::AppDirs

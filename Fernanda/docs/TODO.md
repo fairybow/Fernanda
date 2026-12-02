@@ -5,7 +5,6 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
-- [ ] Probably want to make the rescue copies folder and backups folder start with a dot!
 - [ ] Automatic dark mode conversion for PDF? Possible?
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)
@@ -131,7 +130,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] Unsaved typing replaced by an outside change (another editor, a sync, Git) was kept only in undo history, gone at quit or when the closed buffer was freed. It's now copied first
 - [x] When unsaved typing replaced by an outside change couldn't be copied, the rescue message listed the file as one Fernanda couldn't save, whose changes may be lost, though nothing had failed to save and Undo still had them. Files that couldn't be copied are now listed by why, and these get a paragraph of their own that says Undo still brings the changes back
 - [ ] A rescue copy at a full path (see above) can pass Windows' 260-character path limit when the file's own path is long, since the original path is spelled out under the rescue folder. Fernanda doesn't declare long-path support. The copy's failure is reported, but a file whose buffer is being discarded loses its unsaved text with it. Unverified how Qt behaves past the limit
-- [ ] Rescue copies are written to `Documents/Fernanda/Rescue Copies` even if that folder is inside an open vault (one opened on `Documents/Fernanda` itself), where they'd appear in its file tree as the vault's own files
+- [x] Rescue copies were written to `Documents/Fernanda/Rescue Copies` even if that folder was inside an open vault (one opened on `Documents/Fernanda` itself), where they appeared in its file tree as the vault's own files. The folder is now `.rescue-copies`, which the tree doesn't list
 - [x] A buffer like the one above, once saved, stayed in memory until quit rather than being freed in its turn. The store now closes it as its last view's close would have, when its modified flag clears
 - [x] In a split, stepping back or forward in a tab made another pane the active one: replacing a page removed the focused page before showing the new one, and focus went along the focus chain into the other pane. The new page is now shown first
 - [x] A pane's header could draw its path a few pixels past its width, cutting off the end of the file's name: a folder held at its minimum width lowered what the folders after it had to share, but those already judged against the higher share kept their full width. Minimums are now settled first

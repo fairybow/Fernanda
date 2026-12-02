@@ -374,7 +374,7 @@ Automatic saves log a failure and retry. A window close is the one moment a fail
 
 ### Rescue copies
 
-Unsaved text that can't reach its own file is copied to `Documents/Fernanda/Rescue Copies` (`AppDirs::rescueCopies`), so it isn't lost with its buffer or with the process.
+Unsaved text that can't reach its own file is copied to `Documents/Fernanda/.rescue-copies` (`AppDirs::rescueCopies`), so it isn't lost with its buffer or with the process.
 
 - **The store makes them,** since it does every buffer's IO. It's given the folder at construction, so tests give it a temporary one.
 - **When.** A window closing with copies (`BufferStore::rescue`, for the files its flush failed). Quit and logout, after the final flush (`rescueAll`), which also catches a file found gone before the watcher said so, which a flush doesn't count as a failure. And on the store's own account: a last view's failed save, any buffer with unsaved text dropped because its file went, a drive unplugged among them, and unsaved text an outside change is taken in over (the reconcile, a Git hold's release included). Every way a buffer is dropped goes through one discard, which copies first, so no buffer with unsaved text leaves the store without a copy.
@@ -383,6 +383,7 @@ Unsaved text that can't reach its own file is copied to `Documents/Fernanda/Resc
 - **A copy doesn't settle the buffer.** It stays modified and keeps retrying its own file.
 - **Who tells the user.** A rescue asked for outright is the caller's to tell: the window's question has already named the folder. The store announces its own (`rescued`), and `App` gathers them into one message on the next tick (`RescueNotice`), which lists copies made for an outside change apart, by the reason each `Rescue` carries. While quitting, and for the quit's and logout's own copies, `App` records the folders, and the files it couldn't copy, in `fernanda.json`, and shows them at the next launch.
 - **Beside the vaults, not in app data.** The uninstall notes call app data safe to remove, and uninstalling the Microsoft Store version deletes its app data. The Store version's app data is also redirected into the package's own storage, so a path named there may not be where a file manager finds it.
+- **Named with a dot,** so a vault opened on `Documents/Fernanda` itself doesn't list the folder in its tree (`FileTypes::isHiddenName`). On macOS and Linux a file manager hides it too, so whatever tells the user about it offers to show it.
 
 ### Byte-faithful text
 

@@ -63,7 +63,7 @@ There is no Save command and no unsaved state.
 
 ### Rescue copies
 
-When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda copies them to `Documents/Fernanda/Rescue Copies`, so nothing you typed is lost.
+When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda copies them to `Documents/Fernanda/.rescue-copies`, so nothing you typed is lost.
 
 Fernanda never discards your writing without saving it, copying it to Rescue Copies, or telling you which files it couldn't. Two things are beyond it: a crash or power cut can lose the last few seconds of typing, which autosave hadn't reached yet; and if neither your file nor your Documents folder can be written, nothing can be saved, though Fernanda names the files.
 
@@ -84,6 +84,7 @@ What you get:
 - The same changes are copied once, however many times Fernanda tries. If you delete a copy while its changes are still unsaved, they're copied again
 - Your files themselves are left as they were last saved, and Fernanda keeps trying to save them while it runs
 - Copies are never deleted for you. The folder sits beside your vaults, not in Fernanda's app data, so uninstalling Fernanda leaves it
+- The folder's name starts with a dot, so it doesn't show in a vault's file tree, even one opened on `Documents/Fernanda` itself, and it sorts above your vaults. On macOS and Linux that hides it in the file manager too: use **Show Folder**, or show hidden files (Cmd+Shift+. in Finder, Ctrl+H in most Linux file managers)
 
 ## Changes made outside Fernanda
 
