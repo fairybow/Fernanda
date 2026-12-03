@@ -41,6 +41,7 @@
 #include "core/files/UniqueChildPath.h"
 #include "core/spell/WordList.h"
 #include "core/vault/BufferStore.h"
+#include "core/vault/VaultArchiver.h"
 #include "core/vault/VaultConfig.h"
 #include "core/vault/VaultDotDir.h"
 #include "core/vault/VaultTreeModel.h"
@@ -51,9 +52,9 @@ namespace Fernanda {
 using namespace Qt::StringLiterals;
 
 // The GUI-free model side of a vault: a root directory, the file tree every
-// view of this vault shares, the vault's settings, dictionary, and writing
-// history, and creating, renaming, moving, and trashing inside it. No GUI
-// types. Owned by App; borrowed by a VaultWindow.
+// view of this vault shares, the vault's settings, dictionary, writing
+// history, and snapshots, and creating, renaming, moving, and trashing inside
+// it. No GUI types. Owned by App; borrowed by a VaultWindow.
 //
 // Open files' buffers aren't the Vault's. They live in the BufferStore App
 // lends every Vault, one per file however many vaults contain it, and each
@@ -72,12 +73,18 @@ class Vault : public QObject
 public:
     // root is used as given. App resolves it through symlinks first, so one
     // folder is one Vault however it was reached. bufferStore is App's, and
-    // outlives every Vault
-    Vault(const Coco::Path& root, BufferStore* bufferStore, QObject* parentApp)
+    // outlives every Vault. snapshotsDir is where the vault's snapshots go,
+    // beside every other vault's (AppDirs::snapshots)
+    Vault(
+        const Coco::Path& root,
+        BufferStore* bufferStore,
+        const Coco::Path& snapshotsDir,
+        QObject* parentApp)
         : QObject(parentApp)
         , rootKey_(PathKey::of(root))
         , root_(rootKey_.path())
         , bufferStore_(bufferStore)
+        , archiver_(new VaultArchiver(rootKey_, snapshotsDir, this))
     {
         setup_();
     }
@@ -491,6 +498,7 @@ public:
         rootKey_ = root;
         root_ = rootKey_.path();
         treeModel_->moveRoot(root_);
+        archiver_->setRoot(rootKey_);
 
         INFO(this, "Vault folder now at {}", root_);
         emit rootMoved();
@@ -520,6 +528,13 @@ public:
             onConfigChanged_();
         }
     }
+
+    // --- Snapshots -----------------------------------------------------------
+
+    // The vault's snapshots: when the last was taken, whether one is running.
+    // Follows the vault's settings and its moves on its own; the settings page
+    // reads it directly
+    [[nodiscard]] VaultArchiver* archiver() const noexcept { return archiver_; }
 
     // --- Spelling ------------------------------------------------------------
 
@@ -642,6 +657,7 @@ private:
     PathKey rootKey_;
     Coco::Path root_; // rootKey_'s path, declared after it to be made from it
     BufferStore* bufferStore_;
+    VaultArchiver* archiver_; // Made from rootKey_, so declared after it
 
     // Per-vault settings, read at construction and saved a beat after the last
     // change: a dragged size slider changes it many times a second, and one
@@ -697,6 +713,7 @@ private:
         config_.load(root_);
         dictionary_ = WordList::read(dictionaryPath_()).value_or(WordList{});
         loadHistory_();
+        archiver_->apply(config_);
 
         // So the store can let go of this tree's folder watches around any
         // vault's disk operation, where the vaults nest
@@ -876,6 +893,7 @@ private:
     // write once it settles
     void onConfigChanged_()
     {
+        archiver_->apply(config_);
         emit configChanged();
         configSaveTimer_->start(configSaveMs_);
     }

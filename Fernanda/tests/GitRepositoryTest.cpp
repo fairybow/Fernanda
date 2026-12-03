@@ -89,7 +89,11 @@ private:
         Coco::Path vaultRoot;
         QTemporaryDir rescueFolder{};
         BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
-        Vault vault{ vaultRoot, &store, nullptr };
+        QTemporaryDir snapshotsFolder{};
+        Vault vault{ vaultRoot,
+                     &store,
+                     Coco::Path(snapshotsFolder.path()),
+                     nullptr };
         GitRepository repository{ &vault, &store, nullptr };
 
         [[nodiscard]] Coco::Path absolute(const QString& relative) const
@@ -833,7 +837,11 @@ private slots:
 
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
-        Vault vault{ vault_root, &store, nullptr };
+        QTemporaryDir snapshots_folder{};
+        Vault vault{ vault_root,
+                     &store,
+                     Coco::Path(snapshots_folder.path()),
+                     nullptr };
         GitRepository repository{ &vault, &store, nullptr };
 
         repository.detect();

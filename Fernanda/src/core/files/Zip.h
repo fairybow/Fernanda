@@ -54,12 +54,15 @@ struct Entry
 };
 
 // What an archive lists for one entry: its name (a folder's without the
-// trailing "/"), the size its bytes unpack to, and whether it's a folder
+// trailing "/"), the size its bytes unpack to, whether it's a folder, and the
+// modification time it was stored with, in epoch seconds. A zip keeps that time
+// in local time, to an even second, rounding down
 struct EntryInfo
 {
     QString name{};
     qint64 size = 0;
     bool isFolder = false;
+    qint64 modifiedSecs = 0;
 };
 
 // Is the name one an entry may take? Relative, "/" between folders, and no
@@ -460,7 +463,10 @@ list_(mz_zip_archive& zip, const Coco::Path& archive)
             name.chop(1);
         }
 
-        infos << EntryInfo{ name, qint64(stat.m_uncomp_size), is_folder };
+        infos << EntryInfo{ name,
+                            qint64(stat.m_uncomp_size),
+                            is_folder,
+                            qint64(stat.m_time) };
     }
 
     return infos;

@@ -71,4 +71,10 @@ inline constexpr qint64 GIT_WORD_DIFF_MAX_CELLS = 1000 * 1000;
 // nothing
 inline constexpr qint64 WRITING_IDLE_LIMIT_MS = 5 * 60 * 1000;
 
+// The least time VaultArchiver waits before a snapshot: after a vault opens,
+// so the first snapshot doesn't compete with restoring the windows, and after
+// the interval is shortened past the last try, so dragging the slider doesn't
+// start one at once
+inline constexpr int SNAPSHOT_MIN_DELAY_MS = 30 * 1000;
+
 } // namespace Fernanda

@@ -71,6 +71,7 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/core/git/GitRepository.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/BufferStore.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/Vault.h
+    ${PROJECT_SOURCE_DIR}/src/core/vault/VaultArchiver.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/VaultTreeModel.h
     ${PROJECT_SOURCE_DIR}/src/models/text/PrimeDocument.h
     ${PROJECT_SOURCE_DIR}/src/models/text/TextFileModel.h
@@ -135,6 +136,8 @@ app_add_test(TranslationsTest)
 app_add_test(TypingHelpersTest)
 app_add_test(UpdateCheckTest)
 app_add_test(UserTextEntryTest)
+app_add_test(VaultArchiverTimedTest)
+app_add_test(VaultArchivesTest)
 app_add_test(VaultConfigTest)
 app_add_test(VaultTest)
 app_add_test(VaultTreeModelTest)

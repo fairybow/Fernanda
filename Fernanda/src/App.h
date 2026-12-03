@@ -449,7 +449,8 @@ private:
             return;
         }
 
-        commonVault_ = new Vault(root, bufferStore_, this);
+        commonVault_ =
+            new Vault(root, bufferStore_, AppDirs::snapshots(), this);
     }
 
     // Reopen every vault marked open whose folder still exists, oldest-used
@@ -983,7 +984,11 @@ private:
                 it != openVaults_.constEnd()) {
                 new_vault = it.value().vault;
             } else {
-                new_vault = new Vault(resolved, bufferStore_, this);
+                new_vault = new Vault(
+                    resolved,
+                    bufferStore_,
+                    AppDirs::snapshots(),
+                    this);
             }
         } else if (!old_vault) {
             return;
@@ -1083,7 +1088,11 @@ private:
         // the tab indicator — answers itself
         auto* vault = (commonVault_ && root_key == commonVault_->rootKey())
                           ? commonVault_
-                          : new Vault(vaultRoot, bufferStore_, this);
+                          : new Vault(
+                                vaultRoot,
+                                bufferStore_,
+                                AppDirs::snapshots(),
+                                this);
 
         // Import's starting folder is App's, shared by every window: read
         // when a dialog opens, and saved as soon as files are chosen

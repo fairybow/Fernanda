@@ -276,6 +276,8 @@ set(APP_HEADERS
     src/core/vault/BufferStore.h
     src/core/vault/Rescue.h
     src/core/vault/Vault.h
+    src/core/vault/VaultArchiver.h
+    src/core/vault/VaultArchives.h
     src/core/vault/VaultConfig.h
     src/core/vault/VaultDotDir.h
     src/core/vault/VaultTreeModel.h
@@ -324,6 +326,7 @@ set(APP_HEADERS
     src/ui/settings/SettingsGeneralPage.h
     src/ui/settings/SettingsGitPage.h
     src/ui/settings/SettingsPage.h
+    src/ui/settings/SettingsSnapshotsPage.h
     src/ui/settings/SettingsStatusBarPage.h
 
     src/ui/sidebar/Drawer.h

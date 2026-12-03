@@ -5,6 +5,9 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] A drive opened as a vault has no vault name. When open, vault switcher says "Vault", but when listed in the vault entries (another vault's switcher menu or Manage Vaults vaults list), there's just a blank entry
+- [ ] Disallow opening drives as vaults?
+- [ ] Disable snapshotting for vaults/backups over a certain size (or skip files over a certain size)? Like, what if I open a Steam folder as a vault... (I mean, don't do that, but also maybe we should guard against that)
 - [ ] Automatic dark mode conversion for PDF? Possible?
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)

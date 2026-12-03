@@ -36,7 +36,8 @@ using Fernanda::VaultConfig;
 // United States, US English in it or with no locale, and the locale's own name
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
-// kept, a vault's files in a temporary folder.
+// kept, and how the snapshot settings are kept and bounded, in a vault's files
+// in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -113,6 +114,43 @@ private slots:
         VaultConfig loaded{};
         loaded.load(root);
         QVERIFY(!loaded.tabHeader());
+    }
+
+    // On every 15 minutes, keeping 20, until changed. Kept in settings.json,
+    // and a hand-edited number outside a slider's range is brought into it
+    void snapshotSettingsAreKeptAndBounded()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QVERIFY(defaults.snapshotsEnabled());
+        QCOMPARE(defaults.snapshotInterval(), 15);
+        QCOMPARE(defaults.snapshotsKept(), 20);
+
+        VaultConfig config{};
+        QVERIFY(config.setSnapshotsEnabled(false));
+        QVERIFY(config.setSnapshotInterval(60));
+        QVERIFY(config.setSnapshotsKept(5));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.snapshotsEnabled());
+        QCOMPARE(loaded.snapshotInterval(), 60);
+        QCOMPARE(loaded.snapshotsKept(), 5);
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({ "snapshotInterval": 1, "snapshotsKept": 1000 })");
+        file.close();
+
+        VaultConfig bounded{};
+        bounded.load(root);
+        QCOMPARE(
+            bounded.snapshotInterval(),
+            VaultConfig::MIN_SNAPSHOT_INTERVAL);
+        QCOMPARE(bounded.snapshotsKept(), VaultConfig::MAX_SNAPSHOTS_KEPT);
     }
 };
 

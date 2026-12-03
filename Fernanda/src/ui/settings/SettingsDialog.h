@@ -45,6 +45,7 @@
 #include "ui/settings/SettingsFocusTimerPage.h"
 #include "ui/settings/SettingsGeneralPage.h"
 #include "ui/settings/SettingsGitPage.h"
+#include "ui/settings/SettingsSnapshotsPage.h"
 #include "ui/settings/SettingsStatusBarPage.h"
 #include "ui/widgets/HoverSync.h"
 
@@ -167,6 +168,7 @@ private:
         addPage_(tr("Status bar"), new SettingsStatusBarPage(vault_, this));
         addPage_(tr("Focus timer"), new SettingsFocusTimerPage(vault_, this));
         addPage_(tr("Git"), new SettingsGitPage(vault_, this));
+        addPage_(tr("Snapshots"), new SettingsSnapshotsPage(vault_, this));
 
         // Selecting a page row shows its page. Group titles can't be selected
         // (addGroupTitle_), so every row that becomes current is a page row

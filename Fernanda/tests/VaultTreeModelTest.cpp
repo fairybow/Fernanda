@@ -78,6 +78,7 @@ private:
         Coco::Path root{ folder.path() };
         QTemporaryDir rescueFolder{};
         BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
+        QTemporaryDir snapshotsFolder{};
         Vault* vault = nullptr;
         VaultTreeModel* model = nullptr;
         QAbstractItemModelTester* tester = nullptr;
@@ -103,7 +104,11 @@ private:
         // Leaves every folder but the root unlisted
         void startWithoutTester()
         {
-            vault = new Vault(root, &store, nullptr);
+            vault = new Vault(
+                root,
+                &store,
+                Coco::Path(snapshotsFolder.path()),
+                nullptr);
             model = vault->treeModel();
         }
 
@@ -851,7 +856,11 @@ private slots:
         f.makeFile(u"inner/sub/a.txt"_s);
         f.start();
 
-        Vault inner(f.absolute(u"inner"_s), &f.store, nullptr);
+        Vault inner(
+            f.absolute(u"inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            nullptr);
         auto* inner_model = inner.treeModel();
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"sub"_s }));
 
@@ -889,7 +898,11 @@ private slots:
             QSKIP("This file system respects letter case");
         }
 
-        Vault inner(f.absolute(u"INNER"_s), &f.store, nullptr);
+        Vault inner(
+            f.absolute(u"INNER"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            nullptr);
         auto* inner_model = inner.treeModel();
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"sub"_s }));
 
@@ -926,7 +939,11 @@ private slots:
             QSKIP("This file system respects letter case");
         }
 
-        Vault inner(f.absolute(u"box/inner"_s), &f.store, nullptr);
+        Vault inner(
+            f.absolute(u"box/inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            nullptr);
         auto* inner_model = inner.treeModel();
         fetch_(inner_model, {});
         auto sub = inner_model->indexOf(f.absolute(u"box/inner/sub"_s));
@@ -956,7 +973,11 @@ private slots:
         f.makeFile(u"box/inner/sub/a.txt"_s);
         f.start();
 
-        Vault inner(f.absolute(u"box/inner"_s), &f.store, nullptr);
+        Vault inner(
+            f.absolute(u"box/inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            nullptr);
         auto* inner_model = inner.treeModel();
         fetch_(inner_model, {});
         QPersistentModelIndex sub(
@@ -989,7 +1010,11 @@ private slots:
         f.makeFile(u"inner/b.txt"_s);
         f.start();
 
-        Vault inner(f.absolute(u"inner"_s), &f.store, nullptr);
+        Vault inner(
+            f.absolute(u"inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            nullptr);
         auto* inner_model = inner.treeModel();
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"sub"_s, u"b"_s }));
         QCOMPARE(f.rows(u"inner"_s), QStringList({ u"sub"_s, u"b"_s }));
@@ -1011,7 +1036,11 @@ private slots:
         f.makeFile(u"inner/taken.txt"_s);
         f.start();
 
-        Vault inner(f.absolute(u"inner"_s), &f.store, nullptr);
+        Vault inner(
+            f.absolute(u"inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            nullptr);
         auto* inner_model = inner.treeModel();
         fetch_(inner_model, {});
         auto sub = inner_model->indexOf(f.absolute(u"inner/sub"_s));

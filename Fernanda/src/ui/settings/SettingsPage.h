@@ -45,8 +45,11 @@ namespace Fernanda::Ui {
 // (Vault::onConfigChanged_). Nothing flows back: a page is the only editor of
 // its settings while it's open (one window per vault, one dialog per window),
 // so its controls can't go stale. A hand edit of a config file is read only
-// when the vault next opens. The General page is the exception: its settings
-// are App's, shared by every vault's dialog, so it follows them (see there)
+// when the vault next opens. Two things on the pages aren't settings the page
+// alone changes, and follow their owners instead: the General page's, which
+// are App's, shared by every vault's dialog, and the state of the vault's
+// snapshots on the Snapshots page, which a snapshot changes as it runs (see
+// each)
 class SettingsPage : public QScrollArea
 {
     Q_OBJECT
