@@ -177,7 +177,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Run `update_translations` for the Git page's strings, add the English plural forms of "%Ln changed file(s)", "Last fetched %Ln minute(s) ago" (and its hour and day forms), and "Git took longer than %Ln second(s), so it was stopped." to `Translation_en.ts`, and translate them into Spanish. The discard messages' plural forms ("%Ln file(s) couldn't be moved to the system trash…", "Are you sure you want to discard all %Ln changed file(s)?", "%Ln of these file(s) are outside this vault.", "%Ln conflicted file(s) will be left as they are.") are in `Translation_en.ts` already and need Spanish too
 - [x] `LogView` opens on every launch, for testing. Put it behind its command-line flag
 - [x] `CHANGELOG.md` has only a placeholder release entry. Write the real notes before tagging
-- [ ] Run `update_translations` for the rescue copies strings (`RescueNotice`'s messages, its paragraphs for an outside change, copied and not, among them, and the window close's "Couldn't save" question with its Keep Window Open and Close and Keep Copies buttons and its follow-up when copies can't be made), and translate them into Spanish
+- [ ] Translate into Spanish the rescue copies strings (`RescueNotice`'s messages, its paragraphs for an outside change, copied and not, among them, and the window close's "Couldn't save" question with its Keep Window Open and Close and Keep Copies buttons and its follow-up when copies can't be made), and the Snapshots and Backups pages' strings. `update_translations` has been run for both
 - [ ] Run `update_translations` for "Navigate Back" and "Navigate Forward" (the menu), "Navigate back" and "Navigate forward" (the header's arrows), and the Appearance page's "Interface", "Show tab title bar", and its description, and translate them into Spanish
 - [ ] Test the OS logout save path (`App::onCommitDataRequest_`)
 - [ ] Add the Git page to `CHANGELOG.md`
@@ -273,6 +273,7 @@ Run it once on each platform: on Windows signing in through Git Credential Manag
 - [ ] `AbstractFileView` has `setSpellChecker` and `setAcceptedWords`, which only `TextFileView` implements, and `VaultWindow::makeView_` already holds the `TextFileView` when it makes one. Wiring spelling there would take both off the base, and `hunspell.hxx` out of every view's includes
 - [ ] Two tests decide whether a palette is dark: `Style` reads the window color, `TextEditor` the page color. Settle one rule with themes, which need it too. `views/` can't include `ui/Style.h`, so a shared one needs a home both can reach
 - [ ] CI has no Windows job. Qt 6.11 installs on Windows only through the official installer, which needs a Qt account (see `release.yml`). Add the job once the open-source installer handles it
+- [ ] miniz converts each entry's time with `localtime` on macOS and Linux, which isn't safe from two threads at once, and two vaults' snapshots can run together (the Common Vault's and a project vault's first, 30 seconds after launch). The likely worst is a wrong time stored for an entry, and one extra snapshot later. Windows uses `localtime_s`
 
 ## Untested
 
@@ -304,6 +305,8 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] `Msix::runsFromPackage()` and the Store version's General page, which only a packaged run reaches. Checked by hand in a registered package
 - [ ] Signing in to a remote through Git Credential Manager from the Microsoft Store version: the Git hand pass's sync, in the packaged app
 - [ ] The macOS build's minimum version. Left to Qt, whose default for 6.11 is macOS 13: `otool -l Fernanda.app/Contents/MacOS/Fernanda | grep -A4 LC_BUILD_VERSION` should show `minos 13.0`. Needs a Mac
+- [ ] On Windows, a save, or a rename or move of a folder, while a snapshot or backup reads a file in it. Qt opens a file for reading without letting it be replaced, so the save should fail and be retried, and the rename refused. Reasoned from Qt's code, not seen
+- [ ] Snapshot scheduling past the first: the interval after a try, a lowered interval, and a clock set back. The timed tests cover the first snapshot, the switch, and a backup waiting for a snapshot
 
 ## Audits
 

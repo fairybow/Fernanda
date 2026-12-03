@@ -74,12 +74,12 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 
 **Linux:** Delete the `.AppImage`.
 
-Uninstalling leaves these folders in place. The first holds only app data and is safe to remove. Each vault's `.fernanda/` holds its settings, the words you've added to its dictionary, and its writing history. `Documents/Fernanda/` holds your writing, and any rescue copies of changes Fernanda couldn't save: delete it only if you mean to. The copies are in `.rescue-copies`, which macOS and Linux hide unless hidden files are shown.
+Uninstalling leaves these folders in place. The first holds only app data and is safe to remove. Each vault's `.fernanda/` holds its settings, the words you've added to its dictionary, and its writing history. `Documents/Fernanda/` holds your writing, any rescue copies of changes Fernanda couldn't save, and your vaults' snapshots and backups: delete it only if you mean to. They're in `.rescue-copies`, `.snapshots`, and `.backups`, which macOS and Linux hide unless hidden files are shown.
 
 | Folder | Location | Contents |
 |---|---|---|
 | App data | `AppData/Local/Fernanda` (Windows), `~/Library/Application Support/Fernanda` (macOS), `~/.local/share/Fernanda` (Linux) | Known vaults, session, logs, spelling dictionaries |
-| Default vault location | `Documents/Fernanda/` | Your vaults, the Common Vault, and rescue copies (`.rescue-copies`) |
+| Default vault location | `Documents/Fernanda/` | Your vaults, the Common Vault, rescue copies (`.rescue-copies`), and snapshots and backups (`.snapshots`, `.backups`) |
 | Per-vault settings | `.fernanda/` inside each vault | Settings, layout, the vault's dictionary, and writing history |
 
 ## Platforms
@@ -130,7 +130,6 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
-- Backups [placeholder]
 - Menu bar setting and persistence [placeholder]
 
 **Rescue copies.** When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda now copies them to `Documents/Fernanda/.rescue-copies` and tells you, so nothing you typed is lost.
@@ -138,6 +137,12 @@ git push origin v0.0.0-beta.0
 - Closing a window whose files won't save asks whether to keep it open or close it and keep copies. Before, the window couldn't close until they saved
 - A tab closed over a file that won't save, and a file with unsaved typing that's deleted outside Fernanda or on a drive that goes away, are copied too, with a message and a **Show Folder** button. Before, that typing was lost
 - Unsaved typing that a change from outside Fernanda replaces (another editor, a sync, Git) is copied too. The change is still taken in, and Undo still brings the typing back. Before, Undo was the only way back, until Fernanda closed
+
+**Snapshots and backups.** While a vault is open, Fernanda now saves a zipped copy of it every 15 minutes, if anything in it has changed, to `Documents/Fernanda/.snapshots`, and keeps the 20 newest. **Back up now**, in Settings → Backups, saves one to `Documents/Fernanda/.backups` whenever you want a restore point, and those are never deleted.
+
+- Settings → Snapshots turns them off, or changes how often and how many to keep
+- Unsaved text is saved first, so a copy holds what's on screen. Git's own folder and the window layout are left out
+- Unzip one to get the vault's folder back as it was
 - Changes that still won't save when you quit or log out are copied, and Fernanda tells you about them the next time it starts
 - Each rescue goes in its own dated folder, with your files under their vault's name, at their place in the vault, so restoring is copying back. Copies are never deleted for you
 
