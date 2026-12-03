@@ -53,8 +53,8 @@ using namespace Qt::StringLiterals;
 
 // The GUI-free model side of a vault: a root directory, the file tree every
 // view of this vault shares, the vault's settings, dictionary, writing
-// history, and snapshots, and creating, renaming, moving, and trashing inside
-// it. No GUI types. Owned by App; borrowed by a VaultWindow.
+// history, snapshots, and backups, and creating, renaming, moving, and trashing
+// inside it. No GUI types. Owned by App; borrowed by a VaultWindow.
 //
 // Open files' buffers aren't the Vault's. They live in the BufferStore App
 // lends every Vault, one per file however many vaults contain it, and each
@@ -73,18 +73,25 @@ class Vault : public QObject
 public:
     // root is used as given. App resolves it through symlinks first, so one
     // folder is one Vault however it was reached. bufferStore is App's, and
-    // outlives every Vault. snapshotsDir is where the vault's snapshots go,
-    // beside every other vault's (AppDirs::snapshots)
+    // outlives every Vault. snapshotsDir and backupsDir are where the vault's
+    // snapshots and backups go, beside every other vault's (AppDirs::snapshots
+    // and AppDirs::backups)
     Vault(
         const Coco::Path& root,
         BufferStore* bufferStore,
         const Coco::Path& snapshotsDir,
+        const Coco::Path& backupsDir,
         QObject* parentApp)
         : QObject(parentApp)
         , rootKey_(PathKey::of(root))
         , root_(rootKey_.path())
         , bufferStore_(bufferStore)
-        , archiver_(new VaultArchiver(rootKey_, snapshotsDir, this))
+        , archiver_(new VaultArchiver(
+              rootKey_,
+              bufferStore,
+              snapshotsDir,
+              backupsDir,
+              this))
     {
         setup_();
     }
@@ -529,11 +536,11 @@ public:
         }
     }
 
-    // --- Snapshots -----------------------------------------------------------
+    // --- Snapshots and backups -----------------------------------------------
 
-    // The vault's snapshots: when the last was taken, whether one is running.
-    // Follows the vault's settings and its moves on its own; the settings page
-    // reads it directly
+    // The vault's snapshots and backups: when the last were made, whether one
+    // is running, and backing up on request. Follows the vault's settings and
+    // its moves on its own; the settings pages read and drive it directly
     [[nodiscard]] VaultArchiver* archiver() const noexcept { return archiver_; }
 
     // --- Spelling ------------------------------------------------------------

@@ -48,7 +48,7 @@ namespace Fernanda::Ui {
 // when the vault next opens. Two things on the pages aren't settings the page
 // alone changes, and follow their owners instead: the General page's, which
 // are App's, shared by every vault's dialog, and the state of the vault's
-// snapshots on the Snapshots page, which a snapshot changes as it runs (see
+// snapshots and backups on their pages, which a job changes as it runs (see
 // each)
 class SettingsPage : public QScrollArea
 {

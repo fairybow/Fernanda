@@ -320,6 +320,7 @@ set(APP_HEADERS
     src/ui/settings/FontFamilyBox.h
     src/ui/settings/SettingRow.h
     src/ui/settings/SettingsAppearancePage.h
+    src/ui/settings/SettingsBackupsPage.h
     src/ui/settings/SettingsDialog.h
     src/ui/settings/SettingsEditorPage.h
     src/ui/settings/SettingsFocusTimerPage.h

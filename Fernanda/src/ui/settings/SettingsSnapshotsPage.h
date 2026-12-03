@@ -146,7 +146,7 @@ private:
 
     [[nodiscard]] QString stateText_(const VaultArchiver* archiver) const
     {
-        if (archiver->isRunning()) {
+        if (archiver->isSnapshotRunning()) {
             return tr("Taking a snapshot…");
         }
 

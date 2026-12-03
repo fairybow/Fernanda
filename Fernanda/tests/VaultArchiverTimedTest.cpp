@@ -14,7 +14,9 @@
  */
 
 #include <QByteArray>
+#include <QDir>
 #include <QObject>
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QString>
 #include <QTemporaryDir>
@@ -26,6 +28,7 @@
 #include "core/CoreConstants.h"
 #include "core/files/Io.h"
 #include "core/files/PathKey.h"
+#include "core/vault/BufferStore.h"
 #include "core/vault/VaultArchiver.h"
 #include "core/vault/VaultArchives.h"
 #include "core/vault/VaultConfig.h"
@@ -34,9 +37,10 @@ using namespace Fernanda;
 using namespace Qt::StringLiterals;
 
 // When a vault's snapshots are taken (core/vault/VaultArchiver.h): the first
-// one SNAPSHOT_MIN_DELAY_MS after the vault opens, and none while they're off.
-// Each test waits out that delay, so they're kept apart from the tests of
-// what a snapshot holds (VaultArchivesTest).
+// one SNAPSHOT_MIN_DELAY_MS after the vault opens, none while they're off, and
+// a backup asked for while one runs waits for it. Each test waits out that
+// delay, so they're kept apart from the tests of what an archive holds
+// (VaultArchivesTest) and of backups (VaultArchiverTest).
 //
 // Qt Test runs every private slot as a test
 class VaultArchiverTimedTest : public QObject
@@ -50,8 +54,12 @@ private:
     struct Fixture_
     {
         QTemporaryDir folder{};
+        QTemporaryDir rescueFolder{};
+        BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
         QTemporaryDir snapshotsFolder{};
         Coco::Path snapshotsDir{ snapshotsFolder.path() };
+        QTemporaryDir backupsFolder{};
+        Coco::Path backupsDir{ backupsFolder.path() };
 
         [[nodiscard]] PathKey vault() const
         {
@@ -76,7 +84,12 @@ private slots:
         Fixture_ f{};
         f.write(u"Novel/a.txt"_s, "a");
 
-        VaultArchiver archiver(f.vault(), f.snapshotsDir, nullptr);
+        VaultArchiver archiver(
+            f.vault(),
+            &f.store,
+            f.snapshotsDir,
+            f.backupsDir,
+            nullptr);
         QSignalSpy changes(&archiver, &VaultArchiver::changed);
 
         VaultConfig config{};
@@ -87,7 +100,7 @@ private slots:
             VaultArchives::snapshots(f.snapshotsDir, f.vault()).size(),
             1,
             WAIT_MS_);
-        QTRY_VERIFY(!archiver.isRunning());
+        QTRY_VERIFY(!archiver.isSnapshotRunning());
 
         QVERIFY(changes.size() >= 2);
         QVERIFY(archiver.lastSnapshotMs() > 0);
@@ -100,7 +113,12 @@ private slots:
         Fixture_ f{};
         f.write(u"Novel/a.txt"_s, "a");
 
-        VaultArchiver archiver(f.vault(), f.snapshotsDir, nullptr);
+        VaultArchiver archiver(
+            f.vault(),
+            &f.store,
+            f.snapshotsDir,
+            f.backupsDir,
+            nullptr);
 
         VaultConfig config{};
         QVERIFY(config.setSnapshotsEnabled(false));
@@ -111,8 +129,46 @@ private slots:
         QVERIFY(VaultArchives::snapshots(f.snapshotsDir, f.vault()).isEmpty());
         QCOMPARE(archiver.lastSnapshotMs(), qint64(0));
     }
+
+    // A backup asked for while a snapshot runs waits, then runs when the
+    // snapshot ends
+    void aBackupAskedForDuringASnapshotRunsAfterIt()
+    {
+        Fixture_ f{};
+
+        QByteArray noise(16 * 1024 * 1024, Qt::Uninitialized);
+        QRandomGenerator generator(7);
+        generator.fillRange(
+            reinterpret_cast<quint32*>(noise.data()),
+            noise.size() / qsizetype(sizeof(quint32)));
+        f.write(u"Novel/big.bin"_s, noise);
+
+        VaultArchiver archiver(
+            f.vault(),
+            &f.store,
+            f.snapshotsDir,
+            f.backupsDir,
+            nullptr);
+        archiver.apply(VaultConfig{});
+
+        QTRY_VERIFY_WITH_TIMEOUT(archiver.isSnapshotRunning(), WAIT_MS_);
+
+        archiver.backUpNow();
+        QVERIFY(archiver.isBackupWaiting());
+        QVERIFY(!archiver.isBackupRunning());
+
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !archiver.isSnapshotRunning() && !archiver.isBackupWaiting() &&
+                !archiver.isBackupRunning(),
+            WAIT_MS_);
+
+        QCOMPARE(VaultArchives::snapshots(f.snapshotsDir, f.vault()).size(), 1);
+        QCOMPARE(
+            QDir(f.backupsDir.toQString()).entryList(QDir::Files).size(),
+            1);
+    }
 };
 
-QTEST_GUILESS_MAIN(VaultArchiverTimedTest)
+QTEST_MAIN(VaultArchiverTimedTest)
 
 #include "VaultArchiverTimedTest.moc"

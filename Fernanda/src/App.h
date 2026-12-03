@@ -449,8 +449,12 @@ private:
             return;
         }
 
-        commonVault_ =
-            new Vault(root, bufferStore_, AppDirs::snapshots(), this);
+        commonVault_ = new Vault(
+            root,
+            bufferStore_,
+            AppDirs::snapshots(),
+            AppDirs::backups(),
+            this);
     }
 
     // Reopen every vault marked open whose folder still exists, oldest-used
@@ -988,6 +992,7 @@ private:
                     resolved,
                     bufferStore_,
                     AppDirs::snapshots(),
+                    AppDirs::backups(),
                     this);
             }
         } else if (!old_vault) {
@@ -1092,6 +1097,7 @@ private:
                                 vaultRoot,
                                 bufferStore_,
                                 AppDirs::snapshots(),
+                                AppDirs::backups(),
                                 this);
 
         // Import's starting folder is App's, shared by every window: read

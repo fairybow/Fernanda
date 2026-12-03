@@ -991,6 +991,79 @@ private slots:
         QCOMPARE(f.read(u"other.txt"_s), QByteArray("c"));
     }
 
+    // A write that fails doesn't stop the rest: every other buffer under the
+    // entry is written, and the failure is reported. Buffers are visited in no
+    // set order, so the failing one is among sixteen, to be passed early
+    void flushAtOrUnderKeepsGoingPastAFailure()
+    {
+        Fixture_ f{};
+        f.write(u"one/broken.txt"_s, "b");
+        auto* broken = f.open(u"one/broken.txt"_s);
+        QVERIFY(broken);
+        type_(broken, u"!"_s);
+
+        for (auto i = 0; i < 15; ++i) {
+            auto name = u"one/%1.txt"_s.arg(i);
+            f.write(name, "x");
+            auto* model = f.open(name);
+            QVERIFY(model);
+            type_(model, u"!"_s);
+        }
+
+        // A folder where the file was: still there, but can't be written
+        QVERIFY(QFile::remove(f.absolute(u"one/broken.txt"_s).toQString()));
+        f.makeFolder(u"one/broken.txt"_s);
+
+        QVERIFY(!f.store.flushAtOrUnder(f.key(u"one"_s)));
+
+        for (auto i = 0; i < 15; ++i) {
+            QCOMPARE(f.read(u"one/%1.txt"_s.arg(i)), QByteArray("x!"));
+        }
+
+        QVERIFY(broken->isModified());
+    }
+
+    // A hold is found from the entry it covers, anything in it, or a folder
+    // holding it, and not from a folder beside it. Each is announced as it
+    // begins and ends
+    void holdsAreFoundByOverlapAndAnnounced()
+    {
+        Fixture_ f{};
+        f.makeFolder(u"one/inner"_s);
+        f.makeFolder(u"two"_s);
+
+        QList<PathKey> started{};
+        QList<PathKey> released{};
+
+        QObject::connect(
+            &f.store,
+            &BufferStore::holdStarted,
+            &f.store,
+            [&started](const PathKey& entry) { started << entry; });
+        QObject::connect(
+            &f.store,
+            &BufferStore::holdReleased,
+            &f.store,
+            [&released](const PathKey& entry) { released << entry; });
+
+        QVERIFY(!f.store.overlapsHold(f.key(u"one"_s)));
+
+        f.store.holdAtOrUnder(f.key(u"one"_s));
+
+        QCOMPARE(started.size(), 1);
+        QVERIFY(started.first() == f.key(u"one"_s));
+        QVERIFY(f.store.overlapsHold(f.key(u"one"_s)));
+        QVERIFY(f.store.overlapsHold(f.key(u"one/inner"_s)));
+        QVERIFY(f.store.overlapsHold(PathKey::of(f.root)));
+        QVERIFY(!f.store.overlapsHold(f.key(u"two"_s)));
+
+        f.store.releaseAtOrUnder(f.key(u"one"_s));
+
+        QCOMPARE(released.size(), 1);
+        QVERIFY(released.first() == f.key(u"one"_s));
+        QVERIFY(!f.store.overlapsHold(f.key(u"one"_s)));
+    }
+
     // Every view on a discarded buffer is told, and the buffer is freed
     void applyRemovalFreesThoseBuffers()
     {

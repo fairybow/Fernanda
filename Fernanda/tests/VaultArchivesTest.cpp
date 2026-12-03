@@ -39,12 +39,13 @@
 using namespace Fernanda;
 using namespace Qt::StringLiterals;
 
-// Zipped copies of whole vaults (core/vault/VaultArchives.h): what a snapshot
+// Zipped copies of whole vaults (core/vault/VaultArchives.h): what an archive
 // holds and leaves out, how snapshots are named, listed, and pruned in their
-// flat folder, how vaults with one name keep apart, and when an unchanged
-// vault takes no snapshot. Each test works in its own temporary folder.
+// flat folder, how vaults with one name keep apart, when an unchanged vault
+// takes no snapshot, and how backups are named and compared with the last.
+// Each test works in its own temporary folder.
 //
-// Snapshot times are whole seconds an hour from now, fixed for each test, so
+// Archive times are whole seconds an hour from now, fixed for each test, so
 // a time written into a name and the one expected can't straddle a second
 //
 // Qt Test runs every private slot as a test
@@ -85,6 +86,17 @@ private:
             return absolute(u"snapshots"_s);
         }
 
+        [[nodiscard]] Coco::Path backupsDir() const
+        {
+            return absolute(u"backups"_s);
+        }
+
+        // Both archive folders, as VaultArchiver leaves them out
+        [[nodiscard]] QList<PathKey> leftOut() const
+        {
+            return { PathKey::of(snapshotsDir()), PathKey::of(backupsDir()) };
+        }
+
         void write(const QString& relative, const QByteArray& bytes) const
         {
             QVERIFY(Io::write(bytes, absolute(relative), Io::CreateDirs::Yes));
@@ -104,6 +116,7 @@ private:
                 snapshotsDir(),
                 takenAtMs,
                 keep,
+                leftOut(),
                 {});
         }
 
@@ -112,6 +125,20 @@ private:
         take(qint64 takenAtMs, int keep = KEEP_ALL_) const
         {
             return take(u"vaults/Novel"_s, takenAtMs, keep);
+        }
+
+        // A backup of "vaults/Novel", made at madeAtMs and compared with
+        // lastBackup
+        [[nodiscard]] VaultArchives::Result
+        backUp(qint64 madeAtMs, const Coco::Path& lastBackup = {}) const
+        {
+            return VaultArchives::makeBackup(
+                key(u"vaults/Novel"_s),
+                backupsDir(),
+                madeAtMs,
+                lastBackup,
+                leftOut(),
+                {});
         }
     };
 
@@ -189,7 +216,7 @@ private slots:
 
         auto result = f.take(f.at(0));
 
-        QCOMPARE(result.outcome, VaultArchives::Outcome::Taken);
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
         QCOMPARE(
             names_(result.archive),
             QStringList(
@@ -219,7 +246,7 @@ private slots:
 
         auto result = f.take(f.at(0));
 
-        QCOMPARE(result.outcome, VaultArchives::Outcome::Taken);
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
         QCOMPARE(names_(result.archive), QStringList({ u"Novel/"_s }));
     }
 
@@ -238,7 +265,7 @@ private slots:
 
         auto result = f.take(f.at(0));
 
-        QCOMPARE(result.outcome, VaultArchives::Outcome::Taken);
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
         QCOMPARE(
             names_(result.archive),
             QStringList(
@@ -250,23 +277,41 @@ private slots:
                   u"Novel/inner/workspace.json"_s }));
     }
 
-    // A vault that holds the snapshots folder doesn't take the snapshots into
-    // its own
-    void aSnapshotLeavesOutTheSnapshotsFolder()
+    // A vault that holds Fernanda's archive folders doesn't take its archives
+    // into its own: neither a snapshot nor a backup holds either folder
+    void anArchiveLeavesOutTheArchiveFolders()
     {
         Fixture_ f{};
         f.write(u"Novel/a.txt"_s, "a");
+        f.write(u"Novel/.backups/old.zip"_s, "z");
 
-        auto result = VaultArchives::takeSnapshot(
+        auto snapshots_dir = f.absolute(u"Novel/.snapshots"_s);
+        auto backups_dir = f.absolute(u"Novel/.backups"_s);
+        QList<PathKey> left_out{ PathKey::of(snapshots_dir),
+                                 PathKey::of(backups_dir) };
+
+        auto snapshot = VaultArchives::takeSnapshot(
             f.key(u"Novel"_s),
-            f.absolute(u"Novel/.snapshots"_s),
+            snapshots_dir,
             f.at(0),
             KEEP_ALL_,
+            left_out,
+            {});
+        auto backup = VaultArchives::makeBackup(
+            f.key(u"Novel"_s),
+            backups_dir,
+            f.at(1),
+            {},
+            left_out,
             {});
 
-        QCOMPARE(result.outcome, VaultArchives::Outcome::Taken);
+        QCOMPARE(snapshot.outcome, VaultArchives::Outcome::Made);
+        QCOMPARE(backup.outcome, VaultArchives::Outcome::Made);
         QCOMPARE(
-            names_(result.archive),
+            names_(snapshot.archive),
+            QStringList({ u"Novel/"_s, u"Novel/a.txt"_s }));
+        QCOMPARE(
+            names_(backup.archive),
             QStringList({ u"Novel/"_s, u"Novel/a.txt"_s }));
     }
 
@@ -288,7 +333,7 @@ private slots:
 
         auto result = f.take(f.at(0));
 
-        QCOMPARE(result.outcome, VaultArchives::Outcome::Taken);
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
         QCOMPARE(
             names_(result.archive),
             QStringList({ u"Novel/"_s, u"Novel/a.txt"_s }));
@@ -331,10 +376,10 @@ private slots:
 
             QCOMPARE(
                 f.take(u"one/Novel"_s, f.at(i), 2).outcome,
-                VaultArchives::Outcome::Taken);
+                VaultArchives::Outcome::Made);
             QCOMPARE(
                 f.take(u"two/Novel"_s, f.at(i), 2).outcome,
-                VaultArchives::Outcome::Taken);
+                VaultArchives::Outcome::Made);
         }
 
         auto one =
@@ -367,11 +412,11 @@ private slots:
         f.write(u"moved/Novel/a.txt"_s, "ab");
         QCOMPARE(
             f.take(u"moved/Novel"_s, f.at(1), 1).outcome,
-            VaultArchives::Outcome::Taken);
+            VaultArchives::Outcome::Made);
         f.write(u"moved/Novel/a.txt"_s, "abc");
         QCOMPARE(
             f.take(u"moved/Novel"_s, f.at(2), 1).outcome,
-            VaultArchives::Outcome::Taken);
+            VaultArchives::Outcome::Made);
 
         QVERIFY(old_snapshot.exists());
         QCOMPARE(listed_(f.snapshotsDir(), f.key(u"moved/Novel"_s)).size(), 1);
@@ -479,7 +524,7 @@ private slots:
             f.write(u"vaults/Novel/a.txt"_s, QByteArray(i + 1, 'a'));
             auto result = f.take(f.at(i), 2);
 
-            QCOMPARE(result.outcome, VaultArchives::Outcome::Taken);
+            QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
             taken << result.archive.nameQString();
         }
 
@@ -524,7 +569,7 @@ private slots:
         f.write(u"vaults/Novel/.fernanda/workspace.json"_s, "{}");
         setModified_(a, f.at(-10));
 
-        QCOMPARE(f.take(f.at(0)).outcome, VaultArchives::Outcome::Taken);
+        QCOMPARE(f.take(f.at(0)).outcome, VaultArchives::Outcome::Made);
 
         if (change == u"layout"_s) {
             f.write(u"vaults/Novel/.fernanda/workspace.json"_s, "{ }");
@@ -549,7 +594,7 @@ private slots:
 
         QCOMPARE(
             f.take(f.at(2)).outcome,
-            taken ? VaultArchives::Outcome::Taken
+            taken ? VaultArchives::Outcome::Made
                   : VaultArchives::Outcome::Unchanged);
     }
 
@@ -567,6 +612,7 @@ private slots:
             f.snapshotsDir(),
             f.at(1),
             1,
+            f.leftOut(),
             [] { return true; });
 
         QCOMPARE(stopped.outcome, VaultArchives::Outcome::Stopped);
@@ -576,15 +622,65 @@ private slots:
             QStringList({ first.archive.nameQString() }));
     }
 
-    // A vault folder that isn't there fails, and makes no snapshots folder
+    // A vault folder that isn't there fails, and makes no archive folder
     void aMissingVaultFails()
     {
         Fixture_ f{};
 
-        auto result = f.take(f.at(0));
-
-        QCOMPARE(result.outcome, VaultArchives::Outcome::Failed);
+        QCOMPARE(f.take(f.at(0)).outcome, VaultArchives::Outcome::Failed);
+        QCOMPARE(f.backUp(f.at(0)).outcome, VaultArchives::Outcome::Failed);
         QVERIFY(!f.snapshotsDir().exists());
+        QVERIFY(!f.backupsDir().exists());
+    }
+
+    // Named for the vault and the time, with no tag, in the backups folder
+    // itself. A second backup in the same second is numbered
+    void aBackupIsNamedForItsVaultAndTime()
+    {
+        Fixture_ f{};
+        f.write(u"vaults/Novel/a.txt"_s, "a");
+
+        auto made_at = f.at(0);
+        auto first = f.backUp(made_at);
+        auto second = f.backUp(made_at);
+        auto expected = u"Novel_backup_"_s + stamp_(made_at);
+
+        QCOMPARE(first.outcome, VaultArchives::Outcome::Made);
+        QCOMPARE(first.archive.parent(), f.backupsDir());
+        QCOMPARE(first.archive.nameQString(), expected + u".zip"_s);
+        QCOMPARE(second.archive.nameQString(), expected + u" 1.zip"_s);
+        QCOMPARE(
+            names_(first.archive),
+            QStringList({ u"Novel/"_s, u"Novel/a.txt"_s }));
+    }
+
+    // A backup compared with the last finds nothing changed, and makes
+    // nothing; a change, or a last backup that's gone, makes one. Backups are
+    // never pruned
+    void aBackupIsMadeOnlyWhenTheVaultChanged()
+    {
+        Fixture_ f{};
+        f.write(u"vaults/Novel/a.txt"_s, "a");
+
+        auto first = f.backUp(f.at(0));
+        QCOMPARE(first.outcome, VaultArchives::Outcome::Made);
+
+        auto unchanged = f.backUp(f.at(2), first.archive);
+        QCOMPARE(unchanged.outcome, VaultArchives::Outcome::Unchanged);
+        QVERIFY(unchanged.archive.isEmpty());
+
+        f.write(u"vaults/Novel/a.txt"_s, "ab");
+        auto second = f.backUp(f.at(4), first.archive);
+        QCOMPARE(second.outcome, VaultArchives::Outcome::Made);
+
+        QVERIFY(Coco::remove(second.archive));
+        auto third = f.backUp(f.at(6), second.archive);
+        QCOMPARE(third.outcome, VaultArchives::Outcome::Made);
+
+        QCOMPARE(
+            contents_(f.backupsDir()),
+            QStringList(
+                { first.archive.nameQString(), third.archive.nameQString() }));
     }
 };
 

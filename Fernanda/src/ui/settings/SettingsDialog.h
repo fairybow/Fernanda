@@ -41,6 +41,7 @@
 #include "ui/UiConstants.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsAppearancePage.h"
+#include "ui/settings/SettingsBackupsPage.h"
 #include "ui/settings/SettingsEditorPage.h"
 #include "ui/settings/SettingsFocusTimerPage.h"
 #include "ui/settings/SettingsGeneralPage.h"
@@ -169,6 +170,7 @@ private:
         addPage_(tr("Focus timer"), new SettingsFocusTimerPage(vault_, this));
         addPage_(tr("Git"), new SettingsGitPage(vault_, this));
         addPage_(tr("Snapshots"), new SettingsSnapshotsPage(vault_, this));
+        addPage_(tr("Backups"), new SettingsBackupsPage(vault_, this));
 
         // Selecting a page row shows its page. Group titles can't be selected
         // (addGroupTitle_), so every row that becomes current is a page row

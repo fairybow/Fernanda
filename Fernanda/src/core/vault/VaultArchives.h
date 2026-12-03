@@ -41,10 +41,16 @@
 #include "core/files/Zip.h"
 #include "core/vault/VaultDotDir.h"
 
-// Zipped copies of whole vaults, as stateless free functions. Nothing here
-// keeps state or a timer; a caller decides when to take a snapshot and passes
-// the time. takeSnapshot takes only paths, so it can run on a thread of its
-// own.
+// Zipped copies of whole vaults, as stateless free functions: snapshots, taken
+// on a schedule and pruned, and backups, made when the user asks and never
+// deleted. Nothing here keeps state or a timer; a caller decides when to make
+// one and passes the time. takeSnapshot and makeBackup take only paths, so
+// they can run on a thread of their own.
+//
+// Backups go flat in a folder of their own that every vault shares, each
+// named for its vault and the local time it was made
+// ("Novel_backup_2026-12-02_15-27-00.zip"), with a number after the time if
+// that name is taken. Nothing reads them back but the user.
 //
 // Snapshots go flat in one folder that every vault shares. Each is named for
 // its vault, the local time it was taken, and a tag made from the vault's
@@ -72,7 +78,7 @@ struct Snapshot
 
 enum class Outcome
 {
-    Taken,
+    Made,
     Unchanged,
     Stopped,
     Failed
@@ -82,7 +88,7 @@ struct Result
 {
     Outcome outcome = Outcome::Failed;
 
-    // The new snapshot, when one was taken
+    // The new archive, when one was made
     Coco::Path archive{};
 };
 
@@ -100,7 +106,7 @@ struct NamedSnapshot_
 };
 
 // The name a vault goes by in its archives: its folder's name. A vault at the
-// root of a drive has none
+// root of a drive has none, and goes by "Vault"
 [[nodiscard]] inline QString vaultName_(const PathKey& root)
 {
     auto name = root.path().nameQString();
@@ -332,6 +338,47 @@ isUnchanged(const QList<Zip::Entry>& entries, const Coco::Path& archive)
     return true;
 }
 
+namespace Internal {
+
+// Writes the archive of the vault's entries, unless the vault holds what
+// compareWith does (isUnchanged). compareWith may be empty, or name an
+// archive that's gone: then the archive is written
+[[nodiscard]] inline Result writeArchive_(
+    const PathKey& root,
+    const Coco::Path& folder,
+    const QString& baseName,
+    const Coco::Path& compareWith,
+    const QList<PathKey>& leftOut,
+    const std::function<bool()>& isCancelled)
+{
+    if (!root.path().isDir()) {
+        WARN("Vault folder {} not found for an archive!", root.path());
+        return {};
+    }
+
+    if (!Coco::mkpath(folder)) {
+        WARN("Failed to make the archives folder {}!", folder);
+        return {};
+    }
+
+    auto vault_entries = entries(root, leftOut);
+
+    if (!compareWith.isEmpty() && isUnchanged(vault_entries, compareWith)) {
+        return { Outcome::Unchanged, {} };
+    }
+
+    auto archive = uniqueChildPath(folder, baseName, u".zip"_s);
+
+    if (!Zip::write(archive, vault_entries, isCancelled)) {
+        auto stopped = isCancelled && isCancelled();
+        return { stopped ? Outcome::Stopped : Outcome::Failed, {} };
+    }
+
+    return { Outcome::Made, archive };
+}
+
+} // namespace Internal
+
 // Deletes the vault's oldest snapshots in the folder until keep are left (at
 // least one). Deleted outright, not sent to the trash: they're copies, and the
 // trash would fill with them. Only the vault's own snapshots are counted or
@@ -357,8 +404,8 @@ pruneSnapshots(const Coco::Path& snapshotsDir, const PathKey& root, int keep)
 
 // Takes a snapshot of the vault into snapshotsDir, named for takenAtMs, then
 // prunes the vault's snapshots to keep. Nothing is taken when the vault holds
-// what its newest snapshot does. The folder itself is left out of the
-// snapshot, if the vault holds it.
+// what its newest snapshot does. leftOut names Fernanda's archive folders, so
+// a vault that holds them doesn't take its archives into its own.
 //
 // isCancelled is asked as the zip is written (Zip::write); a stop leaves the
 // folder as it was. Takes only paths, so it can run off the GUI thread
@@ -367,41 +414,52 @@ inline Result takeSnapshot(
     const Coco::Path& snapshotsDir,
     qint64 takenAtMs,
     int keep,
+    const QList<PathKey>& leftOut,
     const std::function<bool()>& isCancelled)
 {
-    if (!root.path().isDir()) {
-        WARN("Vault folder {} not found for a snapshot!", root.path());
-        return {};
-    }
-
-    if (!Coco::mkpath(snapshotsDir)) {
-        WARN("Failed to make the snapshots folder {}!", snapshotsDir);
-        return {};
-    }
-
-    auto vault_entries = entries(root, { PathKey::of(snapshotsDir) });
     auto vault_snapshots = snapshots(snapshotsDir, root);
-
-    if (!vault_snapshots.isEmpty() &&
-        isUnchanged(vault_entries, vault_snapshots.last().path)) {
-        return { Outcome::Unchanged, {} };
-    }
-
+    auto newest =
+        vault_snapshots.isEmpty() ? Coco::Path{} : vault_snapshots.last().path;
     auto stamp = QDateTime::fromMSecsSinceEpoch(takenAtMs).toString(
         Internal::STAMP_FORMAT_);
-    auto archive = uniqueChildPath(
+
+    auto result = Internal::writeArchive_(
+        root,
         snapshotsDir,
         Internal::vaultName_(root) + u"_snapshot_"_s + stamp + u'_' +
             Internal::tag_(root),
-        u".zip"_s);
+        newest,
+        leftOut,
+        isCancelled);
 
-    if (!Zip::write(archive, vault_entries, isCancelled)) {
-        auto stopped = isCancelled && isCancelled();
-        return { stopped ? Outcome::Stopped : Outcome::Failed, {} };
+    if (result.outcome == Outcome::Made) {
+        pruneSnapshots(snapshotsDir, root, keep);
     }
 
-    pruneSnapshots(snapshotsDir, root, keep);
-    return { Outcome::Taken, archive };
+    return result;
+}
+
+// Makes a backup of the vault in backupsDir, named for madeAtMs. Nothing is
+// made when the vault holds what lastBackup does: the backup the caller made
+// last, if any. leftOut and isCancelled are as takeSnapshot's
+inline Result makeBackup(
+    const PathKey& root,
+    const Coco::Path& backupsDir,
+    qint64 madeAtMs,
+    const Coco::Path& lastBackup,
+    const QList<PathKey>& leftOut,
+    const std::function<bool()>& isCancelled)
+{
+    auto stamp = QDateTime::fromMSecsSinceEpoch(madeAtMs).toString(
+        Internal::STAMP_FORMAT_);
+
+    return Internal::writeArchive_(
+        root,
+        backupsDir,
+        Internal::vaultName_(root) + u"_backup_"_s + stamp,
+        lastBackup,
+        leftOut,
+        isCancelled);
 }
 
 } // namespace Fernanda::VaultArchives

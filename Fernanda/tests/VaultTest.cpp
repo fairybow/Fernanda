@@ -73,9 +73,11 @@ private:
         QTemporaryDir rescueFolder{};
         BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
         QTemporaryDir snapshotsFolder{};
+        QTemporaryDir backupsFolder{};
         Vault vault{ root,
                      &store,
                      Coco::Path(snapshotsFolder.path()),
+                     Coco::Path(backupsFolder.path()),
                      nullptr };
 
         [[nodiscard]] Coco::Path absolute(const QString& relative) const
@@ -1054,12 +1056,14 @@ private slots:
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
         QTemporaryDir snapshots_folder{};
+        QTemporaryDir backups_folder{};
 
         {
             Vault vault(
                 root,
                 &store,
                 Coco::Path(snapshots_folder.path()),
+                Coco::Path(backups_folder.path()),
                 nullptr);
             QSignalSpy changed(&vault, &Vault::configChanged);
 
@@ -1083,6 +1087,7 @@ private slots:
             root,
             &store,
             Coco::Path(snapshots_folder.path()),
+            Coco::Path(backups_folder.path()),
             nullptr);
 
         QCOMPARE(
@@ -1103,12 +1108,14 @@ private slots:
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
         QTemporaryDir snapshots_folder{};
+        QTemporaryDir backups_folder{};
 
         {
             Vault first(
                 root,
                 &store,
                 Coco::Path(snapshots_folder.path()),
+                Coco::Path(backups_folder.path()),
                 nullptr);
         }
 
@@ -1117,7 +1124,12 @@ private slots:
         file.write("Pangloss\nCunegonde\n");
         file.close();
 
-        Vault vault(root, &store, Coco::Path(snapshots_folder.path()), nullptr);
+        Vault vault(
+            root,
+            &store,
+            Coco::Path(snapshots_folder.path()),
+            Coco::Path(backups_folder.path()),
+            nullptr);
 
         QVERIFY(vault.dictionary().contains(u"Pangloss"_s));
         QVERIFY(vault.dictionary().contains(u"Cunegonde"_s));
@@ -1193,12 +1205,14 @@ private slots:
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
         QTemporaryDir snapshots_folder{};
+        QTemporaryDir backups_folder{};
 
         {
             Vault vault(
                 root,
                 &store,
                 Coco::Path(snapshots_folder.path()),
+                Coco::Path(backups_folder.path()),
                 nullptr);
             vault.recordEdit(3);
             vault.recordEdit(-1);
@@ -1212,6 +1226,7 @@ private slots:
             root,
             &store,
             Coco::Path(snapshots_folder.path()),
+            Coco::Path(backups_folder.path()),
             nullptr);
 
         QCOMPARE(reopened.history().lifetime().netWords, 2);
@@ -1249,6 +1264,7 @@ private slots:
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
         QTemporaryDir snapshots_folder{};
+        QTemporaryDir backups_folder{};
 
         QDir(folder.path()).mkpath(u".fernanda/history"_s);
         auto other_path =
@@ -1262,7 +1278,12 @@ private slots:
         file.write(other);
         file.close();
 
-        Vault vault(root, &store, Coco::Path(snapshots_folder.path()), nullptr);
+        Vault vault(
+            root,
+            &store,
+            Coco::Path(snapshots_folder.path()),
+            Coco::Path(backups_folder.path()),
+            nullptr);
         QCOMPARE(vault.history().lifetime().netWords, 10);
         QCOMPARE(vault.history().lifetime().addedWords, 12);
 
@@ -1290,6 +1311,7 @@ private slots:
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
         QTemporaryDir snapshots_folder{};
+        QTemporaryDir backups_folder{};
 
         QDir(folder.path()).mkpath(u".fernanda/history"_s);
         QByteArray other(
@@ -1309,7 +1331,12 @@ private slots:
             file.write(other);
         }
 
-        Vault vault(root, &store, Coco::Path(snapshots_folder.path()), nullptr);
+        Vault vault(
+            root,
+            &store,
+            Coco::Path(snapshots_folder.path()),
+            Coco::Path(backups_folder.path()),
+            nullptr);
         QCOMPARE(vault.history().lifetime().netWords, 0);
         QCOMPARE(vault.history().daysWritten(), 0);
     }
@@ -1327,12 +1354,14 @@ private slots:
         QTemporaryDir rescue_folder{};
         BufferStore store{ Coco::Path(rescue_folder.path()), nullptr };
         QTemporaryDir snapshots_folder{};
+        QTemporaryDir backups_folder{};
 
         {
             Vault vault(
                 root,
                 &store,
                 Coco::Path(snapshots_folder.path()),
+                Coco::Path(backups_folder.path()),
                 nullptr);
             vault.recordEdit(3);
             vault.saveHistoryNow();
@@ -1355,6 +1384,7 @@ private slots:
             root,
             &store,
             Coco::Path(snapshots_folder.path()),
+            Coco::Path(backups_folder.path()),
             nullptr);
         QSignalSpy changed(&reopened, &Vault::historyChanged);
 
@@ -1467,6 +1497,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         auto key = f.key(u"inner/notes.txt"_s);
@@ -1490,6 +1521,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         auto* model = f.open(u"inner/sub/notes.txt"_s);
@@ -1516,6 +1548,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         auto* model = f.open(u"inner/notes.txt"_s);
@@ -1538,6 +1571,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         auto* model = f.open(u"inner/notes.txt"_s);
@@ -1564,6 +1598,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         auto* model = f.open(u"inner/notes.txt"_s);
@@ -1596,6 +1631,7 @@ private slots:
             f.absolute(u"box/inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         QCOMPARE(
@@ -1636,6 +1672,7 @@ private slots:
             f.absolute(u"box/inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
 
         if (!f.absolute(u"BOX"_s).isDir()) {

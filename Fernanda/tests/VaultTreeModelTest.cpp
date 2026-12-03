@@ -79,6 +79,7 @@ private:
         QTemporaryDir rescueFolder{};
         BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
         QTemporaryDir snapshotsFolder{};
+        QTemporaryDir backupsFolder{};
         Vault* vault = nullptr;
         VaultTreeModel* model = nullptr;
         QAbstractItemModelTester* tester = nullptr;
@@ -108,6 +109,7 @@ private:
                 root,
                 &store,
                 Coco::Path(snapshotsFolder.path()),
+                Coco::Path(backupsFolder.path()),
                 nullptr);
             model = vault->treeModel();
         }
@@ -860,6 +862,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
         auto* inner_model = inner.treeModel();
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"sub"_s }));
@@ -902,6 +905,7 @@ private slots:
             f.absolute(u"INNER"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
         auto* inner_model = inner.treeModel();
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"sub"_s }));
@@ -943,6 +947,7 @@ private slots:
             f.absolute(u"box/inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
         auto* inner_model = inner.treeModel();
         fetch_(inner_model, {});
@@ -977,6 +982,7 @@ private slots:
             f.absolute(u"box/inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
         auto* inner_model = inner.treeModel();
         fetch_(inner_model, {});
@@ -1014,6 +1020,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
         auto* inner_model = inner.treeModel();
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"sub"_s, u"b"_s }));
@@ -1040,6 +1047,7 @@ private slots:
             f.absolute(u"inner"_s),
             &f.store,
             Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
             nullptr);
         auto* inner_model = inner.treeModel();
         fetch_(inner_model, {});
