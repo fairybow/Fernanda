@@ -41,8 +41,7 @@ namespace Fernanda {
 // When a vault's snapshots and backups (core/vault/VaultArchives.h) are made,
 // each on a thread of its own. Owned by the Vault, so a vault's snapshots are
 // taken whether or not a window shows it: the Common Vault's files are edited
-// from every window. Scheduling, saving first, waiting, and Git's holds:
-// "Snapshots and backups" in Architecture.md.
+// from every window. See docs/Architecture.md, "Snapshots and backups".
 //
 // Each kind's last result is kept for the settings pages; a stopped job's
 // isn't. Destroying the archiver stops a running job and waits for its thread

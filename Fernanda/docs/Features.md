@@ -96,20 +96,23 @@ While a vault is open, Fernanda saves a zipped copy of the whole vault every 15 
 - Every vault's snapshots, the Common Vault's included, go in the one folder, each named for its vault, when it was taken, and a short tag that tells apart vaults with the same name: `Novel_snapshot_2026-12-02_15-27-00_3f9a1c.zip`
 - A vault that's renamed or moved gets a new tag and starts again from none. Its older snapshots stay in the folder and are never deleted for you; delete them yourself when you no longer want them
 - Unzipping a snapshot gives back the vault's folder as it was. Restoring a file is copying it out
-- The Snapshots page says when the newest was taken, or that the last one failed (the next is tried at its usual time), and has **Show folder**
+- The Snapshots page says when the newest was taken, or that the last one failed or wasn't taken and why (the next is tried at its usual time), names what the last one left out, and has **Show folder**
 
 ### Backups
 
 **Back up now**, in Settings → Backups, saves a zipped copy of the whole vault to `Documents/Fernanda/.backups`, named for the vault and the time: `Novel_backup_2026-12-02_15-27-00.zip`. Backups are restore points of your choosing, and are never deleted for you.
 
-- Nothing is made when nothing in the vault has changed since the last backup you made, and the page says so. Fernanda remembers that backup only while it runs, so the first backup after it starts is always made
+- Nothing is made when nothing in the vault has changed since the last backup you made, and the page says so. Fernanda remembers that backup only while it runs, so the first backup after it starts is always made. A file counts as changed when its contents have, whatever its date says
 - To back up the Common Vault, open it as a vault
-- The page says when you last backed up since Fernanda started, or that a backup is waiting, running, or failed, and has **Show folder**
+- The page says when you last backed up since Fernanda started, or that a backup is waiting, running, failed, or wasn't made and why, names what the last one left out, and has **Show folder**
 
 ### What snapshots and backups hold
 
 - Every file and folder in the vault, hidden ones and types Fernanda doesn't open included. Unsaved text is saved first, so a copy holds what's on screen
 - Left out: `.git` (a repository keeps its own history, and can be far larger than the writing in it), each `.fernanda/workspace.json` (the window layout), folders linked into the vault, and the snapshots and backups folders themselves, if the vault holds them
+- Also left out, and named on the Snapshots and Backups pages: files over 500 MB, and, on macOS and Linux, files and folders with a `\` in their names, which zip files can't hold
+- A vault whose other files come to more than 2 GB gets no snapshots or backups, and the pages say so. Keep large files (video, audio, game folders) outside your vaults
+- Nothing is written when it would leave less than 1 GB free on the disk, so a copy never takes the room your saves need. The pages say so
 - While Git is switching branches, pulling, or discarding changes in the vault, neither is made, so a copy never holds a switch half done. A snapshot that comes due then is skipped, and one already running stops and leaves nothing; the next comes at its usual time. A backup waits, and is made once Git finishes, with what it brought in
 - A backup asked for while a snapshot runs waits for it
 - The folders sit beside your vaults, not in Fernanda's app data, so uninstalling Fernanda leaves them. Like `.rescue-copies`, their names start with a dot: on macOS and Linux the file manager hides them, so use **Show folder**, or show hidden files
@@ -569,6 +572,7 @@ Obsidian has nothing made for long writing projects, so for those features Scriv
 - A file name with a period and no real extension (`Chapter 1. The Start`) is read as having an unsupported extension, so the file is hidden
 - On Windows, while Fernanda is open, other programs can't rename or delete a folder if one of its subfolders has been expanded in a file tree, or holds an open file or one of the last 20 text files closed. Fernanda's own rename, move, and delete are unaffected
 - A vault folder moved or renamed outside Fernanda is a new vault to Fernanda: open it again from its new place. Its settings and layout travel with it
+- A vault opened on a drive's root goes by the drive's label, or its letter if it has none, and can't be renamed from Manage Vaults. A drive that comes back under another letter is a new vault to Fernanda: open it again from its new letter. Its old entry is listed as missing, by its letter
 - A Common Vault whose folder can't be found at launch, such as one on a drive that isn't connected, is unset as if the folder were gone. Set it again from Manage Vaults
 - A folder linked into a vault (a symlink or junction) works as part of the vault. A file that can be reached two ways, through a link and directly, is two documents, which can save over each other. Keep a linked folder's target outside every vault, as Obsidian also asks
 - Word counts run low for Thai, Lao, Khmer, and Myanmar text

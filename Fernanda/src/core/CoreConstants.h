@@ -40,6 +40,7 @@ inline constexpr auto UPDATE_RELEASES_URL =
 // When Updater checks on its own: once, this long after launch (so the check
 // doesn't compete with restoring the session), then at this interval for as
 // long as Fernanda runs. A check that hears nothing for TIMEOUT gives up
+
 inline constexpr int UPDATE_FIRST_CHECK_DELAY_MS = 5 * 1000;
 inline constexpr int UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 inline constexpr int UPDATE_CHECK_TIMEOUT_MS = 15 * 1000;
@@ -48,6 +49,7 @@ inline constexpr int UPDATE_CHECK_TIMEOUT_MS = 15 * 1000;
 // finish before stopping it. A step that rewrites files in the working tree (a
 // switch, a pull's merge, a discard's restore) gets the longer wait: stopped
 // partway, it would leave files half updated
+
 inline constexpr int GIT_EXIT_WAIT_MS = 3 * 1000;
 inline constexpr int GIT_REWRITE_EXIT_WAIT_MS = 30 * 1000;
 
@@ -63,6 +65,7 @@ inline constexpr int GIT_NETWORK_TIMEOUT_MS = 2 * 60 * 1000;
 // their matching ends, are compared in a table of one cell per pair of words;
 // past MAX_CELLS (a few megabytes, held only while comparing) the middle is
 // marked as one span instead
+
 inline constexpr int GIT_WORD_DIFF_MIN_UNCHANGED_PERCENT = 50;
 inline constexpr qint64 GIT_WORD_DIFF_MAX_CELLS = 1000 * 1000;
 
@@ -83,6 +86,7 @@ inline constexpr int SNAPSHOT_MIN_DELAY_MS = 30 * 1000;
 // archive isn't written unless MIN_FREE_BYTES would still be free on its disk
 // with every file in it uncompressed, so archives never take the room that
 // saving and rescue copies need
+
 inline constexpr qint64 ARCHIVE_SKIP_FILE_BYTES = 500LL * 1024 * 1024;
 inline constexpr qint64 ARCHIVE_MAX_VAULT_BYTES = 2LL * 1024 * 1024 * 1024;
 inline constexpr qint64 ARCHIVE_MIN_FREE_BYTES = 1LL * 1024 * 1024 * 1024;

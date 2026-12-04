@@ -142,6 +142,7 @@ git push origin v0.0.0-beta.0
 
 - Settings → Snapshots turns them off, or changes how often and how many to keep
 - Unsaved text is saved first, so a copy holds what's on screen. Git's own folder and the window layout are left out
+- Files over 500 MB are left out, and a vault whose other files come to more than 2 GB isn't copied. Nothing is written if it would leave less than 1 GB free on the disk. The settings pages say when this happens, and name what was left out
 - Unzip one to get the vault's folder back as it was
 - Changes that still won't save when you quit or log out are copied, and Fernanda tells you about them the next time it starts
 - Each rescue goes in its own dated folder, with your files under their vault's name, at their place in the vault, so restoring is copying back. Copies are never deleted for you
@@ -175,6 +176,7 @@ See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.30.0-beta.0/Ferna
 - Switching to the Git page selected the first changed file. Now nothing is selected until you click a file, and clicking below the files, or on the header beside the count, clears the selection
 - Opening the file already showing in the current tab (double-clicking it in the file tree, or choosing it in Go to File) put the cursor and scroll back at the top. The tab now keeps its place
 - Closing a file's last tab while a Git switch, pull, or discard was running wrote what you'd typed over the version Git was bringing in. Fernanda now keeps your typing until Git finishes, then takes in Git's version, and Ctrl+Z brings your typing back
+- A vault opened on a drive's root showed a blank name in Manage Vaults and the vault menu, and a different name in each other place. It's now named for the drive's label, or its letter if it has none, everywhere, and Manage Vaults no longer offers to rename it
 - **Create new vault** and **Open folder as vault** opened their dialogs beside the program when the folder you last used had since been deleted, renamed, or unplugged. They now start in `Documents/Fernanda` instead
 
 ---

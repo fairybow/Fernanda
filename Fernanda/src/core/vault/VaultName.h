@@ -23,9 +23,9 @@
 
 // The name a vault goes by: wherever a list, title, or message names it, and
 // in the folders and files named for it (rescue copies, snapshots, backups).
-// Only a name: a vault is still known by its path (see "Identity" in
-// Architecture.md), so a drive that comes back under another letter is
-// another vault, and its old record shows as missing
+// Only a name: a vault is still known by its path, so a drive that comes back
+// under another letter is another vault, and its old record shows as missing.
+// See docs/Architecture.md, "Identity"
 namespace Fernanda {
 
 using namespace Qt::StringLiterals;

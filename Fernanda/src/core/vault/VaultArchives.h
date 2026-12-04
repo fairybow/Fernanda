@@ -46,8 +46,8 @@
 // Zipped copies of whole vaults, as stateless free functions: snapshots, taken
 // on a schedule and pruned, and backups, made when the user asks. A caller
 // decides when and passes the time; takeSnapshot and makeBackup take only
-// paths, so they can run on a thread of their own. How archives are named,
-// compared, and kept: "Snapshots and backups" in Architecture.md.
+// paths, so they can run on a thread of their own. See docs/Architecture.md,
+// "Snapshots and backups".
 //
 // A snapshot's age is read from its name, not from the file's modified time,
 // which a copy changes. In the hour repeated when daylight saving time ends,

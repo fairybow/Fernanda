@@ -5,9 +5,6 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
-- [ ] A drive opened as a vault has no vault name. When open, vault switcher says "Vault", but when listed in the vault entries (another vault's switcher menu or Manage Vaults vaults list), there's just a blank entry
-- [ ] Disallow opening drives as vaults?
-- [ ] Disable snapshotting for vaults/backups over a certain size (or skip files over a certain size)? Like, what if I open a Steam folder as a vault... (I mean, don't do that, but also maybe we should guard against that)
 - [ ] Automatic dark mode conversion for PDF? Possible?
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)
@@ -27,6 +24,10 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] May want to subdivide core folder further (like add "vault"?); possibly ui as well
 
 ## Bugs
+
+- [x] A vault on a drive's root had no name of its own, and each place filled it in differently: blank in Manage Vaults and the vault menus, "Vault" in the vault switcher and archive names, "Common Vault" in the drawer, its path in Settings and Writing History, and nothing in rescue copies, which went straight into the rescue folder. Every place now asks `vaultName` (see "Identity" in [Architecture.md](Architecture.md)). Manage Vaults offered Rename for it, which could only fail; it's now disabled
+- [x] On macOS and Linux, a file or folder with a `\` in its name, or a vault folder named like `a:b`, failed `Zip::isEntryName`, so every snapshot and backup of that vault failed, and a debug build stopped at the assertion 30 seconds after the vault opened. Such files are now left out and named on the settings pages, and such a vault's archives have `Vault` as their top folder
+- [x] The archive unchanged check compared modified times as a zip stores them, in local time to an even second. A same-size edit within two seconds of the last archive read as no change, and a file dated in the hour repeated when daylight saving time ends, or before 1980, read as changed every time, so an idle vault took a new identical snapshot every interval until its real ones were pruned away. It now compares contents (CRC-32)
 
 - [x] Two dialogs run with `exec()`, the non-UTF-8 warning (`LossyOpenPrompt`) and the save-failure message on a window close (now `VaultWindow::askToCloseWithCopies_`), were window-modal, so Quit from another window, or the missing-folder check when Fernanda becomes active, could close their window while the dialog's event loop was on its stack. A deferred delete runs in the loop it was posted from, so the window, and the dialog on the stack with it, would have been deleted before `exec()` returned. Both are now application-modal, and the folder check waits until no nested event loop runs (see "Dialogs and event loops" in [Architecture.md](Architecture.md)), which also covers Go to File and the tree's delete confirmation
 - [ ] Unverified on macOS: whether Quit from the Dock or the application menu still reaches `App` while an application-modal dialog is up. If it does, it closes windows under a running `exec()` as the old window-modal dialogs allowed
@@ -273,7 +274,7 @@ Run it once on each platform: on Windows signing in through Git Credential Manag
 - [ ] `AbstractFileView` has `setSpellChecker` and `setAcceptedWords`, which only `TextFileView` implements, and `VaultWindow::makeView_` already holds the `TextFileView` when it makes one. Wiring spelling there would take both off the base, and `hunspell.hxx` out of every view's includes
 - [ ] Two tests decide whether a palette is dark: `Style` reads the window color, `TextEditor` the page color. Settle one rule with themes, which need it too. `views/` can't include `ui/Style.h`, so a shared one needs a home both can reach
 - [ ] CI has no Windows job. Qt 6.11 installs on Windows only through the official installer, which needs a Qt account (see `release.yml`). Add the job once the open-source installer handles it
-- [ ] miniz converts each entry's time with `localtime` on macOS and Linux, which isn't safe from two threads at once, and two vaults' snapshots can run together (the Common Vault's and a project vault's first, 30 seconds after launch). The likely worst is a wrong time stored for an entry, and one extra snapshot later. Windows uses `localtime_s`
+- [x] miniz converts each entry's time with `localtime` on macOS and Linux, which isn't safe from two threads at once, and two vaults' snapshots can run together (the Common Vault's and a project vault's first, 30 seconds after launch). ThreadSanitizer showed the race, and about one entry in 50,000 took another vault's file time under constant load. `Zip` now adds entries one at a time across archives. Windows uses `localtime_s`
 
 ## Untested
 
@@ -305,7 +306,9 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] `Msix::runsFromPackage()` and the Store version's General page, which only a packaged run reaches. Checked by hand in a registered package
 - [ ] Signing in to a remote through Git Credential Manager from the Microsoft Store version: the Git hand pass's sync, in the packaged app
 - [ ] The macOS build's minimum version. Left to Qt, whose default for 6.11 is macOS 13: `otool -l Fernanda.app/Contents/MacOS/Fernanda | grep -A4 LC_BUILD_VERSION` should show `minos 13.0`. Needs a Mac
-- [ ] On Windows, a save, or a rename or move of a folder, while a snapshot or backup reads a file in it. Qt opens a file for reading without letting it be replaced, so the save should fail and be retried, and the rename refused. Reasoned from Qt's code, not seen
+- [ ] On Windows, a save, or a rename or move of a folder, while a snapshot or backup reads a file in it. Qt opens a file for reading without letting it be replaced, so the save should fail and be retried, and the rename refused. Reasoned from Qt's code, not seen. The unchanged check now reads every file too, so this can happen even when nothing is written
+- [ ] `Zip`'s entry mutex. Times aren't part of what `Zip` lists, so no test can see the race it closes. Checked with ThreadSanitizer on Linux
+- [ ] A vault on a drive's root: its name from the drive's label or letter, and Rename disabled for it in Manage Vaults. Choosing the name is tested (`VaultNameTest`); a drive's root can't be made in a test
 - [ ] Snapshot scheduling past the first: the interval after a try, a lowered interval, and a clock set back. The timed tests cover the first snapshot, the switch, and a backup waiting for a snapshot
 
 ## Audits
