@@ -42,7 +42,7 @@ Fernanda is an independent project and isn't affiliated with or endorsed by Obsi
 
 Update per release. Summarize CHANGELOG entry.
 
-Last uploaded version: 0.29.0-beta.0
+Last uploaded version: 0.30.0-beta.0
 
 ```
 New: Writing History tracks your net words, words written, and time spent writing in each vault, combining the work done on every computer you sync the vault to. Open it from File > Writing History, or click the word counter.

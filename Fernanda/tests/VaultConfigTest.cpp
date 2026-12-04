@@ -116,6 +116,39 @@ private slots:
         QVERIFY(!loaded.tabHeader());
     }
 
+    void theMenuBarIsHiddenUntilSwitchedOn()
+    {
+        VaultConfig config{};
+
+        QVERIFY(!config.menuBar());
+        QVERIFY(!config.setMenuBar(false));
+        QVERIFY(config.setMenuBar(true));
+        QVERIFY(config.menuBar());
+    }
+
+    // In appearance.json, beside the tab header's switch, and read back on
+    // load
+    void theMenuBarSwitchIsKeptInAppearance()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QVERIFY(config.setMenuBar(true));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        QVERIFY(appearance.contains(u"showMenuBar"_s));
+        QCOMPARE(appearance.value(u"showMenuBar"_s).toBool(), true);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(loaded.menuBar());
+    }
+
     // On every 15 minutes, keeping 20, until changed. Kept in settings.json,
     // and a hand-edited number outside a slider's range is brought into it
     void snapshotSettingsAreKeptAndBounded()
