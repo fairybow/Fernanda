@@ -34,6 +34,7 @@
 #include "core/files/Zip.h"
 #include "core/vault/BufferStore.h"
 #include "core/vault/VaultArchiver.h"
+#include "core/vault/VaultArchives.h"
 #include "models/AbstractFileModel.h"
 #include "models/text/TextFileModel.h"
 
@@ -108,6 +109,15 @@ private:
         QTRY_VERIFY(!archiver.isBackupWaiting() && !archiver.isBackupRunning());
     }
 
+    // The last backup's outcome, or Stopped, which is never kept, when no
+    // backup has finished
+    [[nodiscard]] static VaultArchives::Outcome
+    lastBackupOutcome_(const VaultArchiver& archiver)
+    {
+        const auto& result = archiver.lastBackupResult();
+        return result ? result->outcome : VaultArchives::Outcome::Stopped;
+    }
+
 private slots:
     // Unsaved text is saved before the backup, so the backup holds it
     void aBackupHoldsWhatsOnScreen()
@@ -160,17 +170,19 @@ private slots:
 
         archiver.backUpNow();
         waitForBackup_(archiver);
-        QVERIFY(!archiver.lastBackupUnchanged());
+        QCOMPARE(lastBackupOutcome_(archiver), VaultArchives::Outcome::Made);
 
         archiver.backUpNow();
         waitForBackup_(archiver);
-        QVERIFY(archiver.lastBackupUnchanged());
+        QCOMPARE(
+            lastBackupOutcome_(archiver),
+            VaultArchives::Outcome::Unchanged);
         QCOMPARE(f.backups().size(), 1);
 
         f.write(u"Novel/a.txt"_s, "ab");
         archiver.backUpNow();
         waitForBackup_(archiver);
-        QVERIFY(!archiver.lastBackupUnchanged());
+        QCOMPARE(lastBackupOutcome_(archiver), VaultArchives::Outcome::Made);
         QCOMPARE(f.backups().size(), 2);
     }
 
@@ -188,13 +200,13 @@ private slots:
 
         archiver.backUpNow();
         waitForBackup_(archiver);
-        QVERIFY(archiver.lastBackupFailed());
+        QCOMPARE(lastBackupOutcome_(archiver), VaultArchives::Outcome::Failed);
         QCOMPARE(archiver.lastBackupMs(), qint64(0));
 
         f.write(u"Novel/a.txt"_s, "a");
         archiver.backUpNow();
         waitForBackup_(archiver);
-        QVERIFY(!archiver.lastBackupFailed());
+        QCOMPARE(lastBackupOutcome_(archiver), VaultArchives::Outcome::Made);
         QCOMPARE(f.backups().size(), 1);
     }
 
@@ -269,7 +281,7 @@ private slots:
         f.store.holdAtOrUnder(f.vault());
         QTRY_VERIFY(!archiver.isBackupRunning());
         QVERIFY(archiver.isBackupWaiting());
-        QVERIFY(!archiver.lastBackupFailed());
+        QVERIFY(!archiver.lastBackupResult());
 
         auto stray = QDir(f.backupsDir.toQString())
                          .entryList(QDir::Files | QDir::Hidden);

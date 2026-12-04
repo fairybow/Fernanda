@@ -13,6 +13,8 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <limits>
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QDir>
@@ -42,7 +44,8 @@ using namespace Qt::StringLiterals;
 // Zipped copies of whole vaults (core/vault/VaultArchives.h): what an archive
 // holds and leaves out, how snapshots are named, listed, and pruned in their
 // flat folder, how vaults with one name keep apart, when an unchanged vault
-// takes no snapshot, what's left out when a zip can't hold its name, and how
+// takes no snapshot, what's left out when a zip can't hold its name or a file
+// is too large, when a vault is too large or the disk too full for one, and how
 // backups are named and compared with the last.
 // Each test works in its own temporary folder.
 //
@@ -61,6 +64,10 @@ private:
     struct Fixture_
     {
         QTemporaryDir folder{};
+
+        // The limits every archive in the test keeps to. The real ones are
+        // far past anything a test writes, so a test about them sets its own
+        VaultArchives::Limits limits{};
 
         // A whole, even second an hour from now. Even, so a file given this
         // time is stored in a zip with exactly this time
@@ -118,6 +125,7 @@ private:
                 takenAtMs,
                 keep,
                 leftOut(),
+                limits,
                 {});
         }
 
@@ -139,6 +147,7 @@ private:
                 madeAtMs,
                 lastBackup,
                 leftOut(),
+                limits,
                 {});
         }
     };
@@ -297,6 +306,7 @@ private slots:
             f.at(0),
             KEEP_ALL_,
             left_out,
+            f.limits,
             {});
         auto backup = VaultArchives::makeBackup(
             f.key(u"Novel"_s),
@@ -304,6 +314,7 @@ private slots:
             f.at(1),
             {},
             left_out,
+            f.limits,
             {});
 
         QCOMPARE(snapshot.outcome, VaultArchives::Outcome::Made);
@@ -683,6 +694,69 @@ private slots:
             QStringList({ u"Vault/"_s, u"Vault/x.txt"_s }));
     }
 
+    // A file over the file limit is left out and reported, and doesn't count
+    // toward the vault's size; the rest of the vault is still taken
+    void aFileOverTheLimitIsSkipped()
+    {
+        Fixture_ f{};
+        f.limits.maxFileBytes = 10;
+        f.limits.maxVaultBytes = 10;
+        f.write(u"vaults/Novel/a.txt"_s, "small");
+        f.write(u"vaults/Novel/sub/large.bin"_s, QByteArray(20, 'x'));
+
+        auto result = f.take(f.at(0));
+
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
+        QCOMPARE(
+            names_(result.archive),
+            QStringList({ u"Novel/"_s, u"Novel/a.txt"_s, u"Novel/sub/"_s }));
+        QCOMPARE(result.bytes, qint64(5));
+        QCOMPARE(result.skipped.size(), 1);
+        QCOMPARE(result.skipped.at(0).path, u"sub/large.bin"_s);
+        QVERIFY(!result.skipped.at(0).isFolder);
+        QCOMPARE(
+            result.skipped.at(0).reason,
+            VaultArchives::SkipReason::TooLarge);
+    }
+
+    // A vault over the vault limit gets no snapshot and no backup, and its
+    // size is reported
+    void aVaultOverTheLimitIsntArchived()
+    {
+        Fixture_ f{};
+        f.limits.maxVaultBytes = 10;
+        f.write(u"vaults/Novel/a.txt"_s, "123456");
+        f.write(u"vaults/Novel/b.txt"_s, "123456");
+
+        auto snapshot = f.take(f.at(0));
+        auto backup = f.backUp(f.at(0));
+
+        QCOMPARE(snapshot.outcome, VaultArchives::Outcome::TooLarge);
+        QCOMPARE(snapshot.bytes, qint64(12));
+        QVERIFY(snapshot.archive.isEmpty());
+        QCOMPARE(backup.outcome, VaultArchives::Outcome::TooLarge);
+        QVERIFY(contents_(f.snapshotsDir()).isEmpty());
+        QVERIFY(contents_(f.backupsDir()).isEmpty());
+    }
+
+    // With too little room left on the disk, nothing is written. An unchanged
+    // vault needs no room, so it's still found unchanged
+    void aFullDiskGetsNoArchive()
+    {
+        Fixture_ f{};
+        f.write(u"vaults/Novel/a.txt"_s, "a");
+        QCOMPARE(f.take(f.at(0)).outcome, VaultArchives::Outcome::Made);
+
+        f.limits.minFreeBytes = std::numeric_limits<qint64>::max() / 2;
+        QCOMPARE(f.take(f.at(2)).outcome, VaultArchives::Outcome::Unchanged);
+
+        f.write(u"vaults/Novel/a.txt"_s, "ab");
+        QCOMPARE(f.take(f.at(4)).outcome, VaultArchives::Outcome::NoRoom);
+        QCOMPARE(f.backUp(f.at(4)).outcome, VaultArchives::Outcome::NoRoom);
+        QCOMPARE(contents_(f.snapshotsDir()).size(), 1);
+        QVERIFY(contents_(f.backupsDir()).isEmpty());
+    }
+
     // A stopped snapshot leaves no archive, and prunes nothing
     void aStoppedSnapshotLeavesNothing()
     {
@@ -698,6 +772,7 @@ private slots:
             f.at(1),
             1,
             f.leftOut(),
+            f.limits,
             [] { return true; });
 
         QCOMPARE(stopped.outcome, VaultArchives::Outcome::Stopped);

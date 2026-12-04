@@ -2,6 +2,24 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
+    <name>ArchiveText</name>
+    <message>
+        <source>• %1 (zip files can&apos;t hold &quot;\&quot; in a name)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>• %1 (over %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>…and %Ln more.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BetaAlert</name>
     <message>
         <source>Fernanda is in beta</source>
@@ -1059,7 +1077,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The last backup couldn&apos;t be made. The one before it is from %1.</source>
+        <source>No backup was made: the vault holds %1, over the %2 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No backup was made: there isn&apos;t enough free space on the disk for one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1068,6 +1090,14 @@
     </message>
     <message>
         <source>Nothing has changed since the last backup, from %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last one made is from %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Left out of backups:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1432,11 +1462,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The last snapshot couldn&apos;t be taken. The newest is from %1.</source>
+        <source>Left out of snapshots:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The last snapshot couldn&apos;t be taken, and the vault has none yet.</source>
+        <source>No snapshot was taken: the vault holds %1, over the %2 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No snapshot was taken: there isn&apos;t enough free space on the disk for one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last snapshot couldn&apos;t be taken.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1535,7 +1573,7 @@
     </message>
     <message>
         <source>Common Vault</source>
-        <translation type="unfinished">Bóveda común</translation>
+        <translation type="obsolete">Bóveda común</translation>
     </message>
     <message>
         <source>Rename failed</source>
@@ -1689,7 +1727,7 @@
     <name>Fernanda::Ui::VaultSwitcher</name>
     <message>
         <source>Vault</source>
-        <translation type="unfinished">Bóveda</translation>
+        <translation type="obsolete">Bóveda</translation>
     </message>
     <message>
         <source>No other vaults</source>

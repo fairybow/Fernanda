@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
 #include <utility>
 
 #include <QList>
@@ -64,8 +65,8 @@ namespace Fernanda {
 //   - a stopped backup waits to run again; a stopped snapshot is left to its
 //     next turn
 //
-// A failure is logged and remembered (lastSnapshotFailed, lastBackupFailed)
-// until that kind succeeds or finds nothing changed. Destroying the archiver
+// Each kind's last result is kept for the settings pages (lastSnapshotResult,
+// lastBackupResult); a stopped job's isn't. Destroying the archiver
 // stops a running job and waits for its thread; a stopped job leaves nothing
 // behind
 class VaultArchiver : public QObject
@@ -163,29 +164,24 @@ public:
         return lastSnapshotMs_;
     }
 
-    // Whether the last snapshot tried failed. Cleared by one that's taken or
-    // finds nothing changed
-    [[nodiscard]] bool lastSnapshotFailed() const noexcept
+    // What the last snapshot tried since Fernanda started found, if one has
+    // finished
+    [[nodiscard]] const std::optional<VaultArchives::Result>&
+    lastSnapshotResult() const noexcept
     {
-        return lastSnapshotFailed_;
+        return lastSnapshotResult_;
     }
 
     // When the last backup made since Fernanda started was made (epoch ms), or
     // 0 if none has been
     [[nodiscard]] qint64 lastBackupMs() const noexcept { return lastBackupMs_; }
 
-    // Whether the last backup asked for failed. Cleared by the next that's
-    // made or finds nothing changed
-    [[nodiscard]] bool lastBackupFailed() const noexcept
+    // What the last backup asked for since Fernanda started found, if one has
+    // finished
+    [[nodiscard]] const std::optional<VaultArchives::Result>&
+    lastBackupResult() const noexcept
     {
-        return lastBackupFailed_;
-    }
-
-    // Whether the last backup asked for found nothing changed since the one
-    // before it, and so made nothing
-    [[nodiscard]] bool lastBackupUnchanged() const noexcept
-    {
-        return lastBackupUnchanged_;
+        return lastBackupResult_;
     }
 
     // The folders every vault's snapshots and backups are in
@@ -217,15 +213,14 @@ private:
 
     qint64 lastSnapshotMs_ = 0;
     qint64 lastTryMs_ = 0;
-    bool lastSnapshotFailed_ = false;
+    std::optional<VaultArchives::Result> lastSnapshotResult_{};
 
     // The last backup made since Fernanda started, which the next is compared
     // with. Kept only while Fernanda runs
     Coco::Path lastBackup_{};
     qint64 lastBackupMs_ = 0;
     qint64 runningBackupMs_ = 0;
-    bool lastBackupFailed_ = false;
-    bool lastBackupUnchanged_ = false;
+    std::optional<VaultArchives::Result> lastBackupResult_{};
     bool backupWaiting_ = false;
 
     // The running job's thread, and what it found. result_ is written on that
@@ -324,6 +319,7 @@ private:
                     taken_at,
                     keep,
                     left_out,
+                    VaultArchives::Limits{},
                     [this] { return stopping_.load(); });
             });
     }
@@ -352,6 +348,7 @@ private:
                     made_at,
                     last_backup,
                     left_out,
+                    VaultArchives::Limits{},
                     [this] { return stopping_.load(); });
             });
     }
@@ -420,20 +417,22 @@ private:
         switch (result_.outcome) {
         case VaultArchives::Outcome::Made:
             INFO("Took a snapshot of {}: {}", root_.path(), result_.archive);
-            lastSnapshotFailed_ = false;
             break;
         case VaultArchives::Outcome::Unchanged:
             DEBUG("{} is unchanged since its last snapshot", root_.path());
-            lastSnapshotFailed_ = false;
+            break;
+        case VaultArchives::Outcome::TooLarge:
+        case VaultArchives::Outcome::NoRoom:
             break;
         case VaultArchives::Outcome::Failed:
             WARN("Failed to take a snapshot of {}!", root_.path());
-            lastSnapshotFailed_ = true;
             break;
         case VaultArchives::Outcome::Stopped:
-            break;
+            readLastSnapshot_();
+            return;
         }
 
+        lastSnapshotResult_ = result_;
         readLastSnapshot_();
     }
 
@@ -444,23 +443,22 @@ private:
             INFO("Backed up {}: {}", root_.path(), result_.archive);
             lastBackup_ = result_.archive;
             lastBackupMs_ = runningBackupMs_;
-            lastBackupFailed_ = false;
-            lastBackupUnchanged_ = false;
             break;
         case VaultArchives::Outcome::Unchanged:
             DEBUG("{} is unchanged since its last backup", root_.path());
-            lastBackupFailed_ = false;
-            lastBackupUnchanged_ = true;
+            break;
+        case VaultArchives::Outcome::TooLarge:
+        case VaultArchives::Outcome::NoRoom:
             break;
         case VaultArchives::Outcome::Failed:
             WARN("Failed to back up {}!", root_.path());
-            lastBackupFailed_ = true;
-            lastBackupUnchanged_ = false;
             break;
         case VaultArchives::Outcome::Stopped:
             backupWaiting_ = true;
-            break;
+            return;
         }
+
+        lastBackupResult_ = result_;
     }
 };
 

@@ -77,4 +77,14 @@ inline constexpr qint64 WRITING_IDLE_LIMIT_MS = 5 * 60 * 1000;
 // start one at once
 inline constexpr int SNAPSHOT_MIN_DELAY_MS = 30 * 1000;
 
+// The sizes snapshots and backups keep to (VaultArchives::Limits). A file over
+// SKIP_FILE_BYTES is left out, and named on the settings page. A vault whose
+// other files come to more than MAX_VAULT_BYTES isn't archived at all. An
+// archive isn't written unless MIN_FREE_BYTES would still be free on its disk
+// with every file in it uncompressed, so archives never take the room that
+// saving and rescue copies need
+inline constexpr qint64 ARCHIVE_SKIP_FILE_BYTES = 500LL * 1024 * 1024;
+inline constexpr qint64 ARCHIVE_MAX_VAULT_BYTES = 2LL * 1024 * 1024 * 1024;
+inline constexpr qint64 ARCHIVE_MIN_FREE_BYTES = 1LL * 1024 * 1024 * 1024;
+
 } // namespace Fernanda

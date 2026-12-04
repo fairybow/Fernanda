@@ -20,13 +20,17 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 #include <QWidget>
 
 #include <Coco/Debug.h>
 
+#include "core/CoreConstants.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultArchiver.h"
+#include "core/vault/VaultArchives.h"
+#include "ui/settings/ArchiveText.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
 
@@ -40,7 +44,7 @@ namespace Fernanda::Ui {
 // move focus off it. The last row follows the vault's VaultArchiver, which
 // starts and finishes the backup while the page is open, so its description
 // says when the last backup was made, or that one is waiting, running, failed,
-// or found nothing changed
+// found nothing changed, or wasn't made, and what the last one left out
 class SettingsBackupsPage : public SettingsPage
 {
     Q_OBJECT
@@ -115,26 +119,61 @@ private:
             return tr("Waiting to back up…");
         }
 
+        const auto& result = archiver->lastBackupResult();
+
+        if (!result) {
+            return tr("None made since Fernanda started.");
+        }
+
         auto last_ms = archiver->lastBackupMs();
         auto last = QLocale().toString(
             QDateTime::fromMSecsSinceEpoch(last_ms),
             QLocale::ShortFormat);
 
-        if (archiver->lastBackupFailed()) {
-            return last_ms > 0
-                       ? tr("The last backup couldn't be made. The one before "
-                            "it is from %1.")
-                             .arg(last)
-                       : tr("The last backup couldn't be made.");
+        QStringList lines{ outcomeText_(*result, last) };
+        auto made = result->outcome == VaultArchives::Outcome::Made ||
+                    result->outcome == VaultArchives::Outcome::Unchanged;
+
+        if (!made && last_ms > 0) {
+            lines << tr("The last one made is from %1.").arg(last);
         }
 
-        if (archiver->lastBackupUnchanged()) {
+        auto skipped =
+            ArchiveText::skipped(tr("Left out of backups:"), result->skipped);
+
+        if (!skipped.isEmpty()) {
+            lines << skipped;
+        }
+
+        return lines.join(u'\n');
+    }
+
+    // What the last backup asked for did. last is when the last one made was
+    [[nodiscard]] QString
+    outcomeText_(const VaultArchives::Result& result, const QString& last) const
+    {
+        switch (result.outcome) {
+        case VaultArchives::Outcome::Made:
+            return tr("Made %1.").arg(last);
+        case VaultArchives::Outcome::Unchanged:
             return tr("Nothing has changed since the last backup, from %1.")
                 .arg(last);
+        case VaultArchives::Outcome::TooLarge:
+            return tr("No backup was made: the vault holds %1, over the %2 "
+                      "limit.")
+                .arg(
+                    ArchiveText::size(result.bytes, 1),
+                    ArchiveText::size(ARCHIVE_MAX_VAULT_BYTES, 0));
+        case VaultArchives::Outcome::NoRoom:
+            return tr(
+                "No backup was made: there isn't enough free space on "
+                "the disk for one.");
+        case VaultArchives::Outcome::Failed:
+        case VaultArchives::Outcome::Stopped:
+            break;
         }
 
-        return last_ms > 0 ? tr("Made %1.").arg(last)
-                           : tr("None made since Fernanda started.");
+        return tr("The last backup couldn't be made.");
     }
 };
 

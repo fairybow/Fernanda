@@ -318,6 +318,7 @@ set(APP_HEADERS
     src/ui/git/GitPage.h
     src/ui/git/GitSyncButton.h
 
+    src/ui/settings/ArchiveText.h
     src/ui/settings/FontFamilyBox.h
     src/ui/settings/SettingRow.h
     src/ui/settings/SettingsAppearancePage.h

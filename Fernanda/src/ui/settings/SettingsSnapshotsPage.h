@@ -20,14 +20,18 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 #include <QWidget>
 
 #include <Coco/Debug.h>
 
+#include "core/CoreConstants.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultArchiver.h"
+#include "core/vault/VaultArchives.h"
 #include "core/vault/VaultConfig.h"
+#include "ui/settings/ArchiveText.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
 #include "ui/widgets/DisplaySlider.h"
@@ -40,7 +44,8 @@ namespace Fernanda::Ui {
 // The interval and the number to keep hang on the switch. The last row
 // follows the vault's VaultArchiver, which can start or finish a snapshot
 // while the page is open, so its description says when the newest snapshot
-// was taken, or that one is running or failed
+// was taken, or that one is running, failed, or wasn't taken, and what the
+// last one left out
 class SettingsSnapshotsPage : public SettingsPage
 {
     Q_OBJECT
@@ -150,22 +155,66 @@ private:
             return tr("Taking a snapshot…");
         }
 
-        auto last_ms = archiver->lastSnapshotMs();
-        auto last = QLocale().toString(
-            QDateTime::fromMSecsSinceEpoch(last_ms),
-            QLocale::ShortFormat);
+        QStringList lines{};
+        const auto& result = archiver->lastSnapshotResult();
 
-        if (archiver->lastSnapshotFailed()) {
-            return last_ms > 0
-                       ? tr("The last snapshot couldn't be taken. The newest "
-                            "is from %1.")
-                             .arg(last)
-                       : tr("The last snapshot couldn't be taken, and the "
-                            "vault has none yet.");
+        if (result) {
+            auto outcome = outcomeText_(*result);
+
+            if (!outcome.isEmpty()) {
+                lines << outcome;
+            }
         }
 
-        return last_ms > 0 ? tr("Newest snapshot: %1.").arg(last)
-                           : tr("No snapshots yet.");
+        auto last_ms = archiver->lastSnapshotMs();
+
+        lines
+            << (last_ms > 0
+                    ? tr("Newest snapshot: %1.")
+                          .arg(
+                              QLocale().toString(
+                                  QDateTime::fromMSecsSinceEpoch(last_ms),
+                                  QLocale::ShortFormat))
+                    : tr("No snapshots yet."));
+
+        if (result) {
+            auto skipped = ArchiveText::skipped(
+                tr("Left out of snapshots:"),
+                result->skipped);
+
+            if (!skipped.isEmpty()) {
+                lines << skipped;
+            }
+        }
+
+        return lines.join(u'\n');
+    }
+
+    // Why the last snapshot tried wasn't taken, or nothing when it was, or
+    // when nothing had changed
+    [[nodiscard]] QString
+    outcomeText_(const VaultArchives::Result& result) const
+    {
+        switch (result.outcome) {
+        case VaultArchives::Outcome::TooLarge:
+            return tr("No snapshot was taken: the vault holds %1, over the %2 "
+                      "limit.")
+                .arg(
+                    ArchiveText::size(result.bytes, 1),
+                    ArchiveText::size(ARCHIVE_MAX_VAULT_BYTES, 0));
+        case VaultArchives::Outcome::NoRoom:
+            return tr(
+                "No snapshot was taken: there isn't enough free space "
+                "on the disk for one.");
+        case VaultArchives::Outcome::Failed:
+            return tr("The last snapshot couldn't be taken.");
+        case VaultArchives::Outcome::Made:
+        case VaultArchives::Outcome::Unchanged:
+        case VaultArchives::Outcome::Stopped:
+            break;
+        }
+
+        return {};
     }
 };
 

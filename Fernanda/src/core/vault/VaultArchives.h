@@ -28,6 +28,7 @@
 #include <QHash>
 #include <QList>
 #include <QRegularExpression>
+#include <QStorageInfo>
 #include <QString>
 #include <QtMinMax>
 #include <QtTypes>
@@ -81,6 +82,13 @@ enum class Outcome
 {
     Made,
     Unchanged,
+
+    // The vault holds more than Limits::maxVaultBytes
+    TooLarge,
+
+    // The archive's disk wouldn't keep Limits::minFreeBytes free
+    NoRoom,
+
     Stopped,
     Failed
 };
@@ -90,7 +98,10 @@ enum class SkipReason
 {
     // A name a zip can't hold (Zip::isEntryName): one with a "\" in it, which
     // macOS and Linux allow
-    UnzippableName
+    UnzippableName,
+
+    // A file over Limits::maxFileBytes
+    TooLarge
 };
 
 // A file or folder left out of an archive, by its path inside the vault, with
@@ -102,6 +113,15 @@ struct Skipped
     SkipReason reason = SkipReason::UnzippableName;
 };
 
+// The sizes an archive keeps to: CoreConstants' ARCHIVE_* values, unless a
+// test asks for others
+struct Limits
+{
+    qint64 maxFileBytes = ARCHIVE_SKIP_FILE_BYTES;
+    qint64 maxVaultBytes = ARCHIVE_MAX_VAULT_BYTES;
+    qint64 minFreeBytes = ARCHIVE_MIN_FREE_BYTES;
+};
+
 struct Result
 {
     Outcome outcome = Outcome::Failed;
@@ -109,9 +129,12 @@ struct Result
     // The new archive, when one was made
     Coco::Path archive{};
 
-    // What the vault holds that an archive of it can't, whether or not one
-    // was made
+    // What the vault holds that an archive of it leaves out, whether or not
+    // one was made
     QList<Skipped> skipped{};
+
+    // The size of the files an archive holds, or would have, uncompressed
+    qint64 bytes = 0;
 };
 
 namespace Internal {
@@ -230,6 +253,7 @@ struct Contents_
 {
     QList<Zip::Entry> entries{};
     QList<Skipped> skipped{};
+    qint64 bytes = 0;
 };
 
 // What an archive of the vault holds, sorted by name: every file and folder in
@@ -244,9 +268,14 @@ struct Contents_
 //   - the folders in leftOut, where Fernanda keeps its archives, if the vault
 //     holds them
 //   - anything that isn't a file or folder, such as a link to nothing
-//   - files and folders whose names a zip can't hold, which go in skipped
-[[nodiscard]] inline Contents_
-contents_(const PathKey& root, const QList<PathKey>& leftOut)
+//   - files and folders whose names a zip can't hold, and files over
+//     maxFileBytes, which go in skipped
+// nullopt if isCancelled answers true, which it's asked before each item
+[[nodiscard]] inline std::optional<Contents_> contents_(
+    const PathKey& root,
+    const QList<PathKey>& leftOut,
+    qint64 maxFileBytes,
+    const std::function<bool()>& isCancelled)
 {
     Contents_ result{};
 
@@ -276,6 +305,10 @@ contents_(const PathKey& root, const QList<PathKey>& leftOut)
             QDir::Dirs | QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot);
 
         while (it.hasNext()) {
+            if (isCancelled && isCancelled()) {
+                return std::nullopt;
+            }
+
             it.next();
             auto info = it.fileInfo();
             auto name = current.name + u'/' + info.fileName();
@@ -309,10 +342,20 @@ contents_(const PathKey& root, const QList<PathKey>& leftOut)
                 continue;
             }
 
+            if (!is_folder && info.size() > maxFileBytes) {
+                INFO("{} left out of an archive: it's too large", path);
+                result.skipped << Skipped{ name.mid(top_name.size() + 1),
+                                           false,
+                                           SkipReason::TooLarge };
+                continue;
+            }
+
             result.entries << Zip::Entry{ path, name, is_folder };
 
             if (is_folder) {
                 pending << Pending_{ path, name };
+            } else {
+                result.bytes += info.size();
             }
         }
     }
@@ -381,15 +424,33 @@ contents_(const PathKey& root, const QList<PathKey>& leftOut)
     return true;
 }
 
-// Writes the archive of the vault's contents, unless the vault holds what
-// compareWith does (isUnchanged_). compareWith may be empty, or name an
-// archive that's gone: then the archive is written
+// Is there room on the folder's disk for an archive of this many bytes,
+// uncompressed, with minFreeBytes left free? A disk whose free space can't be
+// read is taken to have room, and the write itself decides
+[[nodiscard]] inline bool
+hasRoom_(const Coco::Path& folder, qint64 bytes, qint64 minFreeBytes)
+{
+    QStorageInfo storage(folder.toQString());
+
+    if (!storage.isValid()) {
+        WARN("Couldn't read the free space for {}", folder);
+        return true;
+    }
+
+    return storage.bytesAvailable() - bytes >= minFreeBytes;
+}
+
+// Writes the archive of the vault's contents, unless the vault is over the
+// limits, holds what compareWith does (isUnchanged_), or the disk has no room.
+// compareWith may be empty, or name an archive that's gone: then the archive
+// is written
 [[nodiscard]] inline Result writeArchive_(
     const PathKey& root,
     const Coco::Path& folder,
     const QString& baseName,
     const Coco::Path& compareWith,
     const QList<PathKey>& leftOut,
+    const Limits& limits,
     const std::function<bool()>& isCancelled)
 {
     if (!root.path().isDir()) {
@@ -402,23 +463,41 @@ contents_(const PathKey& root, const QList<PathKey>& leftOut)
         return {};
     }
 
-    auto contents = contents_(root, leftOut);
+    auto contents = contents_(root, leftOut, limits.maxFileBytes, isCancelled);
+
+    if (!contents) {
+        return { Outcome::Stopped };
+    }
+
+    auto skipped = contents->skipped;
+    auto bytes = contents->bytes;
+
+    if (bytes > limits.maxVaultBytes) {
+        INFO("{} is too large to archive ({} bytes)", root.path(), bytes);
+        return { Outcome::TooLarge, {}, skipped, bytes };
+    }
 
     if (!compareWith.isEmpty() &&
-        isUnchanged_(contents.entries, compareWith, isCancelled)) {
-        return { Outcome::Unchanged, {}, contents.skipped };
+        isUnchanged_(contents->entries, compareWith, isCancelled)) {
+        return { Outcome::Unchanged, {}, skipped, bytes };
+    }
+
+    if (!hasRoom_(folder, bytes, limits.minFreeBytes)) {
+        WARN("No room on the disk for an archive of {}!", root.path());
+        return { Outcome::NoRoom, {}, skipped, bytes };
     }
 
     auto archive = uniqueChildPath(folder, baseName, u".zip"_s);
 
-    if (!Zip::write(archive, contents.entries, isCancelled)) {
+    if (!Zip::write(archive, contents->entries, isCancelled)) {
         auto stopped = isCancelled && isCancelled();
         return { stopped ? Outcome::Stopped : Outcome::Failed,
                  {},
-                 contents.skipped };
+                 skipped,
+                 bytes };
     }
 
-    return { Outcome::Made, archive, contents.skipped };
+    return { Outcome::Made, archive, skipped, bytes };
 }
 
 } // namespace Internal
@@ -448,17 +527,20 @@ pruneSnapshots(const Coco::Path& snapshotsDir, const PathKey& root, int keep)
 
 // Takes a snapshot of the vault into snapshotsDir, named for takenAtMs, then
 // prunes the vault's snapshots to keep. Nothing is taken when the vault holds
-// what its newest snapshot does. leftOut names Fernanda's archive folders, so
-// a vault that holds them doesn't take its archives into its own.
+// what its newest snapshot does, or is over the limits. leftOut names
+// Fernanda's archive folders, so a vault that holds them doesn't take its
+// archives into its own.
 //
-// isCancelled is asked as the zip is written (Zip::write); a stop leaves the
-// folder as it was. Takes only paths, so it can run off the GUI thread
+// isCancelled is asked as the vault is read, compared, and zipped; a stop
+// leaves the folder as it was. Takes only paths, so it can run off the GUI
+// thread
 inline Result takeSnapshot(
     const PathKey& root,
     const Coco::Path& snapshotsDir,
     qint64 takenAtMs,
     int keep,
     const QList<PathKey>& leftOut,
+    const Limits& limits,
     const std::function<bool()>& isCancelled)
 {
     auto vault_snapshots = snapshots(snapshotsDir, root);
@@ -474,6 +556,7 @@ inline Result takeSnapshot(
             Internal::tag_(root),
         newest,
         leftOut,
+        limits,
         isCancelled);
 
     if (result.outcome == Outcome::Made) {
@@ -484,14 +567,16 @@ inline Result takeSnapshot(
 }
 
 // Makes a backup of the vault in backupsDir, named for madeAtMs. Nothing is
-// made when the vault holds what lastBackup does: the backup the caller made
-// last, if any. leftOut and isCancelled are as takeSnapshot's
+// made when the vault holds what lastBackup does (the backup the caller made
+// last, if any), or is over the limits. leftOut, limits, and isCancelled are
+// as takeSnapshot's
 inline Result makeBackup(
     const PathKey& root,
     const Coco::Path& backupsDir,
     qint64 madeAtMs,
     const Coco::Path& lastBackup,
     const QList<PathKey>& leftOut,
+    const Limits& limits,
     const std::function<bool()>& isCancelled)
 {
     auto stamp = QDateTime::fromMSecsSinceEpoch(madeAtMs).toString(
@@ -503,6 +588,7 @@ inline Result makeBackup(
         vaultName(root.path()) + u"_backup_"_s + stamp,
         lastBackup,
         leftOut,
+        limits,
         isCancelled);
 }
 

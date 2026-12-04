@@ -104,7 +104,10 @@ private slots:
 
         QVERIFY(changes.size() >= 2);
         QVERIFY(archiver.lastSnapshotMs() > 0);
-        QVERIFY(!archiver.lastSnapshotFailed());
+        QVERIFY(archiver.lastSnapshotResult());
+        QCOMPARE(
+            archiver.lastSnapshotResult()->outcome,
+            VaultArchives::Outcome::Made);
     }
 
     // With snapshots off, none is taken
