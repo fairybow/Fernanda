@@ -51,10 +51,9 @@ add_subdirectory(submodules/Coco/Coco)
 # --- Hunspell (submodule) ---
 
 # Hunspell has no CMake build of its own, so its library is compiled here from
-# its sources. HUNSPELL_STATIC stops its headers marking symbols for a DLL.
-# Its headers are SYSTEM so they raise no warnings in Fernanda's code, and its
-# own warnings are off: they aren't ours to fix. None of it is Qt code, so the
-# Qt code generators are off for it
+# its sources. HUNSPELL_STATIC stops its headers marking symbols for a DLL. Its 
+# sources use the standard library, which can throw, so MSVC builds it with
+# exception unwinding (/EHsc), as Fernanda's own target is built
 set(_hunspell_dir submodules/hunspell/src/hunspell)
 
 add_library(hunspell STATIC
@@ -81,7 +80,7 @@ target_include_directories(hunspell SYSTEM PUBLIC ${_hunspell_dir})
 target_compile_definitions(hunspell PUBLIC HUNSPELL_STATIC)
 
 if(MSVC)
-    target_compile_options(hunspell PRIVATE /w)
+    target_compile_options(hunspell PRIVATE /w /EHsc)
 else()
     target_compile_options(hunspell PRIVATE -w)
 endif()
