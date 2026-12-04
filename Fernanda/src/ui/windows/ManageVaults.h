@@ -466,11 +466,13 @@ private:
 
         QMenu menu(this);
 
-        // Rename is a folder op, so there must be a folder to rename. An open
-        // vault, or the Common Vault, follows its folder to the new name
-        // (App::followVaults_)
+        // Rename is a folder op, so there must be a folder to rename, and one
+        // with a name: a drive's root has none, and Fernanda doesn't rename
+        // drives. An open vault, or the Common Vault, follows its folder to
+        // the new name (App::followVaults_)
         auto rename_action = menu.addAction(tr("Rename…"));
-        rename_action->setEnabled(!missing);
+        rename_action->setEnabled(!missing && !root.nameQString().isEmpty());
+
         connect(rename_action, &QAction::triggered, this, [this, root] {
             onRenameVault_(root);
         });

@@ -169,7 +169,7 @@ private:
             }
 
             auto archive = absolute(u"test.docx"_s);
-            Fernanda::Zip::write(archive, entries);
+            Fernanda::Zip::write(archive, entries, {});
             return archive;
         }
     };

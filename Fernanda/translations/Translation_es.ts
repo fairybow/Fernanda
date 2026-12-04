@@ -2,6 +2,24 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
+    <name>ArchiveText</name>
+    <message>
+        <source>• %1 (zip files can&apos;t hold &quot;\&quot; in a name)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>• %1 (over %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>…and %Ln more.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BetaAlert</name>
     <message>
         <source>Fernanda is in beta</source>
@@ -1029,6 +1047,69 @@
     </message>
 </context>
 <context>
+    <name>Fernanda::Ui::SettingsBackupsPage</name>
+    <message>
+        <source>Backups</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back up now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save a zipped copy of the whole vault in %1, outside the vault. Fernanda never deletes backups.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last backup</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Backing up…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting to back up…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No backup was made: the vault holds %1, over the %2 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No backup was made: there isn&apos;t enough free space on the disk for one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last backup couldn&apos;t be made.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing has changed since the last backup, from %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last one made is from %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Left out of backups:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Made %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None made since Fernanda started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Fernanda::Ui::SettingsButton</name>
     <message>
         <source>Settings</source>
@@ -1068,6 +1149,14 @@
     <message>
         <source>Git</source>
         <translation type="unfinished">Git</translation>
+    </message>
+    <message>
+        <source>Snapshots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Backups</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1331,6 +1420,73 @@
     </message>
 </context>
 <context>
+    <name>Fernanda::Ui::SettingsSnapshotsPage</name>
+    <message>
+        <source>Snapshots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take snapshots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save a zipped copy of the whole vault every so often, while anything in it has changed, to bring back after a mistake or a loss. Snapshots are kept in %1, outside the vault.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take a snapshot every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minutes between snapshots.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snapshots to keep</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The vault&apos;s oldest snapshot is deleted when a new one would go past this number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snapshots folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Taking a snapshot…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Left out of snapshots:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No snapshot was taken: the vault holds %1, over the %2 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No snapshot was taken: there isn&apos;t enough free space on the disk for one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last snapshot couldn&apos;t be taken.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Newest snapshot: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No snapshots yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Fernanda::Ui::SettingsStatusBarPage</name>
     <message>
         <source>Word counter</source>
@@ -1417,7 +1573,7 @@
     </message>
     <message>
         <source>Common Vault</source>
-        <translation type="unfinished">Bóveda común</translation>
+        <translation type="obsolete">Bóveda común</translation>
     </message>
     <message>
         <source>Rename failed</source>
@@ -1571,7 +1727,7 @@
     <name>Fernanda::Ui::VaultSwitcher</name>
     <message>
         <source>Vault</source>
-        <translation type="unfinished">Bóveda</translation>
+        <translation type="obsolete">Bóveda</translation>
     </message>
     <message>
         <source>No other vaults</source>
@@ -1647,8 +1803,26 @@
     <message>
         <source>Fernanda couldn&apos;t save these files:%1
 
+You can keep the window open and close it again once the problem is resolved (for example, by freeing disk space or reconnecting a drive). Or you can close it now, and Fernanda will keep copies of your latest changes in %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep Window Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close and Keep Copies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda couldn&apos;t make copies of these files either, so the window will stay open and keep your changes:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda couldn&apos;t save these files:%1
+
 The window will stay open so you don&apos;t lose your changes. Once the problem is resolved (for example, freeing disk space or reconnecting a drive), close again to retry.</source>
-        <translation type="unfinished">Fernanda no pudo guardar estos archivos:%1
+        <translation type="obsolete">Fernanda no pudo guardar estos archivos:%1
 
 La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva el problema (por ejemplo, liberando espacio en disco o volviendo a conectar una unidad), ciérrala de nuevo para reintentarlo.</translation>
     </message>
@@ -1874,6 +2048,49 @@ Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8
     <message>
         <source>Open Anyway</source>
         <translation type="unfinished">Abrir de todos modos</translation>
+    </message>
+</context>
+<context>
+    <name>RescueNotice</name>
+    <message>
+        <source>Rescue Copies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda couldn&apos;t save your latest changes to these files, so it saved copies of them in Rescue Copies:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These files changed outside Fernanda before your latest changes to them were saved. The files now hold the outside changes, so Fernanda saved copies of your versions in Rescue Copies, and Undo brings them back:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda couldn&apos;t save your latest changes to these files, or make copies of them, so those changes may be lost:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These files changed outside Fernanda before your latest changes to them were saved, and Fernanda couldn&apos;t make copies of your versions. Undo in each file still brings them back, so copy them somewhere safe before closing it:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The copies are kept until you delete them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When Fernanda last closed, it couldn&apos;t save your latest changes to these files, or make copies of them, so those changes may be lost:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When Fernanda last closed, it couldn&apos;t save your latest changes to some files, so it saved copies of them in Rescue Copies.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It couldn&apos;t make copies of these files either, so their latest changes may be lost:%1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

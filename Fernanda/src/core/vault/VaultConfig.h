@@ -51,7 +51,8 @@
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
-// timer has a switch and its lengths; the Git page, a switch.
+// timer has a switch and its lengths; the Git page, a switch; snapshots, a
+// switch, how often, and how many to keep.
 //
 // QtCore-only, like the Vault: it stores the font's parts, and
 // TextFileView::applyConfig builds the QFont
@@ -167,6 +168,20 @@ public:
     // its status; while it's off, git is never run for the vault. A vault
     // outside any repository shows no Git page either way
     static constexpr bool DEFAULT_GIT_ENABLED = true;
+
+    // Zipped snapshots of the vault (core/vault/VaultArchiver.h): on, every 15
+    // minutes while anything in the vault has changed, keeping the 20 newest.
+    // The interval is in minutes. The MIN/MAX bounds are the sliders' ranges
+    // and clamp a hand-edited file on load
+    static constexpr bool DEFAULT_SNAPSHOTS_ENABLED = true;
+    static constexpr int DEFAULT_SNAPSHOT_INTERVAL = 15;
+    static constexpr int DEFAULT_SNAPSHOTS_KEPT = 20;
+
+    static constexpr int MIN_SNAPSHOT_INTERVAL = 5;
+    static constexpr int MAX_SNAPSHOT_INTERVAL = 240;
+
+    static constexpr int MIN_SNAPSHOTS_KEPT = 1;
+    static constexpr int MAX_SNAPSHOTS_KEPT = 100;
 
     static constexpr int MIN_FOCUS_TIMER_FOCUS = 1;
     static constexpr int MAX_FOCUS_TIMER_FOCUS = 120;
@@ -327,6 +342,22 @@ public:
     [[nodiscard]] bool gitEnabled() const
     {
         return gitEnabled_.value_or(DEFAULT_GIT_ENABLED);
+    }
+
+    [[nodiscard]] bool snapshotsEnabled() const
+    {
+        return snapshotsEnabled_.value_or(DEFAULT_SNAPSHOTS_ENABLED);
+    }
+
+    // In minutes
+    [[nodiscard]] int snapshotInterval() const
+    {
+        return snapshotInterval_.value_or(DEFAULT_SNAPSHOT_INTERVAL);
+    }
+
+    [[nodiscard]] int snapshotsKept() const
+    {
+        return snapshotsKept_.value_or(DEFAULT_SNAPSHOTS_KEPT);
     }
 
     // In minutes
@@ -530,6 +561,31 @@ public:
         return setBool_(gitEnabled_, gitEnabled(), enabled);
     }
 
+    [[nodiscard]] bool setSnapshotsEnabled(bool enabled)
+    {
+        return setBool_(snapshotsEnabled_, snapshotsEnabled(), enabled);
+    }
+
+    [[nodiscard]] bool setSnapshotInterval(int minutes)
+    {
+        return setInt_(
+            snapshotInterval_,
+            snapshotInterval(),
+            minutes,
+            MIN_SNAPSHOT_INTERVAL,
+            MAX_SNAPSHOT_INTERVAL);
+    }
+
+    [[nodiscard]] bool setSnapshotsKept(int count)
+    {
+        return setInt_(
+            snapshotsKept_,
+            snapshotsKept(),
+            count,
+            MIN_SNAPSHOTS_KEPT,
+            MAX_SNAPSHOTS_KEPT);
+    }
+
     [[nodiscard]] bool setFocusTimerFocus(int minutes)
     {
         return setInt_(
@@ -671,6 +727,20 @@ public:
             MAX_FOCUS_TIMER_LONG_BREAK_EVERY);
 
         readBool_(settings, GIT_ENABLED_KEY_, gitEnabled_);
+
+        readBool_(settings, SNAPSHOTS_ENABLED_KEY_, snapshotsEnabled_);
+        readInt_(
+            settings,
+            SNAPSHOT_INTERVAL_KEY_,
+            snapshotInterval_,
+            MIN_SNAPSHOT_INTERVAL,
+            MAX_SNAPSHOT_INTERVAL);
+        readInt_(
+            settings,
+            SNAPSHOTS_KEPT_KEY_,
+            snapshotsKept_,
+            MIN_SNAPSHOTS_KEPT,
+            MAX_SNAPSHOTS_KEPT);
     }
 
     // Serialize the set keys and write both files, each atomically. Both are
@@ -753,6 +823,10 @@ public:
 
         writeBool_(settings, GIT_ENABLED_KEY_, gitEnabled_);
 
+        writeBool_(settings, SNAPSHOTS_ENABLED_KEY_, snapshotsEnabled_);
+        writeInt_(settings, SNAPSHOT_INTERVAL_KEY_, snapshotInterval_);
+        writeInt_(settings, SNAPSHOTS_KEPT_KEY_, snapshotsKept_);
+
         auto appearance_saved = JsonIo::write(
             appearance,
             appearancePath_(vaultRoot),
@@ -818,6 +892,9 @@ private:
     static inline const QString FOCUS_TIMER_LONG_BREAK_EVERY_KEY_ =
         u"focusTimerLongBreakEvery"_s;
     static inline const QString GIT_ENABLED_KEY_ = u"git"_s;
+    static inline const QString SNAPSHOTS_ENABLED_KEY_ = u"snapshots"_s;
+    static inline const QString SNAPSHOT_INTERVAL_KEY_ = u"snapshotInterval"_s;
+    static inline const QString SNAPSHOTS_KEPT_KEY_ = u"snapshotsKept"_s;
 
     // Empty / nullopt == unset; the getter substitutes the default
     QString textFontFamily_{};
@@ -858,6 +935,10 @@ private:
     std::optional<int> focusTimerLongBreakEvery_{};
 
     std::optional<bool> gitEnabled_{};
+
+    std::optional<bool> snapshotsEnabled_{};
+    std::optional<int> snapshotInterval_{};
+    std::optional<int> snapshotsKept_{};
 
     static Coco::Path appearancePath_(const Coco::Path& vaultRoot)
     {

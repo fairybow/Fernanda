@@ -131,11 +131,7 @@ private:
         layout->addWidget(button_);
     }
 
-    void showName_()
-    {
-        auto name = currentVaultRoot_.nameQString();
-        button_->setText(name.isEmpty() ? tr("Vault") : name);
-    }
+    void showName_() { button_->setText(vaultName(currentVaultRoot_)); }
 
     // Wipe and repopulate from the live provider. menu_->clear() deletes the
     // per-vault actions (menu-owned) but not manageVaultsAction_, which is

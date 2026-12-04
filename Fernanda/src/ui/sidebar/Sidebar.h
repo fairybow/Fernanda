@@ -34,6 +34,7 @@
 #include "core/files/PathKey.h"
 #include "core/git/GitRepository.h"
 #include "core/vault/Vault.h"
+#include "core/vault/VaultName.h"
 #include "core/writing/FocusTimer.h"
 #include "ui/FileImport.h"
 #include "ui/OpenMode.h"
@@ -397,13 +398,11 @@ private:
         commonTree_ = nullptr;
     }
 
-    // The Common Vault's folder name, which the drawer's header carries as its
-    // title (painted or not, per COMMON_DRAWER_LABEL). A folder with no name,
-    // a drive's root, falls back to "Common Vault"
+    // The Common Vault's name, which the drawer's header carries as its title
+    // (painted or not, per COMMON_DRAWER_LABEL)
     [[nodiscard]] QString commonDrawerTitle_() const
     {
-        auto name = commonVault_->root().nameQString();
-        return name.isEmpty() ? tr("Common Vault") : name;
+        return vaultName(commonVault_->root());
     }
 
     // Both roots, to the switcher, and the Common Vault's name to the drawer:

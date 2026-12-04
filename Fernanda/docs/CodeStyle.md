@@ -108,6 +108,7 @@ Prefer code that explains itself: a good name over a comment that restates it.
 - At most one pointer to a doc per file, in the class's header comment, by heading name: `See docs/Architecture.md, "Saving"`. Use one only when the reasoning spans several files.
 - Refer to other code by naming the type or function.
 - `TODO` marks something to do.
+- Comments documenting one member can go directly above that member. Comments intended to document two or more successive members should keep one space above the top-most member (lest the text show in IDE previews for only the first member)
 
 ## Docs
 

@@ -13,6 +13,8 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <optional>
+
 #include <QByteArray>
 #include <QDir>
 #include <QList>
@@ -33,9 +35,10 @@ using namespace Qt::StringLiterals;
 
 // Zip archives (core/files/Zip.h): what's written reads back, names match
 // exactly or without letter case as asked, no entry name can point outside an
-// archive's folder, a failed write leaves the old archive alone, and an entry
-// over the reader's limit isn't decompressed. Each test works in its own
-// temporary folder.
+// archive's folder, a failed or stopped write leaves the old archive alone, an
+// entry over the reader's limit isn't decompressed, folders are kept, an
+// archive lists what it holds, and a file's CRC-32 is the one its entry keeps.
+// Each test works in its own temporary folder.
 //
 // Qt Test runs every private slot as a test
 class ZipTest : public QObject
@@ -69,10 +72,21 @@ private:
             return Fernanda::Io::read(absolute(relative));
         }
 
+        void makeFolder(const QString& relative) const
+        {
+            QVERIFY(QDir(folder.path()).mkpath(relative));
+        }
+
         [[nodiscard]] Fernanda::Zip::Entry
         entry(const QString& relative, const QString& name) const
         {
             return { absolute(relative), name };
+        }
+
+        [[nodiscard]] Fernanda::Zip::Entry
+        folderEntry(const QString& relative, const QString& name) const
+        {
+            return { absolute(relative), name, true };
         }
 
         // The folder's top-level entries, sorted
@@ -85,6 +99,34 @@ private:
             return names;
         }
     };
+
+    // Each listed entry as "name size" or "name/ size", for comparing
+    [[nodiscard]] static QStringList
+    describe_(const std::optional<QList<Fernanda::Zip::EntryInfo>>& infos)
+    {
+        QStringList described{};
+
+        for (const auto& info :
+             infos.value_or(QList<Fernanda::Zip::EntryInfo>{})) {
+            described << info.name + (info.isFolder ? u"/"_s : QString{}) +
+                             u' ' + QString::number(info.size);
+        }
+
+        return described;
+    }
+
+    // Bytes that don't repeat in a short cycle, so a piece read twice or
+    // skipped would show
+    [[nodiscard]] static QByteArray patterned_(qsizetype size)
+    {
+        QByteArray bytes(size, Qt::Uninitialized);
+
+        for (qsizetype i = 0; i < size; ++i) {
+            bytes[i] = char((i * 7 + i / 251) % 256);
+        }
+
+        return bytes;
+    }
 
 private slots:
     void writtenEntriesReadBack()
@@ -102,7 +144,8 @@ private slots:
                 { f.entry(u"one.txt"_s, u"one.txt"_s),
                   f.entry(
                       u"notes/"_s + accented + u".txt"_s,
-                      u"notes/"_s + accented + u".txt"_s) }));
+                      u"notes/"_s + accented + u".txt"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -133,7 +176,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"empty.txt"_s, u"empty.txt"_s) }));
+                { f.entry(u"empty.txt"_s, u"empty.txt"_s) },
+                {}));
 
         auto data = Fernanda::Zip::readEntry(
             archive,
@@ -153,7 +197,10 @@ private slots:
         auto archive = f.absolute(u"a.zip"_s);
 
         QVERIFY(
-            Fernanda::Zip::write(archive, { f.entry(u"a.txt"_s, u"a.txt"_s) }));
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"a.txt"_s, u"a.txt"_s) },
+                {}));
 
         QVERIFY(!Fernanda::Zip::readEntry(
                      archive,
@@ -171,7 +218,10 @@ private slots:
         auto archive = f.absolute(u"a.zip"_s);
 
         QVERIFY(
-            Fernanda::Zip::write(archive, { f.entry(u"a.txt"_s, u"a.txt"_s) }));
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"a.txt"_s, u"a.txt"_s) },
+                {}));
 
         QVERIFY(!Fernanda::Zip::readEntry(
                      archive,
@@ -192,7 +242,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"a.txt"_s, u"Word/Document.xml"_s) }));
+                { f.entry(u"a.txt"_s, u"Word/Document.xml"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -262,7 +313,10 @@ private slots:
         auto archive = f.absolute(u"a.zip"_s);
 
         QVERIFY(
-            Fernanda::Zip::write(archive, { f.entry(u"a.txt"_s, u"a.txt"_s) }));
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"a.txt"_s, u"a.txt"_s) },
+                {}));
 
         auto before = f.read(u"a.zip"_s);
         f.write(u"a.txt"_s, "second");
@@ -270,7 +324,8 @@ private slots:
         QVERIFY(!Fernanda::Zip::write(
             archive,
             { f.entry(u"a.txt"_s, u"a.txt"_s),
-              f.entry(u"missing.txt"_s, u"missing.txt"_s) }));
+              f.entry(u"missing.txt"_s, u"missing.txt"_s) },
+            {}));
 
         QCOMPARE(f.read(u"a.zip"_s), before);
         QCOMPARE(
@@ -296,7 +351,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"ten.txt"_s, u"ten.txt"_s) }));
+                { f.entry(u"ten.txt"_s, u"ten.txt"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -312,6 +368,198 @@ private slots:
                      Qt::CaseSensitive,
                      9)
                      .has_value());
+    }
+
+    // Larger than the piece miniz reads at a time, so the file goes in over
+    // several reads
+    void aLargeFileIsWrittenWhole()
+    {
+        Fixture_ f{};
+        auto bytes = patterned_(300 * 1024);
+        f.write(u"large.bin"_s, bytes);
+
+        auto archive = f.absolute(u"a.zip"_s);
+
+        QVERIFY(
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"large.bin"_s, u"large.bin"_s) },
+                {}));
+
+        QCOMPARE(
+            Fernanda::Zip::readEntry(
+                archive,
+                u"large.bin"_s,
+                Qt::CaseSensitive,
+                ANY_SIZE_)
+                .value_or(QByteArray{}),
+            bytes);
+    }
+
+    // A folder entry lists as a folder, empty or not, and has no bytes to read
+    void foldersAreKept()
+    {
+        Fixture_ f{};
+        f.makeFolder(u"empty"_s);
+        f.write(u"notes/a.txt"_s, "a");
+
+        auto archive = f.absolute(u"a.zip"_s);
+
+        QVERIFY(
+            Fernanda::Zip::write(
+                archive,
+                { f.folderEntry(u"empty"_s, u"Vault/empty"_s),
+                  f.folderEntry(u"notes"_s, u"Vault/notes"_s),
+                  f.entry(u"notes/a.txt"_s, u"Vault/notes/a.txt"_s) },
+                {}));
+
+        QCOMPARE(
+            describe_(Fernanda::Zip::listEntries(archive)),
+            QStringList(
+                { u"Vault/empty/ 0"_s,
+                  u"Vault/notes/ 0"_s,
+                  u"Vault/notes/a.txt 1"_s }));
+        QVERIFY(!Fernanda::Zip::readEntry(
+                     archive,
+                     u"Vault/empty"_s,
+                     Qt::CaseSensitive,
+                     ANY_SIZE_)
+                     .has_value());
+    }
+
+    // A folder entry's source must be a folder: a file there, or nothing,
+    // fails the write
+    void aFolderEntryNeedsAFolder()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "a");
+
+        QVERIFY(!Fernanda::Zip::write(
+            f.absolute(u"a.zip"_s),
+            { f.folderEntry(u"a.txt"_s, u"a"_s) },
+            {}));
+        QVERIFY(!Fernanda::Zip::write(
+            f.absolute(u"b.zip"_s),
+            { f.folderEntry(u"missing"_s, u"missing"_s) },
+            {}));
+        QCOMPARE(f.names(), QStringList({ u"a.txt"_s }));
+    }
+
+    // A listed size is what the entry unpacks to, not what it takes in the
+    // archive, and names outside ASCII list as they were written
+    void listedSizesAreUnpackedSizes()
+    {
+        Fixture_ f{};
+        auto accented = u"caf\u00E9.txt"_s;
+        f.write(u"repeated.txt"_s, QByteArray(10000, 'a'));
+        f.write(accented, "\xC3\xA9");
+
+        auto archive = f.absolute(u"a.zip"_s);
+
+        QVERIFY(
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"repeated.txt"_s, u"repeated.txt"_s),
+                  f.entry(accented, accented) },
+                {}));
+
+        QCOMPARE(
+            describe_(Fernanda::Zip::listEntries(archive)),
+            QStringList({ u"repeated.txt 10000"_s, accented + u" 2"_s }));
+    }
+
+    // Read in more than one piece, and from an empty file, the CRC-32 is the
+    // one the archive keeps for the file's entry
+    void aFileGivesTheCrc32ItsEntryKeeps()
+    {
+        Fixture_ f{};
+        f.write(u"large.bin"_s, patterned_(300 * 1024));
+        f.write(u"empty.txt"_s, {});
+
+        auto archive = f.absolute(u"a.zip"_s);
+
+        QVERIFY(
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"empty.txt"_s, u"empty.txt"_s),
+                  f.entry(u"large.bin"_s, u"large.bin"_s) },
+                {}));
+
+        auto listed = Fernanda::Zip::listEntries(archive);
+        QVERIFY(listed && listed->size() == 2);
+
+        auto empty_crc =
+            Fernanda::Zip::fileCrc32(f.absolute(u"empty.txt"_s), {});
+        auto large_crc =
+            Fernanda::Zip::fileCrc32(f.absolute(u"large.bin"_s), {});
+
+        QVERIFY(empty_crc && large_crc);
+        QCOMPARE(*empty_crc, listed->at(0).crc32);
+        QCOMPARE(*large_crc, listed->at(1).crc32);
+        QCOMPARE(*empty_crc, quint32(0));
+    }
+
+    // A file that isn't there, or a stop asked for, gives no CRC-32
+    void aCrc32CanFailOrStop()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "a");
+
+        QVERIFY(!Fernanda::Zip::fileCrc32(f.absolute(u"gone.txt"_s), {}));
+        QVERIFY(!Fernanda::Zip::fileCrc32(f.absolute(u"a.txt"_s), [] {
+            return true;
+        }));
+    }
+
+    void listingAFileThatIsntAZipGivesNothing()
+    {
+        Fixture_ f{};
+        f.write(u"fake.zip"_s, "not a zip");
+
+        QVERIFY(
+            !Fernanda::Zip::listEntries(f.absolute(u"fake.zip"_s)).has_value());
+    }
+
+    // A write asked to stop fails, whether before its first entry or partway
+    // through a file's bytes, and leaves the old archive as it was, with no
+    // temporary file beside it
+    void aStoppedWriteKeepsTheOldArchive_data()
+    {
+        QTest::addColumn<int>("asksBeforeStopping");
+
+        // The first ask comes before the first entry; the rest come as the
+        // large file's pieces are read
+        QTest::newRow("before the first entry") << 0;
+        QTest::newRow("partway through a file") << 2;
+    }
+
+    void aStoppedWriteKeepsTheOldArchive()
+    {
+        QFETCH(int, asksBeforeStopping);
+
+        Fixture_ f{};
+        f.write(u"large.bin"_s, patterned_(300 * 1024));
+
+        auto archive = f.absolute(u"a.zip"_s);
+
+        QVERIFY(
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"large.bin"_s, u"large.bin"_s) },
+                {}));
+
+        auto before = f.read(u"a.zip"_s);
+        auto asks = 0;
+
+        QVERIFY(!Fernanda::Zip::write(
+            archive,
+            { f.entry(u"large.bin"_s, u"renamed.bin"_s) },
+            [&asks, asksBeforeStopping] {
+                return asks++ >= asksBeforeStopping;
+            }));
+
+        QCOMPARE(f.read(u"a.zip"_s), before);
+        QCOMPARE(f.names(), QStringList({ u"a.zip"_s, u"large.bin"_s }));
     }
 };
 

@@ -276,8 +276,11 @@ set(APP_HEADERS
     src/core/vault/BufferStore.h
     src/core/vault/Rescue.h
     src/core/vault/Vault.h
+    src/core/vault/VaultArchiver.h
+    src/core/vault/VaultArchives.h
     src/core/vault/VaultConfig.h
     src/core/vault/VaultDotDir.h
+    src/core/vault/VaultName.h
     src/core/vault/VaultTreeModel.h
     src/core/vault/VaultTreeNode.h
 
@@ -315,15 +318,18 @@ set(APP_HEADERS
     src/ui/git/GitPage.h
     src/ui/git/GitSyncButton.h
 
+    src/ui/settings/ArchiveText.h
     src/ui/settings/FontFamilyBox.h
     src/ui/settings/SettingRow.h
     src/ui/settings/SettingsAppearancePage.h
+    src/ui/settings/SettingsBackupsPage.h
     src/ui/settings/SettingsDialog.h
     src/ui/settings/SettingsEditorPage.h
     src/ui/settings/SettingsFocusTimerPage.h
     src/ui/settings/SettingsGeneralPage.h
     src/ui/settings/SettingsGitPage.h
     src/ui/settings/SettingsPage.h
+    src/ui/settings/SettingsSnapshotsPage.h
     src/ui/settings/SettingsStatusBarPage.h
 
     src/ui/sidebar/Drawer.h

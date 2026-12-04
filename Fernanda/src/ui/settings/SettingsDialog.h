@@ -38,13 +38,16 @@
 #include "core/dist/Updater.h"
 #include "core/spell/SpellCheckers.h"
 #include "core/vault/Vault.h"
+#include "core/vault/VaultName.h"
 #include "ui/UiConstants.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsAppearancePage.h"
+#include "ui/settings/SettingsBackupsPage.h"
 #include "ui/settings/SettingsEditorPage.h"
 #include "ui/settings/SettingsFocusTimerPage.h"
 #include "ui/settings/SettingsGeneralPage.h"
 #include "ui/settings/SettingsGitPage.h"
+#include "ui/settings/SettingsSnapshotsPage.h"
 #include "ui/settings/SettingsStatusBarPage.h"
 #include "ui/widgets/HoverSync.h"
 
@@ -167,6 +170,8 @@ private:
         addPage_(tr("Status bar"), new SettingsStatusBarPage(vault_, this));
         addPage_(tr("Focus timer"), new SettingsFocusTimerPage(vault_, this));
         addPage_(tr("Git"), new SettingsGitPage(vault_, this));
+        addPage_(tr("Snapshots"), new SettingsSnapshotsPage(vault_, this));
+        addPage_(tr("Backups"), new SettingsBackupsPage(vault_, this));
 
         // Selecting a page row shows its page. Group titles can't be selected
         // (addGroupTitle_), so every row that becomes current is a page row
@@ -209,16 +214,11 @@ private:
     }
 
     // The vault's name in the title and above the list, and its path as the
-    // name's tooltip. A folder with no name of its own, a drive's root, shows
-    // its path
+    // name's tooltip
     void showVaultName_()
     {
         auto root = vault_->root();
-        auto name = root.nameQString();
-
-        if (name.isEmpty()) {
-            name = root.prettyQString();
-        }
+        auto name = vaultName(root);
 
         setWindowTitle(tr("Settings — %1").arg(name));
         vaultName_->setText(name);

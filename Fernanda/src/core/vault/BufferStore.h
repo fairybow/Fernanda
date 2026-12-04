@@ -38,6 +38,7 @@
 #include "core/files/PathKey.h"
 #include "core/files/UniqueChildPath.h"
 #include "core/vault/Rescue.h"
+#include "core/vault/VaultName.h"
 #include "core/vault/VaultTreeModel.h"
 #include "models/AbstractFileModel.h"
 #include "models/ImageFileModel.h"
@@ -424,25 +425,28 @@ public:
 
     // Write every modified buffer at or under the entry, for whatever reads
     // the files from disk next: a trash, so the trashed copy holds the latest
-    // text, and Git, so a status sees the text on screen. A viewless dirty
-    // buffer (a failed eviction flush) gets its retry here. False when any
-    // write fails, having logged which; the buffers after it are left
-    // unwritten. A buffer whose file is already gone isn't a failure. Before
-    // a trash, call this before unwatchAtOrUnder: a write drops and re-adds
-    // its own watch, which would undo an earlier unwatch
+    // text, Git, so a status sees the text on screen, and a vault's snapshots
+    // and backups, so they hold it too. A viewless dirty buffer (a failed
+    // eviction flush) gets its retry here. A failed write doesn't stop the
+    // rest; false when any failed, having logged which. A buffer whose file is
+    // already gone isn't a failure. Before a trash, call this before
+    // unwatchAtOrUnder: a write drops and re-adds its own watch, which would
+    // undo an earlier unwatch
     [[nodiscard]] bool flushAtOrUnder(const PathKey& entry)
     {
+        auto all_written = true;
+
         for (auto* model : modelsAtOrUnder_(entry)) {
             if (flushOne_(model) == WriteResult_::Failed) {
                 WARN(
                     "Couldn't save {} while saving everything in {}!",
                     model->key().path(),
                     entry.path());
-                return false;
+                all_written = false;
             }
         }
 
-        return true;
+        return all_written;
     }
 
     // While something outside Fernanda rewrites files at or under entry (a Git
@@ -464,7 +468,8 @@ public:
     //
     // Holds may overlap, from two windows over one repository; each is released
     // once. What each held file holds now is noted, so the release can tell
-    // which changed
+    // which changed. Announced (holdStarted), so a vault's snapshot or backup
+    // reading files there can stop
     void holdAtOrUnder(const PathKey& entry)
     {
         Hold_ hold{};
@@ -477,6 +482,7 @@ public:
         }
 
         holds_ << hold;
+        emit holdStarted(entry);
     }
 
     // The end of a hold. Each held file that changed during it, and each the
@@ -485,7 +491,8 @@ public:
     // so typing made meanwhile is what Ctrl+Z brings back, and a file gone
     // closes its buffer. A file that didn't change is left alone, so typing
     // in it stays. Then autosave writes what's left modified. A file another
-    // hold still covers waits for that one's release
+    // hold still covers waits for that one's release. Announced last
+    // (holdReleased), so a vault's waiting backup can start
     void releaseAtOrUnder(const PathKey& entry)
     {
         auto it = std::find_if(
@@ -525,6 +532,22 @@ public:
                 break;
             }
         }
+
+        emit holdReleased(entry);
+    }
+
+    // Whether a hold covers the entry, anything inside it, or a folder that
+    // holds it: whether something outside Fernanda may be rewriting files in
+    // it now
+    [[nodiscard]] bool overlapsHold(const PathKey& entry) const
+    {
+        return std::any_of(
+            holds_.cbegin(),
+            holds_.cend(),
+            [&entry](const Hold_& hold) {
+                return hold.entry.isAtOrUnder(entry) ||
+                       entry.isAtOrUnder(hold.entry);
+            });
     }
 
     // After a trash: the entry's row leaves every tree, and the buffers at or
@@ -572,6 +595,10 @@ signals:
     // Emitted from inside the write, which may be inside a caller's flush,
     // so a slot that would save or flush again should be queued
     void fileWritten(const PathKey& key);
+
+    // A hold began or ended (holdAtOrUnder, releaseAtOrUnder)
+    void holdStarted(const PathKey& entry);
+    void holdReleased(const PathKey& entry);
 
     // Rescue copies made on the store's own account: a buffer's last view
     // closed and its save failed, a buffer with unsaved text was dropped
@@ -1098,10 +1125,10 @@ private:
     }
 
     // Where a file's copy goes inside a rescue's folder: under the name of the
-    // innermost vault folder holding it (the longest tree root above it), at
-    // its path inside that vault, so the copies read as the vaults do. A file
-    // in no open vault's tree (its window closed before its text was copied)
-    // goes at its full path, so it can't be mistaken for another
+    // innermost vault holding it (the longest tree root above it), at its path
+    // inside that vault, so the copies read as the vaults do. A file in no open
+    // vault's tree (its window closed before its text was copied) goes at its
+    // full path, so it can't be mistaken for another
     [[nodiscard]] Coco::Path rescuePathOf_(const PathKey& key) const
     {
         PathKey innermost{};
@@ -1122,9 +1149,8 @@ private:
         auto relative = key.relativeTo(innermost);
         auto vault_name = innermost.path().nameQString();
 
-        // A vault at a drive's root has no folder name
-        return vault_name.isEmpty() ? relative
-                                    : Coco::Path(vault_name) / relative;
+        return Coco::Path(vaultName(innermost.path())) /
+               key.relativeTo(innermost);
     }
 
     // A file's full path as a relative one, its root a folder: "C:/Novel/a.md"
