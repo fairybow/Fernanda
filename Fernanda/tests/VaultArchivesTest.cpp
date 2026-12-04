@@ -42,7 +42,8 @@ using namespace Qt::StringLiterals;
 // Zipped copies of whole vaults (core/vault/VaultArchives.h): what an archive
 // holds and leaves out, how snapshots are named, listed, and pruned in their
 // flat folder, how vaults with one name keep apart, when an unchanged vault
-// takes no snapshot, and how backups are named and compared with the last.
+// takes no snapshot, what's left out when a zip can't hold its name, and how
+// backups are named and compared with the last.
 // Each test works in its own temporary folder.
 //
 // Archive times are whole seconds an hour from now, fixed for each test, so
@@ -534,12 +535,13 @@ private slots:
     }
 
     // A vault that holds what its newest snapshot holds takes no snapshot.
-    // Each row changes the vault, or doesn't, between two snapshots. a.txt's
-    // time is an even second before the first, so it's stored exactly.
-    // "same stored time" moves it a second later, which a zip stores as the
-    // same time; "touched later" and "touched earlier" rewrite it at the same
-    // size with a time after or before the one stored, as an edit or a sync
-    // keeping another computer's time would
+    // Each row changes the vault, or doesn't, between two snapshots. Only
+    // bytes count, not times: "touched" gives a.txt another time and the same
+    // bytes; "later" and "earlier" rewrite it at the same size with a time
+    // after or before the first, as an edit or a sync keeping another
+    // computer's time would; "same time" rewrites it at the same size and
+    // gives it back its first time, as an edit within a zip's two-second
+    // step can look
     void anUnchangedVaultTakesNoSnapshot_data()
     {
         QTest::addColumn<QString>("change");
@@ -547,9 +549,10 @@ private slots:
 
         QTest::newRow("nothing") << u"nothing"_s << false;
         QTest::newRow("layout file") << u"layout"_s << false;
-        QTest::newRow("same stored time") << u"same"_s << false;
-        QTest::newRow("touched later") << u"later"_s << true;
-        QTest::newRow("touched earlier") << u"earlier"_s << true;
+        QTest::newRow("touched") << u"touched"_s << false;
+        QTest::newRow("later") << u"later"_s << true;
+        QTest::newRow("earlier") << u"earlier"_s << true;
+        QTest::newRow("same time") << u"same"_s << true;
         QTest::newRow("file grown") << u"grown"_s << true;
         QTest::newRow("file added") << u"added"_s << true;
         QTest::newRow("file removed") << u"removed"_s << true;
@@ -573,8 +576,11 @@ private slots:
 
         if (change == u"layout"_s) {
             f.write(u"vaults/Novel/.fernanda/workspace.json"_s, "{ }");
+        } else if (change == u"touched"_s) {
+            setModified_(a, f.at(100));
         } else if (change == u"same"_s) {
-            setModified_(a, f.at(-9));
+            f.write(u"vaults/Novel/a.txt"_s, "xyz");
+            setModified_(a, f.at(-10));
         } else if (change == u"later"_s) {
             f.write(u"vaults/Novel/a.txt"_s, "xyz");
             setModified_(a, f.at(1));
@@ -596,6 +602,85 @@ private slots:
             f.take(f.at(2)).outcome,
             taken ? VaultArchives::Outcome::Made
                   : VaultArchives::Outcome::Unchanged);
+    }
+
+    // A file with a time a zip reads back wrong doesn't make every snapshot a
+    // new one: a time before 1980, which a zip can't hold, or one in the hour
+    // repeated when daylight saving time ends (2026-11-01, 1:30 EDT, which
+    // reads back wrong where that hour repeats)
+    void anOddFileTimeTakesNoExtraSnapshot_data()
+    {
+        QTest::addColumn<qint64>("modifiedMs");
+
+        QTest::newRow("before 1980")
+            << QDateTime(QDate(1975, 1, 1), QTime(12, 0)).toMSecsSinceEpoch();
+        QTest::newRow("repeated hour") << qint64(1793511000) * 1000;
+    }
+
+    void anOddFileTimeTakesNoExtraSnapshot()
+    {
+        QFETCH(qint64, modifiedMs);
+
+        Fixture_ f{};
+        f.write(u"vaults/Novel/a.txt"_s, "a");
+        setModified_(f.absolute(u"vaults/Novel/a.txt"_s), modifiedMs);
+
+        QCOMPARE(f.take(f.at(0)).outcome, VaultArchives::Outcome::Made);
+        QCOMPARE(f.take(f.at(2)).outcome, VaultArchives::Outcome::Unchanged);
+    }
+
+    // A file or folder whose name a zip can't hold, one with a "\" in it, is
+    // left out and reported, and the rest of the vault is still taken. A
+    // folder is reported once, for everything in it
+    void aNameAZipCantHoldIsSkipped()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows file names can't hold a backslash");
+#endif
+        Fixture_ f{};
+        f.write(u"vaults/Novel/a.txt"_s, "a");
+        f.write(u"vaults/Novel/b\\c.txt"_s, "b");
+        f.write(u"vaults/Novel/d\\e/f.txt"_s, "f");
+
+        auto result = f.take(f.at(0));
+
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
+        QCOMPARE(
+            names_(result.archive),
+            QStringList({ u"Novel/"_s, u"Novel/a.txt"_s }));
+        QCOMPARE(result.skipped.size(), 2);
+        QCOMPARE(result.skipped.at(0).path, u"b\\c.txt"_s);
+        QVERIFY(!result.skipped.at(0).isFolder);
+        QCOMPARE(result.skipped.at(1).path, u"d\\e"_s);
+        QVERIFY(result.skipped.at(1).isFolder);
+        QCOMPARE(
+            result.skipped.at(0).reason,
+            VaultArchives::SkipReason::UnzippableName);
+
+        // Still reported when nothing else changed
+        auto unchanged = f.take(f.at(2));
+        QCOMPARE(unchanged.outcome, VaultArchives::Outcome::Unchanged);
+        QCOMPARE(unchanged.skipped.size(), 2);
+    }
+
+    // A vault folder named as a drive would be ("a:b") can't be an archive's
+    // top folder, which goes by "Vault" instead. The archive keeps the vault's
+    // name
+    void aVaultNameAZipCantHoldIsTakenAsVault()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows file names can't hold a colon");
+#endif
+        Fixture_ f{};
+        f.write(u"vaults/a:b/x.txt"_s, "x");
+
+        auto result = f.take(u"vaults/a:b"_s, f.at(0), KEEP_ALL_);
+
+        QCOMPARE(result.outcome, VaultArchives::Outcome::Made);
+        QVERIFY(result.archive.nameQString().startsWith(u"a:b_snapshot_"_s));
+        QCOMPARE(
+            names_(result.archive),
+            QStringList({ u"Vault/"_s, u"Vault/x.txt"_s }));
     }
 
     // A stopped snapshot leaves no archive, and prunes nothing

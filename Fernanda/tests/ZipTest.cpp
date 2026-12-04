@@ -36,8 +36,9 @@ using namespace Qt::StringLiterals;
 // Zip archives (core/files/Zip.h): what's written reads back, names match
 // exactly or without letter case as asked, no entry name can point outside an
 // archive's folder, a failed or stopped write leaves the old archive alone, an
-// entry over the reader's limit isn't decompressed, folders are kept, and an
-// archive lists what it holds. Each test works in its own temporary folder.
+// entry over the reader's limit isn't decompressed, folders are kept, an
+// archive lists what it holds, and a file's CRC-32 is the one its entry keeps.
+// Each test works in its own temporary folder.
 //
 // Qt Test runs every private slot as a test
 class ZipTest : public QObject
@@ -446,6 +447,48 @@ private slots:
         QCOMPARE(
             describe_(Fernanda::Zip::listEntries(archive)),
             QStringList({ u"repeated.txt 10000"_s, accented + u" 2"_s }));
+    }
+
+    // Read in more than one piece, and from an empty file, the CRC-32 is the
+    // one the archive keeps for the file's entry
+    void aFileGivesTheCrc32ItsEntryKeeps()
+    {
+        Fixture_ f{};
+        f.write(u"large.bin"_s, patterned_(300 * 1024));
+        f.write(u"empty.txt"_s, {});
+
+        auto archive = f.absolute(u"a.zip"_s);
+
+        QVERIFY(
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"empty.txt"_s, u"empty.txt"_s),
+                  f.entry(u"large.bin"_s, u"large.bin"_s) }));
+
+        auto listed = Fernanda::Zip::listEntries(archive);
+        QVERIFY(listed && listed->size() == 2);
+
+        auto empty_crc =
+            Fernanda::Zip::fileCrc32(f.absolute(u"empty.txt"_s), {});
+        auto large_crc =
+            Fernanda::Zip::fileCrc32(f.absolute(u"large.bin"_s), {});
+
+        QVERIFY(empty_crc && large_crc);
+        QCOMPARE(*empty_crc, listed->at(0).crc32);
+        QCOMPARE(*large_crc, listed->at(1).crc32);
+        QCOMPARE(*empty_crc, quint32(0));
+    }
+
+    // A file that isn't there, or a stop asked for, gives no CRC-32
+    void aCrc32CanFailOrStop()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "a");
+
+        QVERIFY(!Fernanda::Zip::fileCrc32(f.absolute(u"gone.txt"_s), {}));
+        QVERIFY(!Fernanda::Zip::fileCrc32(f.absolute(u"a.txt"_s), [] {
+            return true;
+        }));
     }
 
     void listingAFileThatIsntAZipGivesNothing()

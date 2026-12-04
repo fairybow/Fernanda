@@ -23,6 +23,8 @@
 #include <QFile>
 #include <QIODevice>
 #include <QList>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSaveFile>
 #include <QSet>
 #include <QString>
@@ -55,14 +57,13 @@ struct Entry
 
 // What an archive lists for one entry: its name (a folder's without the
 // trailing "/"), the size its bytes unpack to, whether it's a folder, and the
-// modification time it was stored with, in epoch seconds. A zip keeps that time
-// in local time, to an even second, rounding down
+// CRC-32 of its bytes, which a zip keeps for every file (0 for a folder)
 struct EntryInfo
 {
     QString name{};
     qint64 size = 0;
     bool isFolder = false;
-    qint64 modifiedSecs = 0;
+    quint32 crc32 = 0;
 };
 
 // Is the name one an entry may take? Relative, "/" between folders, and no
@@ -97,9 +98,21 @@ struct EntryInfo
 
 namespace Internal {
 
+// How much of a file fileCrc32 reads at a time
+constexpr qint64 CRC_PIECE_BYTES_ = 64 * 1024;
+
 [[nodiscard]] inline bool isCancelled_(const std::function<bool()>& isCancelled)
 {
     return isCancelled && isCancelled();
+}
+
+// Held while an entry is added, so archives written at once add their entries
+// one at a time. miniz stores an entry's time in local time and, outside MSVC,
+// finds it with localtime, which returns one buffer shared by every thread
+[[nodiscard]] inline QMutex& entryMutex_()
+{
+    static QMutex mutex{};
+    return mutex;
 }
 
 // miniz asks for reads and writes at file offsets. It writes an entry's
@@ -304,6 +317,8 @@ readFromFile_(void* reader, mz_uint64 offset, void* buffer, std::size_t size)
         return false;
     }
 
+    QMutexLocker lock(&entryMutex_());
+
     return entry.isFolder ? addFolder_(zip, entry)
                           : addFile_(zip, entry, isCancelled);
 }
@@ -466,7 +481,7 @@ list_(mz_zip_archive& zip, const Coco::Path& archive)
         infos << EntryInfo{ name,
                             qint64(stat.m_uncomp_size),
                             is_folder,
-                            qint64(stat.m_time) };
+                            quint32(stat.m_crc32) };
     }
 
     return infos;
@@ -543,6 +558,54 @@ inline bool write(
 inline bool write(const Coco::Path& archive, const QList<Entry>& entries)
 {
     return write(archive, entries, {});
+}
+
+// The CRC-32 of the file's bytes, as a zip keeps it for an entry. Read a piece
+// at a time, so a large file is never held in memory whole. nullopt when the
+// file can't be read. isCancelled, when given, is asked before each piece;
+// once it answers true, this returns nullopt
+inline std::optional<quint32>
+fileCrc32(const Coco::Path& file, const std::function<bool()>& isCancelled)
+{
+    QFile source(file.toQString());
+
+    if (!source.open(QIODevice::ReadOnly)) {
+        WARN(
+            "Failed to open {} for a CRC-32 (Error: {})!",
+            file,
+            source.errorString());
+        return std::nullopt;
+    }
+
+    auto crc = mz_ulong(MZ_CRC32_INIT);
+    QByteArray piece(qsizetype(Internal::CRC_PIECE_BYTES_), Qt::Uninitialized);
+
+    while (true) {
+        if (Internal::isCancelled_(isCancelled)) {
+            return std::nullopt;
+        }
+
+        auto read = source.read(piece.data(), piece.size());
+
+        if (read < 0) {
+            WARN(
+                "Failed to read {} for a CRC-32 (Error: {})!",
+                file,
+                source.errorString());
+            return std::nullopt;
+        }
+
+        if (read == 0) {
+            break;
+        }
+
+        crc = mz_crc32(
+            crc,
+            reinterpret_cast<const unsigned char*>(piece.constData()),
+            std::size_t(read));
+    }
+
+    return quint32(crc);
 }
 
 // Every entry the archive lists, in the archive's order. nullopt when the

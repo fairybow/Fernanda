@@ -85,12 +85,33 @@ enum class Outcome
     Failed
 };
 
+// Why a file or folder in the vault was left out of its archive
+enum class SkipReason
+{
+    // A name a zip can't hold (Zip::isEntryName): one with a "\" in it, which
+    // macOS and Linux allow
+    UnzippableName
+};
+
+// A file or folder left out of an archive, by its path inside the vault, with
+// "/" between folders. A folder is left out with everything in it
+struct Skipped
+{
+    QString path{};
+    bool isFolder = false;
+    SkipReason reason = SkipReason::UnzippableName;
+};
+
 struct Result
 {
     Outcome outcome = Outcome::Failed;
 
     // The new archive, when one was made
     Coco::Path archive{};
+
+    // What the vault holds that an archive of it can't, whether or not one
+    // was made
+    QList<Skipped> skipped{};
 };
 
 namespace Internal {
@@ -162,15 +183,6 @@ snapshotNamed_(const Coco::Path& path)
     return folder == vaultDotDir(folder.parent());
 }
 
-// Does a file's modified time match the one its entry was stored with? A zip
-// keeps times to an even second, rounding down, so the file's own time may be
-// one second past the stored one
-[[nodiscard]] inline bool isSameStoredTime_(qint64 fileSecs, qint64 storedSecs)
-{
-    auto difference = fileSecs - storedSecs;
-    return difference == 0 || difference == 1;
-}
-
 } // namespace Internal
 
 // The vault's snapshots in the folder, oldest first: those with its name and
@@ -210,21 +222,33 @@ snapshots(const Coco::Path& snapshotsDir, const PathKey& root)
     return result;
 }
 
+namespace Internal {
+
+// What an archive of a vault holds, and what it leaves out that the user
+// would expect in it
+struct Contents_
+{
+    QList<Zip::Entry> entries{};
+    QList<Skipped> skipped{};
+};
+
 // What an archive of the vault holds, sorted by name: every file and folder in
 // the vault, hidden ones included, under a top folder named for the vault, so
-// unpacking an archive gives back a folder, even for an empty vault. Left out:
+// unpacking an archive gives back a folder, even for an empty vault. A vault
+// name a zip can't hold gives the top folder the name "Vault". Left out:
 //   - .git, a folder or a worktree's file: a repository keeps its own history,
 //     and can be far larger than the writing in it
-//   - each .fernanda/workspace.json (Internal::isLayoutFile_)
+//   - each .fernanda/workspace.json (isLayoutFile_)
 //   - folders linked into the vault (symlinks and junctions), which can lead
 //     anywhere, back into the vault included
 //   - the folders in leftOut, where Fernanda keeps its archives, if the vault
 //     holds them
 //   - anything that isn't a file or folder, such as a link to nothing
-[[nodiscard]] inline QList<Zip::Entry>
-entries(const PathKey& root, const QList<PathKey>& leftOut)
+//   - files and folders whose names a zip can't hold, which go in skipped
+[[nodiscard]] inline Contents_
+contents_(const PathKey& root, const QList<PathKey>& leftOut)
 {
-    QList<Zip::Entry> result{};
+    Contents_ result{};
 
     struct Pending_
     {
@@ -233,7 +257,12 @@ entries(const PathKey& root, const QList<PathKey>& leftOut)
     };
 
     auto top_name = vaultName(root.path());
-    result << Zip::Entry{ root.path(), top_name, true };
+
+    if (!Zip::isEntryName(top_name)) {
+        top_name = u"Vault"_s;
+    }
+
+    result.entries << Zip::Entry{ root.path(), top_name, true };
 
     QList<Pending_> pending{
         { root.path(), top_name }
@@ -256,7 +285,9 @@ entries(const PathKey& root, const QList<PathKey>& leftOut)
                 continue;
             }
 
-            if (info.isDir()) {
+            auto is_folder = info.isDir();
+
+            if (is_folder) {
                 if (info.isSymLink() || info.isJunction()) {
                     continue;
                 }
@@ -264,37 +295,54 @@ entries(const PathKey& root, const QList<PathKey>& leftOut)
                 if (leftOut.contains(PathKey::of(path))) {
                     continue;
                 }
+            } else if (!info.isFile() || isLayoutFile_(info)) {
+                continue;
+            }
 
-                result << Zip::Entry{ path, name, true };
+            if (!Zip::isEntryName(name)) {
+                WARN(
+                    "{} left out of an archive: a zip can't hold its name",
+                    path);
+                result.skipped << Skipped{ name.mid(top_name.size() + 1),
+                                           is_folder,
+                                           SkipReason::UnzippableName };
+                continue;
+            }
+
+            result.entries << Zip::Entry{ path, name, is_folder };
+
+            if (is_folder) {
                 pending << Pending_{ path, name };
-                continue;
             }
-
-            if (!info.isFile() || Internal::isLayoutFile_(info)) {
-                continue;
-            }
-
-            result << Zip::Entry{ path, name, false };
         }
     }
 
     std::sort(
-        result.begin(),
-        result.end(),
+        result.entries.begin(),
+        result.entries.end(),
         [](const Zip::Entry& a, const Zip::Entry& b) {
             return a.name < b.name;
         });
+
+    std::sort(
+        result.skipped.begin(),
+        result.skipped.end(),
+        [](const Skipped& a, const Skipped& b) { return a.path < b.path; });
 
     return result;
 }
 
 // Would an archive of these entries hold what the archive does? The same files
-// and folders, and each file the same size, with the modified time its entry
-// was stored with. Folders' times aren't compared: adding, removing, or
-// renaming inside one shows in the names. An archive that can't be read isn't
+// and folders, and each file the same size and CRC-32, so the same bytes.
+// Times aren't compared: a zip keeps them in local time, to an even second,
+// which misses an edit made within those two seconds and reads some times back
+// wrong (the hour repeated when daylight saving time ends, years before 1980).
+// Reads every file. An archive that can't be read, or a stop asked for, isn't
 // the same
-[[nodiscard]] inline bool
-isUnchanged(const QList<Zip::Entry>& entries, const Coco::Path& archive)
+[[nodiscard]] inline bool isUnchanged_(
+    const QList<Zip::Entry>& entries,
+    const Coco::Path& archive,
+    const std::function<bool()>& isCancelled)
 {
     auto listed = Zip::listEntries(archive);
 
@@ -319,11 +367,13 @@ isUnchanged(const QList<Zip::Entry>& entries, const Coco::Path& archive)
             continue;
         }
 
-        QFileInfo source(entry.source.toQString());
-        auto modified_secs = entry.source.lastModifiedEpochMs() / 1000;
+        if (QFileInfo(entry.source.toQString()).size() != it->size) {
+            return false;
+        }
 
-        if (source.size() != it->size ||
-            !Internal::isSameStoredTime_(modified_secs, it->modifiedSecs)) {
+        auto crc = Zip::fileCrc32(entry.source, isCancelled);
+
+        if (!crc || *crc != it->crc32) {
             return false;
         }
     }
@@ -331,10 +381,8 @@ isUnchanged(const QList<Zip::Entry>& entries, const Coco::Path& archive)
     return true;
 }
 
-namespace Internal {
-
-// Writes the archive of the vault's entries, unless the vault holds what
-// compareWith does (isUnchanged). compareWith may be empty, or name an
+// Writes the archive of the vault's contents, unless the vault holds what
+// compareWith does (isUnchanged_). compareWith may be empty, or name an
 // archive that's gone: then the archive is written
 [[nodiscard]] inline Result writeArchive_(
     const PathKey& root,
@@ -354,20 +402,23 @@ namespace Internal {
         return {};
     }
 
-    auto vault_entries = entries(root, leftOut);
+    auto contents = contents_(root, leftOut);
 
-    if (!compareWith.isEmpty() && isUnchanged(vault_entries, compareWith)) {
-        return { Outcome::Unchanged, {} };
+    if (!compareWith.isEmpty() &&
+        isUnchanged_(contents.entries, compareWith, isCancelled)) {
+        return { Outcome::Unchanged, {}, contents.skipped };
     }
 
     auto archive = uniqueChildPath(folder, baseName, u".zip"_s);
 
-    if (!Zip::write(archive, vault_entries, isCancelled)) {
+    if (!Zip::write(archive, contents.entries, isCancelled)) {
         auto stopped = isCancelled && isCancelled();
-        return { stopped ? Outcome::Stopped : Outcome::Failed, {} };
+        return { stopped ? Outcome::Stopped : Outcome::Failed,
+                 {},
+                 contents.skipped };
     }
 
-    return { Outcome::Made, archive };
+    return { Outcome::Made, archive, contents.skipped };
 }
 
 } // namespace Internal
