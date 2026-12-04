@@ -42,16 +42,20 @@ Fernanda is an independent project and isn't affiliated with or endorsed by Obsi
 
 Update per release. Summarize CHANGELOG entry.
 
-Last uploaded version: 0.29.0-beta.0
+Last uploaded version: 0.30.0-beta.0
 
 ```
-New: Writing History tracks your net words, words written, and time spent writing in each vault, combining the work done on every computer you sync the vault to. Open it from File > Writing History, or click the word counter.
+New: Rescue copies. If your changes can't be saved to their file (a full disk, a locked file, an unplugged drive), Fernanda copies them to Documents\Fernanda\.rescue-copies and tells you, so nothing you typed is lost.
 
-New: British English spellcheck. A vault you haven't chosen a language for now starts in your system's language.
+New: Snapshots and backups. While a vault is open, Fernanda zips a copy of it every 15 minutes if anything has changed, keeping the 20 newest. Back up now, in Settings > Backups, saves one whenever you like.
 
-Git: Discard all changes, and discarded files can now be restored from the system trash straight back into the vault.
+New: Back and forward in each tab, with Ctrl+Alt+Left and Right or your mouse's buttons, and a header over each pane with the arrows and the file's path.
 
-Fixes: a crash when quitting with certain messages open, uneven line thickness at 125% and 150% display scale, and several issues when discarding Git changes.
+New: Import files from anywhere on your computer with File > Import. Word documents are converted to plain text.
+
+The menu bar is now remembered per vault, with a switch in Settings > Appearance.
+
+Fixes: typing is no longer written over when a tab closes during a Git switch or pull, reopening the file already showing keeps your place, and a row no longer stays lit after dragging a scroll bar.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
@@ -77,6 +81,10 @@ PDFs and images open beside your text
 Brackets and quotes pair as you type
 A word counter, fonts chosen for prose, and settings kept per vault
 In English, with a Spanish translation in progress
+Zipped snapshots of each vault every 15 minutes, and backups whenever you ask
+Rescue copies: changes that can't be saved are copied somewhere safe, so nothing you typed is lost
+Back and forward in every tab, at the same cursor, scroll, and zoom
+Import text files, PDFs, images, and Word documents, converted to plain text
 ```
 
 ## Keywords

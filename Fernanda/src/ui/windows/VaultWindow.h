@@ -497,13 +497,19 @@ private:
 
         // The status bar's settings (BaseWindow::applyConfig): now, and on
         // every change. Pop-outs get the same in makeWiredPopout_, as they do
-        // the update notice's click
+        // the update notice's click. The menu bar is this window's alone
         applyConfig(vault_->config());
         applyFocusTimerConfig_();
+#if !defined(Q_OS_MACOS)
+        applyMenuBarConfig_();
+#endif
         connect(vault_, &Vault::configChanged, this, [this] {
             applyConfig(vault_->config());
             applyFocusTimerConfig_();
             applyGitConfig_();
+#if !defined(Q_OS_MACOS)
+            applyMenuBarConfig_();
+#endif
         });
 
         connect(
@@ -815,6 +821,9 @@ private:
             this,
             &VaultWindow::showWritingHistory_);
 
+        // Not on macOS, where the system owns the menu bar and Ctrl+M is
+        // Cmd+M, Minimize
+#if !defined(Q_OS_MACOS)
         auto* toggle_menu_bar = registerAction(
             ActionIds::WINDOW_TOGGLE_MENU_BAR,
             tr("Toggle Menu Bar"),
@@ -824,6 +833,7 @@ private:
             &QAction::triggered,
             this,
             &VaultWindow::onToggleMenuBar_);
+#endif
 
         // Switches the sidebar to its Git page and back. The Sidebar connects
         // it and enables it while it has a Git page. Ctrl+Shift+G is VS Code's
@@ -837,10 +847,10 @@ private:
         connectTabNavigation_(this);
     }
 
-    // The menu bar shows the registry's actions — it doesn't own them. Hidden
-    // by default; every action's real shortcut lives on the window
-    // (registerAction), so hiding the bar disables nothing, and Ctrl+M brings
-    // it back. It always starts hidden; the shown/hidden choice isn't persisted
+    // The menu bar shows the registry's actions — it doesn't own them. Every
+    // action's real shortcut lives on the window (registerAction), so hiding
+    // the bar disables nothing. Whether it shows is the vault's setting
+    // (applyMenuBarConfig_)
     void buildMenuBar_()
     {
         auto* bar = menuBar();
@@ -875,7 +885,9 @@ private:
         edit_menu->addAction(action(ActionIds::VIEW_FIND_PREVIOUS));
 
         auto* view_menu = bar->addMenu(tr("View"));
+#if !defined(Q_OS_MACOS)
         view_menu->addAction(action(ActionIds::WINDOW_TOGGLE_MENU_BAR));
+#endif
         view_menu->addAction(action(ActionIds::REPOSITORY_TOGGLE_PAGE));
         view_menu->addSeparator();
         view_menu->addAction(action(ActionIds::TAB_BACK));
@@ -884,8 +896,6 @@ private:
         view_menu->addAction(action(ActionIds::VIEW_ZOOM_IN));
         view_menu->addAction(action(ActionIds::VIEW_ZOOM_OUT));
         view_menu->addAction(action(ActionIds::VIEW_ZOOM_RESET));
-
-        bar->hide();
     }
 
     // New File: create an empty file at the vault root and open it over the
@@ -1065,21 +1075,27 @@ private:
         sidebar_->fileTree()->reveal(keys.last().path());
     }
 
-    // Ctrl+M / View menu: flip the menu bar's visibility. The shortcut is
-    // window-owned, so it works while the bar is hidden — the way back from a
-    // hidden bar.
-    //
-    // Windows and Linux only, by design. macOS merges a QMainWindow's menu bar
-    // into the system bar, which is not ours to hide, and Ctrl+M maps to Cmd+M
-    // there — Minimize. Hiding-by-default and this toggle are both no-ops (or
-    // worse) on that platform; if macOS ships, this needs a platform gate, not
-    // a fix. Ctrl+M itself can be rebound any time it proves awkward on the
-    // platforms it does serve
+#if !defined(Q_OS_MACOS)
+    // Ctrl+M / View menu: flip the vault's menu bar setting, which saves it,
+    // and show or hide the bar when configChanged comes back
+    // (applyMenuBarConfig_). The shortcut is window-owned, so it works while
+    // the bar is hidden — the way back from a hidden bar. Ctrl+M can be rebound
+    // any time it proves awkward
     void onToggleMenuBar_()
     {
-        auto* bar = menuBar();
-        bar->setVisible(!bar->isVisible());
+        vault_->setConfig(
+            &VaultConfig::setMenuBar,
+            !vault_->config().menuBar());
     }
+
+    // The vault's menu bar setting, applied to this window's bar. The setting
+    // is the only record of whether it shows, so Ctrl+M, the View menu, and
+    // Settings can't disagree
+    void applyMenuBarConfig_()
+    {
+        menuBar()->setVisible(vault_->config().menuBar());
+    }
+#endif
 
     // Build a fresh view on the file's (deduped) model, choosing the view by
     // the model's concrete type. The model is the BufferStore's; openModel

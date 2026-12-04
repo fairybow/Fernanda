@@ -41,7 +41,11 @@ namespace Fernanda::Ui {
 // has a reset button beside it; this one doesn't.
 //
 // The Interface section, after Font as in Obsidian, has Obsidian's "Show tab
-// title bar": the header over each pane's pages (TabHeader)
+// title bar": the header over each pane's pages (TabHeader). Then, on Windows
+// and Linux, the menu bar, which Ctrl+M also shows and hides, so its switch
+// follows the vault's config (see SettingsPage). Obsidian has no such switch
+// (its menu bar comes with its window frame style), and macOS has none because
+// the system owns the menu bar there
 class SettingsAppearancePage : public SettingsPage
 {
     Q_OBJECT
@@ -123,6 +127,31 @@ private:
             tr("Show a header at the top of every tab, with its back and "
                "forward arrows and its file's path."),
             header);
+
+#if !defined(Q_OS_MACOS)
+        auto* menu_bar = new ToggleSwitch(content());
+        menu_bar->setChecked(config.menuBar());
+        connect(
+            menu_bar,
+            &QAbstractButton::toggled,
+            this,
+            [this](bool checked) {
+                vault()->setConfig(&VaultConfig::setMenuBar, checked);
+            });
+        addRow(
+            tr("Show menu bar"),
+            tr("Show the File, Edit, and View menus at the top of the window. "
+               "Ctrl+M shows or hides it at any time."),
+            menu_bar);
+
+        // Ctrl+M changes the setting while the dialog is hidden, so the switch
+        // follows. Not signal-blocked, since toggled moves the thumb; the
+        // setConfig it sends back carries the value already set, which changes
+        // nothing
+        connect(vault(), &Vault::configChanged, menu_bar, [this, menu_bar] {
+            menu_bar->setChecked(vault()->config().menuBar());
+        });
+#endif
     }
 };
 
