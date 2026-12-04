@@ -135,6 +135,10 @@ git push origin v0.0.0-beta.0
 - Closing a window whose files won't save asks whether to keep it open or close it and keep copies. Before, the window couldn't close until they saved
 - A tab closed over a file that won't save, and a file with unsaved typing that's deleted outside Fernanda or on a drive that goes away, are copied too, with a message and a **Show Folder** button. Before, that typing was lost
 - Unsaved typing that a change from outside Fernanda replaces (another editor, a sync, Git) is copied too. The change is still taken in, and Undo still brings the typing back. Before, Undo was the only way back, until Fernanda closed
+- Changes that still won't save when you quit or log out are copied, and Fernanda tells you about them the next time it starts
+- Each rescue goes in its own dated folder, with your files under their vault's name, at their place in the vault, so restoring is copying back. Copies are never deleted for you
+
+See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.30.0-beta.0/Fernanda/docs/Features.md#rescue-copies) for the details.
 
 **Snapshots and backups.** While a vault is open, Fernanda now saves a zipped copy of it every 15 minutes, if anything in it has changed, to `Documents/Fernanda/.snapshots`, and keeps the 20 newest. **Back up now**, in Settings → Backups, saves one to `Documents/Fernanda/.backups` whenever you want a restore point, and those are never deleted.
 
@@ -142,10 +146,8 @@ git push origin v0.0.0-beta.0
 - Unsaved text is saved first, so a copy holds what's on screen. Git's own folder and the window layout are left out
 - Files over 500 MB are left out, and a vault whose other files come to more than 2 GB isn't copied. Nothing is written if it would leave less than 1 GB free on the disk. The settings pages say when this happens, and name what was left out
 - Unzip one to get the vault's folder back as it was
-- Changes that still won't save when you quit or log out are copied, and Fernanda tells you about them the next time it starts
-- Each rescue goes in its own dated folder, with your files under their vault's name, at their place in the vault, so restoring is copying back. Copies are never deleted for you
 
-See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.30.0-beta.0/Fernanda/docs/Features.md#rescue-copies) for the details.
+See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.30.0-beta.0/Fernanda/docs/Features.md#snapshots) for the details.
 
 **Back and forward in a tab.** Each tab now keeps its own history, as in Obsidian. **Navigate back** (Ctrl+Alt+Left, or your mouse's back button) takes a tab back to what it showed before, at the same cursor, scroll, and zoom, and **Navigate forward** (Ctrl+Alt+Right, or the forward button) returns. Both are in the View menu too, and work in pop-outs and in pinned tabs.
 
