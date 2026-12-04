@@ -219,6 +219,7 @@ Ctrl+O, or "Go to file" on a new tab. A search field over every file in the vaul
 - Drag a tab along the bar to reorder it, onto another pane's bar to move it there, onto the edge of a pane to split that pane, or anywhere else to pop it out into its own window
 - Panes split side by side and stacked, to any depth. A pane closes when its last tab does
 - Pop-out windows have panes and tabs of their own. They belong to their vault's main window and close with it, or when their last tab closes
+- A vault's main window has a menu bar (File, Edit, View), hidden until shown. Ctrl+M, View → Toggle Menu Bar, and Settings → Appearance → Show menu bar each show or hide it, and the vault remembers which. Pop-outs have none. On macOS the menus are in the system's menu bar, which is always shown, so there is no switch and no Ctrl+M
 - Window positions and sizes, the pane layout, tabs, pins, and each tab's cursor, scroll, and zoom are saved per vault and restored on the next launch
 
 ## Editor
@@ -433,7 +434,7 @@ Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and a
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
 - **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
-- **Appearance**: text font, bold, italic, font size, show tab title bar
+- **Appearance**: text font, bold, italic, font size, show tab title bar, show menu bar (not on macOS)
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
 - **Git**: whether the Git page shows in the sidebar, for a vault in a repository
@@ -479,7 +480,7 @@ Fernanda's menus, settings, and messages are in English and Spanish.
 |---|---|---|
 | `.fernanda/settings.json` | Editor, spelling, status bar, focus timer, Git, and snapshot settings | Yes |
 | `.fernanda/dictionary.txt` | Words added to the vault's dictionary | Yes |
-| `.fernanda/appearance.json` | Font settings, and whether tabs show their title bar | Yes |
+| `.fernanda/appearance.json` | Font settings, whether tabs show their title bar, and whether the menu bar shows | Yes |
 | `.fernanda/workspace.json` | Window, pane, and tab layout | No, it is specific to one machine |
 | `.fernanda/history/` | Writing history, one file per computer | Yes |
 | `.fernanda/.gitignore` | Ignores `workspace.json` | Yes |
@@ -508,10 +509,10 @@ Snapshots, backups, and rescue copies are kept outside every vault too, beside t
 | Zoom in / out / reset | Ctrl+= / Ctrl+- / Ctrl+0 |
 | Switch the sidebar between the files and the Git page | Ctrl+Shift+G |
 | Commit, on the Git page | Ctrl+Enter |
-| Show or hide the menu bar | Ctrl+M |
+| Show or hide the menu bar (not on macOS) | Ctrl+M |
 | Quit | Ctrl+Q |
 
-The menu bar is hidden until asked for. Every shortcut works without it.
+The menu bar is hidden until shown, and each vault remembers whether it shows. Every shortcut works without it.
 
 ## Differences from Obsidian
 
@@ -549,6 +550,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **Undo outlasts a change made outside Fernanda.** Obsidian keeps the undo history of the last 20 files you've moved away from, unless the file was changed outside it. Fernanda keeps that of the last 20 text files closed or replaced, and an outside change to one is one more undo step, as it is for an open file
 - **Licenses are in the app.** Obsidian lists its third-party credits on its help site
 - **No light or dark setting.** Fernanda always follows the system. Obsidian follows it by default and can be set to light or dark
+- **A switch for the menu bar.** On Windows and Linux, whether Obsidian shows its menu bar comes with its window frame style, a setting for every vault that takes a restart. Fernanda's shows or hides at once, with Ctrl+M or in Settings → Appearance, and each vault keeps its own
 - **Stepping past closing punctuation** is Fernanda's own, as is the switch over both typing helpers
 - **No Markdown pairing.** Obsidian's "Auto pair Markdown syntax" pairs `*`, `_`, and the like, and applies them to selected text. Fernanda pairs brackets and quotes only
 - **A focus timer is built in.** Obsidian has none; community plugins add one, and some of them log each session to a note. Fernanda's settings are kept per vault, as a plugin's are, and it writes nothing into the vault

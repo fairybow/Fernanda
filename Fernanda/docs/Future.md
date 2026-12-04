@@ -36,11 +36,9 @@ Nothing here is a promise or a schedule.
 - Drop a tab at the position it is dropped, not at the end of the bar
 - A tab's close button shown only on the current tab and the one under the pointer, as in Obsidian
 - A toggle to show or hide the sidebar, remembered per vault. A hidden sidebar hides the focus timer's button with it, so the timer would need somewhere else to show
-- Remember whether the menu bar is shown
 - Grey out Undo and Redo when there is nothing to undo or redo
 - Shortcuts for splitting a pane
 - In the tab title bar, as Obsidian's: right-clicking an arrow lists where it leads, to jump straight there; clicking the file's name renames it in place; and clicking a folder shows it in the file tree
-- On macOS, replace the menu bar toggle: the system owns the menu bar there, and Cmd+M is Minimize
 
 ### Appearance
 
@@ -165,6 +163,7 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **More from the focus timer:** starting the next period on its own, a sound when a period ends (which needs Qt Multimedia), and a system notification. Each is a setting Obsidian's timer plugins have. Worth building if the taskbar flash proves too easy to miss
 - **The focus timer's time over the text:** a small box at the top of the pane area showing the countdown, which clicks pass through. The ring shows the time only roughly, on purpose. Worth building if that proves too little. A box floating over the whole desktop was considered and set aside: Wayland can't place one or keep it on top, macOS hides one while Fernanda isn't active, and on Windows it covers other programs
 - **Commands for the focus timer** (start or pause, skip, reset), as `timer.` actions, once there is a command palette to reach them from
+- **A checkable Show Menu Bar in the View menu,** named as the setting is and checked while the bar shows, in place of Toggle Menu Bar. The check would only ever be seen with the bar showing, so it says little. Worth changing if the View menu gains other show-or-hide items to match
 - **Two tools from the original Fernanda:** keeping a window on top of other programs, and keeping the computer awake while writing. Staying awake needs code for each platform
 - **Importing as Markdown.** A per-vault setting for how a type that can become Markdown (a Word document, today) is imported: as plain text, as now, or as Markdown with its italics, bold, headings, and lists kept. Fernanda doesn't render Markdown, so the marks would show as typed. Worth building if emphasis lost on import proves a real cost
 - **List numbers and bullets in imports.** A Word list item comes in as a plain line. Its number or bullet is worked out from the document's numbering definitions, with their levels, formats, and restarts, which is a reader of its own. Worth building if imported lists prove hard to follow
