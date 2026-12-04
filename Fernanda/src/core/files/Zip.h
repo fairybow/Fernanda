@@ -554,12 +554,6 @@ inline bool write(
     return true;
 }
 
-// As above, for a write that is never stopped partway
-inline bool write(const Coco::Path& archive, const QList<Entry>& entries)
-{
-    return write(archive, entries, {});
-}
-
 // The CRC-32 of the file's bytes, as a zip keeps it for an entry. Read a piece
 // at a time, so a large file is never held in memory whole. nullopt when the
 // file can't be read. isCancelled, when given, is asked before each piece;

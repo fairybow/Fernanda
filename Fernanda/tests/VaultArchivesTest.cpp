@@ -510,7 +510,7 @@ private slots:
 
         auto root = f.key(u"vaults/Novel"_s);
 
-        QVERIFY(VaultArchives::pruneSnapshots(f.snapshotsDir(), root, 2));
+        VaultArchives::pruneSnapshots(f.snapshotsDir(), root, 2);
         QCOMPARE(
             contents_(f.snapshotsDir()),
             QStringList(
@@ -519,7 +519,7 @@ private slots:
                   name(u"2026-01-03_10-00-00"_s),
                   u"keep me.txt"_s }));
 
-        QVERIFY(VaultArchives::pruneSnapshots(f.snapshotsDir(), root, 0));
+        VaultArchives::pruneSnapshots(f.snapshotsDir(), root, 0);
         QCOMPARE(
             listed_(f.snapshotsDir(), root),
             QStringList({ name(u"2026-01-03_10-00-00"_s) }));

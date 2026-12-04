@@ -38,37 +38,14 @@
 
 namespace Fernanda {
 
-// A vault's snapshots and backups (core/vault/VaultArchives.h), made on a
-// thread of their own, so zipping a large vault doesn't hold up typing. Owned
-// by the Vault, so a vault's snapshots are taken whether or not a window shows
-// it: the Common Vault's files are edited from every window.
+// When a vault's snapshots and backups (core/vault/VaultArchives.h) are made,
+// each on a thread of its own. Owned by the Vault, so a vault's snapshots are
+// taken whether or not a window shows it: the Common Vault's files are edited
+// from every window. Scheduling, saving first, waiting, and Git's holds:
+// "Snapshots and backups" in Architecture.md.
 //
-// Snapshots: the first is due SNAPSHOT_MIN_DELAY_MS after the vault opens,
-// and each after it an interval after the last try. Nothing on disk is read
-// to schedule them: a snapshot is skipped when the vault holds what its
-// newest snapshot does, so opening the vault again, or leaving it idle, adds
-// none.
-//
-// Backups: made when the user asks (backUpNow). Nothing is made when the
-// vault holds what the last backup made this run does; the first backup after
-// Fernanda starts, or after one that failed, is always made.
-//
-// One job runs at a time, and at most one backup waits. Before either starts,
-// the vault's unsaved text is saved, so the archive holds what's on screen.
-// Neither starts while Git rewrites files in the vault (a BufferStore hold
-// over it), and one running stops when such a hold begins, so an archive never
-// holds a switch or pull half done:
-//   - a snapshot that comes due while a job runs or Git holds the vault is
-//     skipped, and the next is due an interval later
-//   - a backup asked for then waits, and starts when the job ends or the
-//     hold is released
-//   - a stopped backup waits to run again; a stopped snapshot is left to its
-//     next turn
-//
-// Each kind's last result is kept for the settings pages (lastSnapshotResult,
-// lastBackupResult); a stopped job's isn't. Destroying the archiver
-// stops a running job and waits for its thread; a stopped job leaves nothing
-// behind
+// Each kind's last result is kept for the settings pages; a stopped job's
+// isn't. Destroying the archiver stops a running job and waits for its thread
 class VaultArchiver : public QObject
 {
     Q_OBJECT

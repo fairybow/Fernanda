@@ -144,7 +144,8 @@ private slots:
                 { f.entry(u"one.txt"_s, u"one.txt"_s),
                   f.entry(
                       u"notes/"_s + accented + u".txt"_s,
-                      u"notes/"_s + accented + u".txt"_s) }));
+                      u"notes/"_s + accented + u".txt"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -175,7 +176,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"empty.txt"_s, u"empty.txt"_s) }));
+                { f.entry(u"empty.txt"_s, u"empty.txt"_s) },
+                {}));
 
         auto data = Fernanda::Zip::readEntry(
             archive,
@@ -195,7 +197,10 @@ private slots:
         auto archive = f.absolute(u"a.zip"_s);
 
         QVERIFY(
-            Fernanda::Zip::write(archive, { f.entry(u"a.txt"_s, u"a.txt"_s) }));
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"a.txt"_s, u"a.txt"_s) },
+                {}));
 
         QVERIFY(!Fernanda::Zip::readEntry(
                      archive,
@@ -213,7 +218,10 @@ private slots:
         auto archive = f.absolute(u"a.zip"_s);
 
         QVERIFY(
-            Fernanda::Zip::write(archive, { f.entry(u"a.txt"_s, u"a.txt"_s) }));
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"a.txt"_s, u"a.txt"_s) },
+                {}));
 
         QVERIFY(!Fernanda::Zip::readEntry(
                      archive,
@@ -234,7 +242,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"a.txt"_s, u"Word/Document.xml"_s) }));
+                { f.entry(u"a.txt"_s, u"Word/Document.xml"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -304,7 +313,10 @@ private slots:
         auto archive = f.absolute(u"a.zip"_s);
 
         QVERIFY(
-            Fernanda::Zip::write(archive, { f.entry(u"a.txt"_s, u"a.txt"_s) }));
+            Fernanda::Zip::write(
+                archive,
+                { f.entry(u"a.txt"_s, u"a.txt"_s) },
+                {}));
 
         auto before = f.read(u"a.zip"_s);
         f.write(u"a.txt"_s, "second");
@@ -312,7 +324,8 @@ private slots:
         QVERIFY(!Fernanda::Zip::write(
             archive,
             { f.entry(u"a.txt"_s, u"a.txt"_s),
-              f.entry(u"missing.txt"_s, u"missing.txt"_s) }));
+              f.entry(u"missing.txt"_s, u"missing.txt"_s) },
+            {}));
 
         QCOMPARE(f.read(u"a.zip"_s), before);
         QCOMPARE(
@@ -338,7 +351,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"ten.txt"_s, u"ten.txt"_s) }));
+                { f.entry(u"ten.txt"_s, u"ten.txt"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -369,7 +383,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"large.bin"_s, u"large.bin"_s) }));
+                { f.entry(u"large.bin"_s, u"large.bin"_s) },
+                {}));
 
         QCOMPARE(
             Fernanda::Zip::readEntry(
@@ -395,7 +410,8 @@ private slots:
                 archive,
                 { f.folderEntry(u"empty"_s, u"Vault/empty"_s),
                   f.folderEntry(u"notes"_s, u"Vault/notes"_s),
-                  f.entry(u"notes/a.txt"_s, u"Vault/notes/a.txt"_s) }));
+                  f.entry(u"notes/a.txt"_s, u"Vault/notes/a.txt"_s) },
+                {}));
 
         QCOMPARE(
             describe_(Fernanda::Zip::listEntries(archive)),
@@ -420,10 +436,12 @@ private slots:
 
         QVERIFY(!Fernanda::Zip::write(
             f.absolute(u"a.zip"_s),
-            { f.folderEntry(u"a.txt"_s, u"a"_s) }));
+            { f.folderEntry(u"a.txt"_s, u"a"_s) },
+            {}));
         QVERIFY(!Fernanda::Zip::write(
             f.absolute(u"b.zip"_s),
-            { f.folderEntry(u"missing"_s, u"missing"_s) }));
+            { f.folderEntry(u"missing"_s, u"missing"_s) },
+            {}));
         QCOMPARE(f.names(), QStringList({ u"a.txt"_s }));
     }
 
@@ -442,7 +460,8 @@ private slots:
             Fernanda::Zip::write(
                 archive,
                 { f.entry(u"repeated.txt"_s, u"repeated.txt"_s),
-                  f.entry(accented, accented) }));
+                  f.entry(accented, accented) },
+                {}));
 
         QCOMPARE(
             describe_(Fernanda::Zip::listEntries(archive)),
@@ -463,7 +482,8 @@ private slots:
             Fernanda::Zip::write(
                 archive,
                 { f.entry(u"empty.txt"_s, u"empty.txt"_s),
-                  f.entry(u"large.bin"_s, u"large.bin"_s) }));
+                  f.entry(u"large.bin"_s, u"large.bin"_s) },
+                {}));
 
         auto listed = Fernanda::Zip::listEntries(archive);
         QVERIFY(listed && listed->size() == 2);
@@ -525,7 +545,8 @@ private slots:
         QVERIFY(
             Fernanda::Zip::write(
                 archive,
-                { f.entry(u"large.bin"_s, u"large.bin"_s) }));
+                { f.entry(u"large.bin"_s, u"large.bin"_s) },
+                {}));
 
         auto before = f.read(u"a.zip"_s);
         auto asks = 0;

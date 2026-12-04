@@ -44,23 +44,10 @@
 #include "core/vault/VaultName.h"
 
 // Zipped copies of whole vaults, as stateless free functions: snapshots, taken
-// on a schedule and pruned, and backups, made when the user asks and never
-// deleted. Nothing here keeps state or a timer; a caller decides when to make
-// one and passes the time. takeSnapshot and makeBackup take only paths, so
-// they can run on a thread of their own.
-//
-// Backups go flat in a folder of their own that every vault shares, each
-// named for its vault and the local time it was made
-// ("Novel_backup_2026-12-02_15-27-00.zip"), with a number after the time if
-// that name is taken. Nothing reads them back but the user.
-//
-// Snapshots go flat in one folder that every vault shares. Each is named for
-// its vault, the local time it was taken, and a tag made from the vault's
-// folder path ("Novel_snapshot_2026-12-02_15-27-00_3f9a1c.zip"), with a number
-// after the tag if that name is taken. A vault's snapshots are the ones with
-// its name and its tag, so two vaults with one name never prune each other's.
-// Nothing records where a vault was: a vault moved or renamed gets a new tag,
-// and its older snapshots stay in the folder, never pruned.
+// on a schedule and pruned, and backups, made when the user asks. A caller
+// decides when and passes the time; takeSnapshot and makeBackup take only
+// paths, so they can run on a thread of their own. How archives are named,
+// compared, and kept: "Snapshots and backups" in Architecture.md.
 //
 // A snapshot's age is read from its name, not from the file's modified time,
 // which a copy changes. In the hour repeated when daylight saving time ends,
@@ -505,24 +492,20 @@ hasRoom_(const Coco::Path& folder, qint64 bytes, qint64 minFreeBytes)
 // Deletes the vault's oldest snapshots in the folder until keep are left (at
 // least one). Deleted outright, not sent to the trash: they're copies, and the
 // trash would fill with them. Only the vault's own snapshots are counted or
-// deleted. False if one couldn't be deleted
-inline bool
+// deleted. One that can't be deleted is logged and left for the next prune
+inline void
 pruneSnapshots(const Coco::Path& snapshotsDir, const PathKey& root, int keep)
 {
     auto vault_snapshots = snapshots(snapshotsDir, root);
     auto excess = vault_snapshots.size() - qMax(1, keep);
-    auto all_deleted = true;
 
     for (qsizetype i = 0; i < excess; ++i) {
         auto path = vault_snapshots.at(i).path;
 
         if (!Coco::remove(path)) {
             WARN("Failed to delete the old snapshot {}!", path);
-            all_deleted = false;
         }
     }
-
-    return all_deleted;
 }
 
 // Takes a snapshot of the vault into snapshotsDir, named for takenAtMs, then
