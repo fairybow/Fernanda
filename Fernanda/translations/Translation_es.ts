@@ -5,17 +5,17 @@
     <name>ArchiveText</name>
     <message>
         <source>• %1 (zip files can&apos;t hold &quot;\&quot; in a name)</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">• %1 (los archivos zip no admiten &quot;\&quot; en un nombre)</translation>
     </message>
     <message>
         <source>• %1 (over %2)</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">• %1 (más de %2)</translation>
     </message>
     <message numerus="yes">
         <source>…and %Ln more.</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>…y %Ln más.</numerusform>
+            <numerusform>…y %Ln más.</numerusform>
         </translation>
     </message>
 </context>
@@ -304,11 +304,11 @@
     </message>
     <message>
         <source>Navigate Back</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Navegar atrás</translation>
     </message>
     <message>
         <source>Navigate Forward</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Navegar adelante</translation>
     </message>
     <message>
         <source>Find</source>
@@ -590,13 +590,13 @@
     </message>
     <message>
         <source>Discard incomplete</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Descarte incompleto</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) couldn&apos;t be moved to the system trash, so their changes weren&apos;t discarded.</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>%Ln archivo no se pudo mover a la papelera del sistema, así que sus cambios no se descartaron.</numerusform>
+            <numerusform>%Ln archivos no se pudieron mover a la papelera del sistema, así que sus cambios no se descartaron.</numerusform>
         </translation>
     </message>
     <message>
@@ -609,7 +609,7 @@
     </message>
     <message>
         <source>Git stopped partway. The changes are in the system trash, but some files may still be listed. Discard them again to finish.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Git se detuvo a medias. Los cambios están en la papelera del sistema, pero puede que algunos archivos sigan en la lista. Descártalos de nuevo para terminar.</translation>
     </message>
     <message>
         <source>Discard changes</source>
@@ -621,11 +621,11 @@
     </message>
     <message>
         <source>It isn&apos;t in the last commit, so the file will be moved to the system trash.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No está en la última confirmación, así que el archivo se moverá a la papelera del sistema.</translation>
     </message>
     <message>
         <source>The changed file will be moved to the system trash, and the version from the last commit will take its place.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">El archivo cambiado se moverá a la papelera del sistema, y la versión de la última confirmación ocupará su lugar.</translation>
     </message>
     <message>
         <source>It isn&apos;t in the last commit, so the file itself will be moved to the system trash.</source>
@@ -673,51 +673,51 @@
     </message>
     <message>
         <source>Discard all changes…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Descartar todos los cambios…</translation>
     </message>
     <message>
         <source>Confirm discard all changes</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Confirmar descartar todos los cambios</translation>
     </message>
     <message numerus="yes">
         <source>Are you sure you want to discard all %Ln changed file(s)?</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>¿Seguro que quieres descartar %Ln archivo cambiado?</numerusform>
+            <numerusform>¿Seguro que quieres descartar los %Ln archivos cambiados?</numerusform>
         </translation>
     </message>
     <message>
         <source>Are you sure you want to discard all changes to:</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">¿Seguro que quieres descartar todos los cambios de:</translation>
     </message>
     <message numerus="yes">
         <source>%Ln of these file(s) are outside this vault.</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>%Ln de estos archivos está fuera de esta bóveda.</numerusform>
+            <numerusform>%Ln de estos archivos están fuera de esta bóveda.</numerusform>
         </translation>
     </message>
     <message>
         <source>Changes can be restored by retrieving them from the system trash.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Los cambios se pueden restaurar recuperándolos de la papelera del sistema.</translation>
     </message>
     <message numerus="yes">
         <source>%Ln conflicted file(s) will be left as they are.</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>%Ln archivo con conflictos se dejará como está.</numerusform>
+            <numerusform>%Ln archivos con conflictos se dejarán como están.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%Ln submodule(s) will be left as they are.</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>%Ln submódulo se dejará como está.</numerusform>
+            <numerusform>%Ln submódulos se dejarán como están.</numerusform>
         </translation>
     </message>
     <message>
         <source>Discard all changes</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Descartar todos los cambios</translation>
     </message>
     <message>
         <source>%1 (renamed from %2)</source>
@@ -848,7 +848,7 @@
     </message>
     <message>
         <source>Reading and writing zip files.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Lectura y escritura de archivos zip.</translation>
     </message>
     <message>
         <source>English (US) dictionary</source>
@@ -856,7 +856,7 @@
     </message>
     <message>
         <source>A bundled spelling dictionary, made from SCOWL by Kevin Atkinson, as LibreOffice publishes it.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Un diccionario ortográfico incluido, creado a partir de SCOWL por Kevin Atkinson, tal como lo publica LibreOffice.</translation>
     </message>
     <message>
         <source>The bundled spelling dictionary, made from SCOWL by Kevin Atkinson, as LibreOffice publishes it.</source>
@@ -868,11 +868,11 @@
     </message>
     <message>
         <source>English (UK) dictionary</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Diccionario de inglés (Reino Unido)</translation>
     </message>
     <message>
         <source>A bundled spelling dictionary, by David Bartlett, Brian Kelk, Andrew Brown, and Marco A.G. Pinto, as LibreOffice publishes it. Its notice names the GNU LGPL without a version, which allows any; the text of v2.1 follows it.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Un diccionario ortográfico incluido, de David Bartlett, Brian Kelk, Andrew Brown y Marco A.G. Pinto, tal como lo publica LibreOffice. Su aviso menciona la GNU LGPL sin versión, lo que permite cualquiera; a continuación va el texto de la v2.1.</translation>
     </message>
     <message>
         <source>The interface icons. Some derive from Feather, under the MIT license, as the text says.</source>
@@ -1035,86 +1035,86 @@
     </message>
     <message>
         <source>Interface</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Interfaz</translation>
     </message>
     <message>
         <source>Show tab title bar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar barra de título de las pestañas</translation>
     </message>
     <message>
         <source>Show a header at the top of every tab, with its back and forward arrows and its file&apos;s path.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar un encabezado en la parte superior de cada pestaña, con sus flechas de atrás y adelante y la ruta de su archivo.</translation>
     </message>
     <message>
         <source>Show menu bar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar barra de menús</translation>
     </message>
     <message>
         <source>Show the File, Edit, and View menus at the top of the window. Ctrl+M shows or hides it at any time.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar los menús Archivo, Edición y Ver en la parte superior de la ventana. Ctrl+M muestra u oculta la barra en cualquier momento.</translation>
     </message>
 </context>
 <context>
     <name>Fernanda::Ui::SettingsBackupsPage</name>
     <message>
         <source>Backups</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Copias de seguridad</translation>
     </message>
     <message>
         <source>Back up now</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Hacer copia de seguridad ahora</translation>
     </message>
     <message>
         <source>Save a zipped copy of the whole vault in %1, outside the vault. Fernanda never deletes backups.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Guardar una copia comprimida de toda la bóveda en %1, fuera de la bóveda. Fernanda nunca elimina las copias de seguridad.</translation>
     </message>
     <message>
         <source>Show folder</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar carpeta</translation>
     </message>
     <message>
         <source>Last backup</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Última copia de seguridad</translation>
     </message>
     <message>
         <source>Backing up…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Haciendo copia de seguridad…</translation>
     </message>
     <message>
         <source>Waiting to back up…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Esperando para hacer la copia de seguridad…</translation>
     </message>
     <message>
         <source>No backup was made: the vault holds %1, over the %2 limit.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se hizo ninguna copia de seguridad: la bóveda ocupa %1, más del límite de %2.</translation>
     </message>
     <message>
         <source>No backup was made: there isn&apos;t enough free space on the disk for one.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se hizo ninguna copia de seguridad: no hay suficiente espacio libre en el disco.</translation>
     </message>
     <message>
         <source>The last backup couldn&apos;t be made.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se pudo hacer la última copia de seguridad.</translation>
     </message>
     <message>
         <source>Nothing has changed since the last backup, from %1.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Nada ha cambiado desde la última copia de seguridad, del %1.</translation>
     </message>
     <message>
         <source>The last one made is from %1.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">La última es del %1.</translation>
     </message>
     <message>
         <source>Left out of backups:</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Excluido de las copias de seguridad:</translation>
     </message>
     <message>
         <source>Made %1.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Hecha el %1.</translation>
     </message>
     <message>
         <source>None made since Fernanda started.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Ninguna desde que se inició Fernanda.</translation>
     </message>
 </context>
 <context>
@@ -1160,11 +1160,11 @@
     </message>
     <message>
         <source>Snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Instantáneas</translation>
     </message>
     <message>
         <source>Backups</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Copias de seguridad</translation>
     </message>
 </context>
 <context>
@@ -1431,67 +1431,67 @@
     <name>Fernanda::Ui::SettingsSnapshotsPage</name>
     <message>
         <source>Snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Instantáneas</translation>
     </message>
     <message>
         <source>Take snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tomar instantáneas</translation>
     </message>
     <message>
         <source>Save a zipped copy of the whole vault every so often, while anything in it has changed, to bring back after a mistake or a loss. Snapshots are kept in %1, outside the vault.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Guardar cada cierto tiempo una copia comprimida de toda la bóveda, si algo en ella ha cambiado, para recuperarla tras un error o una pérdida. Las instantáneas se guardan en %1, fuera de la bóveda.</translation>
     </message>
     <message>
         <source>Take a snapshot every</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tomar una instantánea cada</translation>
     </message>
     <message>
         <source>Minutes between snapshots.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Minutos entre instantáneas.</translation>
     </message>
     <message>
         <source>Snapshots to keep</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Instantáneas que conservar</translation>
     </message>
     <message>
         <source>The vault&apos;s oldest snapshot is deleted when a new one would go past this number.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">La instantánea más antigua de la bóveda se elimina cuando una nueva superaría este número.</translation>
     </message>
     <message>
         <source>Show folder</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar carpeta</translation>
     </message>
     <message>
         <source>Snapshots folder</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Carpeta de instantáneas</translation>
     </message>
     <message>
         <source>Taking a snapshot…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tomando una instantánea…</translation>
     </message>
     <message>
         <source>Left out of snapshots:</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Excluido de las instantáneas:</translation>
     </message>
     <message>
         <source>No snapshot was taken: the vault holds %1, over the %2 limit.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se tomó ninguna instantánea: la bóveda ocupa %1, más del límite de %2.</translation>
     </message>
     <message>
         <source>No snapshot was taken: there isn&apos;t enough free space on the disk for one.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se tomó ninguna instantánea: no hay suficiente espacio libre en el disco.</translation>
     </message>
     <message>
         <source>The last snapshot couldn&apos;t be taken.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se pudo tomar la última instantánea.</translation>
     </message>
     <message>
         <source>Newest snapshot: %1.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Instantánea más reciente: %1.</translation>
     </message>
     <message>
         <source>No snapshots yet.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Todavía no hay instantáneas.</translation>
     </message>
 </context>
 <context>
@@ -1620,11 +1620,11 @@
     <name>Fernanda::Ui::TabHeader</name>
     <message>
         <source>Navigate back</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Navegar atrás</translation>
     </message>
     <message>
         <source>Navigate forward</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Navegar adelante</translation>
     </message>
 </context>
 <context>
@@ -1661,7 +1661,7 @@
     </message>
     <message>
         <source>Import...</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Importar...</translation>
     </message>
     <message>
         <source>Open in new tab</source>
@@ -1762,7 +1762,7 @@
     </message>
     <message>
         <source>Import...</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Importar...</translation>
     </message>
     <message>
         <source>Settings...</source>
@@ -1770,7 +1770,7 @@
     </message>
     <message>
         <source>Writing History...</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Historial de escritura...</translation>
     </message>
     <message>
         <source>Toggle Menu Bar</source>
@@ -1812,19 +1812,21 @@
         <source>Fernanda couldn&apos;t save these files:%1
 
 You can keep the window open and close it again once the problem is resolved (for example, by freeing disk space or reconnecting a drive). Or you can close it now, and Fernanda will keep copies of your latest changes in %2.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fernanda no pudo guardar estos archivos:%1
+
+Puedes mantener la ventana abierta y cerrarla de nuevo cuando se resuelva el problema (por ejemplo, liberando espacio en el disco o volviendo a conectar una unidad). O puedes cerrarla ahora, y Fernanda guardará copias de tus últimos cambios en %2.</translation>
     </message>
     <message>
         <source>Keep Window Open</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mantener la ventana abierta</translation>
     </message>
     <message>
         <source>Close and Keep Copies</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cerrar y conservar copias</translation>
     </message>
     <message>
         <source>Fernanda couldn&apos;t make copies of these files either, so the window will stay open and keep your changes:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fernanda tampoco pudo hacer copias de estos archivos, así que la ventana seguirá abierta y conservará tus cambios:%1</translation>
     </message>
     <message>
         <source>Fernanda couldn&apos;t save these files:%1
@@ -1839,7 +1841,7 @@ La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva 
     <name>Fernanda::Ui::WordCounter</name>
     <message>
         <source>Writing history</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Historial de escritura</translation>
     </message>
     <message numerus="yes">
         <source>%L1 of %Ln word(s)</source>
@@ -1891,7 +1893,7 @@ La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva 
     <name>Fernanda::Ui::WritingHistoryDialog</name>
     <message>
         <source>Today</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Hoy</translation>
     </message>
     <message>
         <source>Words</source>
@@ -1899,54 +1901,54 @@ La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva 
     </message>
     <message>
         <source>Time writing</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tiempo escribiendo</translation>
     </message>
     <message>
         <source>Net words</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Palabras netas</translation>
     </message>
     <message>
         <source>Words written</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Palabras escritas</translation>
     </message>
     <message>
         <source>Words added minus words deleted.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Palabras añadidas menos palabras eliminadas.</translation>
     </message>
     <message>
         <source>Words added, not counting any deleted.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Palabras añadidas, sin descontar las eliminadas.</translation>
     </message>
     <message numerus="yes">
         <source>Time spent editing. (A pause of more than %n minute(s) isn&apos;t counted.)</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>Tiempo dedicado a editar. (No se cuenta una pausa de más de %n minuto.)</numerusform>
+            <numerusform>Tiempo dedicado a editar. (No se cuenta una pausa de más de %n minutos.)</numerusform>
         </translation>
     </message>
     <message>
         <source>Lifetime</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Total</translation>
     </message>
     <message>
         <source>Days written</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Días con escritura</translation>
     </message>
     <message>
         <source>Days with any writing recorded.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Días con algo de escritura registrada.</translation>
     </message>
     <message>
         <source>Writing History — %1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Historial de escritura — %1</translation>
     </message>
     <message>
         <source>%1 min</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1 min</translation>
     </message>
     <message>
         <source>%1 h %2 min</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1 h %2 min</translation>
     </message>
 </context>
 <context>
@@ -1967,53 +1969,53 @@ La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva 
     <name>FileImport</name>
     <message>
         <source>&quot;%1&quot; is damaged.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">&quot;%1&quot; está dañado.</translation>
     </message>
     <message>
         <source>&quot;%1&quot; isn&apos;t a Word document Fernanda can read.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">&quot;%1&quot; no es un documento de Word que Fernanda pueda leer.</translation>
     </message>
     <message>
         <source>Word documents</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Documentos de Word</translation>
     </message>
     <message>
         <source>Text files</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Archivos de texto</translation>
     </message>
     <message>
         <source>PDFs</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">PDF</translation>
     </message>
     <message>
         <source>Images</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Imágenes</translation>
     </message>
     <message>
         <source>Importable files</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Archivos importables</translation>
     </message>
     <message>
         <source>Fernanda can&apos;t import &quot;%1&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fernanda no puede importar &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>Import</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Importar</translation>
     </message>
     <message>
         <source>&quot;%1&quot; couldn&apos;t be saved in the vault.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se pudo guardar &quot;%1&quot; en la bóveda.</translation>
     </message>
     <message>
         <source>Couldn&apos;t import</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No se pudo importar</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) couldn&apos;t be imported:</source>
         <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+            <numerusform>%Ln archivo no se pudo importar:</numerusform>
+            <numerusform>%Ln archivos no se pudieron importar:</numerusform>
         </translation>
     </message>
 </context>
@@ -2062,43 +2064,43 @@ Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8
     <name>RescueNotice</name>
     <message>
         <source>Rescue Copies</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Copias de rescate</translation>
     </message>
     <message>
         <source>Show Folder</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Mostrar carpeta</translation>
     </message>
     <message>
         <source>Fernanda couldn&apos;t save your latest changes to these files, so it saved copies of them in Rescue Copies:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fernanda no pudo guardar tus últimos cambios en estos archivos, así que guardó copias de ellos en Copias de rescate:%1</translation>
     </message>
     <message>
         <source>These files changed outside Fernanda before your latest changes to them were saved. The files now hold the outside changes, so Fernanda saved copies of your versions in Rescue Copies, and Undo brings them back:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Estos archivos cambiaron fuera de Fernanda antes de que se guardaran tus últimos cambios. Ahora los archivos tienen los cambios externos, así que Fernanda guardó copias de tus versiones en Copias de rescate, y Deshacer las recupera:%1</translation>
     </message>
     <message>
         <source>Fernanda couldn&apos;t save your latest changes to these files, or make copies of them, so those changes may be lost:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fernanda no pudo guardar tus últimos cambios en estos archivos ni hacer copias de ellos, así que esos cambios pueden haberse perdido:%1</translation>
     </message>
     <message>
         <source>These files changed outside Fernanda before your latest changes to them were saved, and Fernanda couldn&apos;t make copies of your versions. Undo in each file still brings them back, so copy them somewhere safe before closing it:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Estos archivos cambiaron fuera de Fernanda antes de que se guardaran tus últimos cambios, y Fernanda no pudo hacer copias de tus versiones. Deshacer en cada archivo todavía las recupera, así que cópialas a un lugar seguro antes de cerrarlo:%1</translation>
     </message>
     <message>
         <source>The copies are kept until you delete them.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Las copias se conservan hasta que las elimines.</translation>
     </message>
     <message>
         <source>When Fernanda last closed, it couldn&apos;t save your latest changes to these files, or make copies of them, so those changes may be lost:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">La última vez que se cerró Fernanda, no pudo guardar tus últimos cambios en estos archivos ni hacer copias de ellos, así que esos cambios pueden haberse perdido:%1</translation>
     </message>
     <message>
         <source>When Fernanda last closed, it couldn&apos;t save your latest changes to some files, so it saved copies of them in Rescue Copies.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">La última vez que se cerró Fernanda, no pudo guardar tus últimos cambios en algunos archivos, así que guardó copias de ellos en Copias de rescate.</translation>
     </message>
     <message>
         <source>It couldn&apos;t make copies of these files either, so their latest changes may be lost:%1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tampoco pudo hacer copias de estos archivos, así que sus últimos cambios pueden haberse perdido:%1</translation>
     </message>
 </context>
 <context>
