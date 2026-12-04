@@ -1045,6 +1045,14 @@
         <source>Show a header at the top of every tab, with its back and forward arrows and its file&apos;s path.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Show menu bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the File, Edit, and View menus at the top of the window. Ctrl+M shows or hides it at any time.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Fernanda::Ui::SettingsBackupsPage</name>

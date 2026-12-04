@@ -51,7 +51,7 @@ add_subdirectory(submodules/Coco/Coco)
 # --- Hunspell (submodule) ---
 
 # Hunspell has no CMake build of its own, so its library is compiled here from
-# its sources. HUNSPELL_STATIC stops its headers marking symbols for a DLL. Its 
+# its sources. HUNSPELL_STATIC stops its headers marking symbols for a DLL. Its
 # sources use the standard library, which can throw, so MSVC builds it with
 # exception unwinding (/EHsc), as Fernanda's own target is built
 set(_hunspell_dir submodules/hunspell/src/hunspell)
