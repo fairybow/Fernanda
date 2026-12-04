@@ -280,6 +280,7 @@ set(APP_HEADERS
     src/core/vault/VaultArchives.h
     src/core/vault/VaultConfig.h
     src/core/vault/VaultDotDir.h
+    src/core/vault/VaultName.h
     src/core/vault/VaultTreeModel.h
     src/core/vault/VaultTreeNode.h
 

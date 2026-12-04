@@ -40,6 +40,7 @@
 #include "core/files/UniqueChildPath.h"
 #include "core/files/Zip.h"
 #include "core/vault/VaultDotDir.h"
+#include "core/vault/VaultName.h"
 
 // Zipped copies of whole vaults, as stateless free functions: snapshots, taken
 // on a schedule and pruned, and backups, made when the user asks and never
@@ -104,14 +105,6 @@ struct NamedSnapshot_
     QString vaultName{};
     QString tag{};
 };
-
-// The name a vault goes by in its archives: its folder's name. A vault at the
-// root of a drive has none, and goes by "Vault"
-[[nodiscard]] inline QString vaultName_(const PathKey& root)
-{
-    auto name = root.path().nameQString();
-    return name.isEmpty() ? u"Vault"_s : name;
-}
 
 // Six hex digits of the SHA-1 of the vault's path. qHash won't do: it's
 // seeded differently each run, and the tag has to last between runs. App
@@ -192,7 +185,7 @@ snapshots(const Coco::Path& snapshotsDir, const PathKey& root)
         return result;
     }
 
-    auto name = Internal::vaultName_(root);
+    auto name = vaultName(root.path());
     auto tag = Internal::tag_(root);
 
     for (const auto& path : Coco::filePaths(snapshotsDir)) {
@@ -239,7 +232,7 @@ entries(const PathKey& root, const QList<PathKey>& leftOut)
         QString name{};
     };
 
-    auto top_name = Internal::vaultName_(root);
+    auto top_name = vaultName(root.path());
     result << Zip::Entry{ root.path(), top_name, true };
 
     QList<Pending_> pending{
@@ -426,7 +419,7 @@ inline Result takeSnapshot(
     auto result = Internal::writeArchive_(
         root,
         snapshotsDir,
-        Internal::vaultName_(root) + u"_snapshot_"_s + stamp + u'_' +
+        vaultName(root.path()) + u"_snapshot_"_s + stamp + u'_' +
             Internal::tag_(root),
         newest,
         leftOut,
@@ -456,7 +449,7 @@ inline Result makeBackup(
     return Internal::writeArchive_(
         root,
         backupsDir,
-        Internal::vaultName_(root) + u"_backup_"_s + stamp,
+        vaultName(root.path()) + u"_backup_"_s + stamp,
         lastBackup,
         leftOut,
         isCancelled);

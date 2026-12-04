@@ -38,6 +38,7 @@
 #include "core/files/PathKey.h"
 #include "core/files/UniqueChildPath.h"
 #include "core/vault/Rescue.h"
+#include "core/vault/VaultName.h"
 #include "core/vault/VaultTreeModel.h"
 #include "models/AbstractFileModel.h"
 #include "models/ImageFileModel.h"
@@ -1124,10 +1125,10 @@ private:
     }
 
     // Where a file's copy goes inside a rescue's folder: under the name of the
-    // innermost vault folder holding it (the longest tree root above it), at
-    // its path inside that vault, so the copies read as the vaults do. A file
-    // in no open vault's tree (its window closed before its text was copied)
-    // goes at its full path, so it can't be mistaken for another
+    // innermost vault holding it (the longest tree root above it), at its path
+    // inside that vault, so the copies read as the vaults do. A file in no open
+    // vault's tree (its window closed before its text was copied) goes at its
+    // full path, so it can't be mistaken for another
     [[nodiscard]] Coco::Path rescuePathOf_(const PathKey& key) const
     {
         PathKey innermost{};
@@ -1148,9 +1149,8 @@ private:
         auto relative = key.relativeTo(innermost);
         auto vault_name = innermost.path().nameQString();
 
-        // A vault at a drive's root has no folder name
-        return vault_name.isEmpty() ? relative
-                                    : Coco::Path(vault_name) / relative;
+        return Coco::Path(vaultName(innermost.path())) /
+               key.relativeTo(innermost);
     }
 
     // A file's full path as a relative one, its root a folder: "C:/Novel/a.md"

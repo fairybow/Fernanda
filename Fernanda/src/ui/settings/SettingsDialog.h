@@ -38,6 +38,7 @@
 #include "core/dist/Updater.h"
 #include "core/spell/SpellCheckers.h"
 #include "core/vault/Vault.h"
+#include "core/vault/VaultName.h"
 #include "ui/UiConstants.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsAppearancePage.h"
@@ -213,16 +214,11 @@ private:
     }
 
     // The vault's name in the title and above the list, and its path as the
-    // name's tooltip. A folder with no name of its own, a drive's root, shows
-    // its path
+    // name's tooltip
     void showVaultName_()
     {
         auto root = vault_->root();
-        auto name = root.nameQString();
-
-        if (name.isEmpty()) {
-            name = root.prettyQString();
-        }
+        auto name = vaultName(root);
 
         setWindowTitle(tr("Settings — %1").arg(name));
         vaultName_->setText(name);

@@ -55,6 +55,7 @@
 #include "core/vault/BufferStore.h"
 #include "core/vault/Rescue.h"
 #include "core/vault/Vault.h"
+#include "core/vault/VaultName.h"
 #include "ui/Style.h"
 #include "ui/dialogs/BetaAlert.h"
 #include "ui/dialogs/RescueNotice.h"
@@ -169,7 +170,7 @@ public:
             auto key = PathKey::of(root);
 
             entries << VaultEntry{ root,
-                                   root.nameQString(),
+                                   vaultName(root),
                                    !root.exists(),
                                    openVaults_.contains(key),
                                    !key.isEmpty() && key == common_key };
@@ -739,7 +740,7 @@ private:
 
             lines << tr("The folder for vault \"%1\" was moved or deleted "
                         "outside %2, so its window will close.")
-                         .arg(root.path().nameQString(), PUB_APP_NAME_QSTRING);
+                         .arg(vaultName(root.path()), PUB_APP_NAME_QSTRING);
         }
 
         if (common_missing) {
@@ -747,7 +748,7 @@ private:
                         "deleted outside %2. There is no Common Vault until "
                         "you set one in Manage Vaults.")
                          .arg(
-                             common_key.path().nameQString(),
+                             vaultName(common_key.path()),
                              PUB_APP_NAME_QSTRING);
         }
 
@@ -904,7 +905,7 @@ private:
 
             lines << tr("The folder for vault \"%1\" was moved to the trash, "
                         "so its window will close.")
-                         .arg(root.path().nameQString());
+                         .arg(vaultName(root.path()));
         }
 
         auto common_gone = commonVault_ && common_key.isAtOrUnder(entry) &&
@@ -914,7 +915,7 @@ private:
             lines << tr("The Common Vault's folder, \"%1\", was moved to the "
                         "trash. There is no Common Vault until you set one in "
                         "Manage Vaults.")
-                         .arg(common_key.path().nameQString());
+                         .arg(vaultName(common_key.path()));
         }
 
         if (lines.isEmpty()) {
