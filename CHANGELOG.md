@@ -130,8 +130,6 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
-- Menu bar setting and persistence [placeholder]
-
 **Rescue copies.** When your latest changes can't be saved to their file (a full disk, a file another program has locked, a drive unplugged), Fernanda now copies them to `Documents/Fernanda/.rescue-copies` and tells you, so nothing you typed is lost.
 
 - Closing a window whose files won't save asks whether to keep it open or close it and keep copies. Before, the window couldn't close until they saved
@@ -168,6 +166,8 @@ Each pane now has a header over its tab, as Obsidian's tab title bar does: back 
 - Zip files are read with [miniz](https://github.com/richgel999/miniz), now listed under **Settings → General → Licenses**
 
 See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.30.0-beta.0/Fernanda/docs/Features.md#importing) for the details.
+
+**The menu bar is remembered.** Each vault now remembers whether its window shows the menu bar, so it stays as you left it the next time the vault opens. Ctrl+M and **View → Toggle Menu Bar** still show and hide it, and there's a new switch for it in **Settings → Appearance → Show menu bar**. On macOS, where the menus are in the system's menu bar, the switch and Ctrl+M (Cmd+M there) are left out.
 
 **Fixed**
 
