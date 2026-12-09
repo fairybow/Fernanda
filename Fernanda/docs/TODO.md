@@ -8,6 +8,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Settings toggle for default new tab file type (TXT or MD)
 - [ ] JP UI text
 - [ ] Make the MD links followable (browser or within document itself)
+- [ ] Fix website title in search results
 - [ ] Dev toggle in UiConstants for a hairline above status bar
 - [ ] Hunt for too-narrow tests and remove them if needed
 - [ ] Automatic dark mode conversion for PDF? Possible?
