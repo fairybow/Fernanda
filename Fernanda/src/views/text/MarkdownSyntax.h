@@ -59,7 +59,7 @@ enum class Kind
     Strong,
     Strikethrough,
     Highlight,
-    Code,     // a code span's text, or a whole line inside a fenced code block
+    Code,     // a code span's text, or a whole line of a fenced code block
     LinkText, // what a link shows
     LinkUrl,  // a link's destination and title, or an angle-bracket link
 };
@@ -688,11 +688,14 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
     Line result{};
     auto size = line.size();
 
+    // A fenced code block's lines are code, its fences included, so the
+    // fences share the block's face. The fences are markers too
     if (openFence.isOpen()) {
+        add_(result.spans, 0, size, Kind::Code);
+
         if (Internal::closesFence_(line, openFence)) {
             add_(result.spans, 0, size, Kind::Marker);
         } else {
-            add_(result.spans, 0, size, Kind::Code);
             result.fence = openFence;
         }
 
@@ -701,6 +704,7 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
 
     if (auto fence = Internal::openingFence_(line); fence.isOpen()) {
         add_(result.spans, 0, size, Kind::Marker);
+        add_(result.spans, 0, size, Kind::Code);
         result.fence = fence;
         return result;
     }

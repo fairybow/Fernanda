@@ -385,6 +385,7 @@ set(APP_HEADERS
     src/ui/WorkspaceFile.h
 
     src/views/text/FindBar.h
+    src/views/text/MarkdownHighlighter.h
     src/views/text/MarkdownSyntax.h
     src/views/text/SelectionHandles.h
     src/views/text/TextEditor.h

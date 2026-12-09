@@ -449,7 +449,7 @@ private slots:
 
         QCOMPARE(
             describe_(u"```cpp"_s, line),
-            QStringList{ u"Marker ```cpp"_s });
+            (QStringList{ u"Marker ```cpp"_s, u"Code ```cpp"_s }));
         QCOMPARE(line.fence, BACKTICKS_3_);
     }
 
@@ -493,7 +493,9 @@ private slots:
     {
         auto line = MarkdownSyntax::parseLine(u"```  "_s, BACKTICKS_3_);
 
-        QCOMPARE(describe_(u"```  "_s, line), QStringList{ u"Marker ```  "_s });
+        QCOMPARE(
+            describe_(u"```  "_s, line),
+            (QStringList{ u"Marker ```  "_s, u"Code ```  "_s }));
         QVERIFY(!line.fence.isOpen());
     }
 

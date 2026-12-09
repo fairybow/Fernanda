@@ -16,6 +16,7 @@
 #pragma once
 
 #include <QColor>
+#include <QLatin1StringView>
 #include <QPalette>
 #include <QtTypes>
 
@@ -87,6 +88,22 @@ inline constexpr qreal MISSPELLING_WIDTH = 1.0;
 inline constexpr qreal MISSPELLING_AMPLITUDE = 1.0;
 inline constexpr qreal MISSPELLING_HALF_PERIOD = 2.0;
 inline constexpr qreal MISSPELLING_GAP = 2.0;
+
+// Markdown styled in place (MarkdownHighlighter). MARKER_ROLE mutes the syntax
+// characters (`#`, `*`, a link's brackets and destination), as the line
+// numbers are muted. ACCENT_ROLE colors headings and emphasized text, and
+// LINK_ROLE a link's text. HIGHLIGHT_COLOR is behind ==highlighted== text: a
+// fixed, translucent yellow, since no palette role means "marker pen" and this
+// reads on a light or a dark page. HEADING_SCALES sizes headings of levels 1
+// to 6 against the text's font size. CODE_FONT_FAMILY is the face for code,
+// one of the bundled fonts (BundledFonts::families)
+inline constexpr auto MARKDOWN_MARKER_ROLE = QPalette::PlaceholderText;
+inline constexpr auto MARKDOWN_ACCENT_ROLE = QPalette::Accent;
+inline constexpr auto MARKDOWN_LINK_ROLE = QPalette::Link;
+inline constexpr auto MARKDOWN_HIGHLIGHT_COLOR = QColor(255, 200, 0, 80);
+inline constexpr qreal MARKDOWN_HEADING_SCALES[6] = { 1.6, 1.4, 1.2,
+                                                      1.1, 1.0, 1.0 };
+inline constexpr QLatin1StringView MARKDOWN_CODE_FONT_FAMILY{ "mononoki" };
 
 // How many suggestions the editor's context menu offers for a misspelled word
 inline constexpr int SPELLING_SUGGESTIONS_MAX = 5;

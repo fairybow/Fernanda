@@ -316,6 +316,7 @@ Passes over the whole codebase against [CodeStyle.md](CodeStyle.md).
 
 - Signals passed up parent chains
 - Signals that only ever drive one slot in the same class
+- Connections whose context isn't the object the slot reads (a lambda reading a child, connected with `this`)
 - Consistent terms: what is a pane, a leaf, a view, a page
 - Naming and casing of types, functions, and members, including trailing underscores on private members
 - Parent parameters not named for their parent type/object

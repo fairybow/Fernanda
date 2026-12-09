@@ -40,6 +40,7 @@
 #include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
+#include "core/files/FileTypes.h"
 #include "core/spell/Misspelling.h"
 #include "core/spell/SpellChecker.h"
 #include "core/spell/WordList.h"
@@ -340,6 +341,12 @@ private:
         editor_->setTextCursor(cursor);
     }
 
+    // Markdown files are styled; every other text file is shown plain
+    void applyMarkdownStyle_()
+    {
+        editor_->setStyleMarkdown(FileTypes::isMarkdown(model_->key().path()));
+    }
+
     void setup_()
     {
         // The find bar above the editor, in one content widget. Focus given
@@ -378,6 +385,14 @@ private:
         // the model's single shared stack is authoritative
         model_->registerView(view_doc);
         editor_->setDocument(view_doc);
+
+        // A rename can change the file's extension
+        applyMarkdownStyle_();
+        connect(
+            model_,
+            &AbstractFileModel::renamed,
+            this,
+            &TextFileView::applyMarkdownStyle_);
 
         // After an undo/redo this view didn't originate, its visible cursor has
         // no reason to move (it saw an incoming edit, not a native undo). The
@@ -441,18 +456,26 @@ private:
 
         // The text changed, here or in another view: what matched may have
         // moved, gone, or appeared. The selection is left where it is
-        connect(viewDoc, &QTextDocument::contentsChange, this, [this] {
+        //
+        // These two read the find bar, so the find bar is their context: they
+        // end with it, and a view torn down child by child can't reach one
+        // already gone
+        connect(viewDoc, &QTextDocument::contentsChange, findBar_, [this] {
             if (!findBar_->isHidden()) {
                 findMatches_();
             }
         });
 
         // The cursor moved: the count says whether the selection is a match
-        connect(editor_, &QPlainTextEdit::cursorPositionChanged, this, [this] {
-            if (!findBar_->isHidden()) {
-                updateFindCount_();
-            }
-        });
+        connect(
+            editor_,
+            &QPlainTextEdit::cursorPositionChanged,
+            findBar_,
+            [this] {
+                if (!findBar_->isHidden()) {
+                    updateFindCount_();
+                }
+            });
     }
 
     // Find the bar's term again, tint what it matches, and show the count

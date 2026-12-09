@@ -57,6 +57,7 @@
 #include "core/spell/SpellWords.h"
 #include "core/spell/WordList.h"
 #include "views/ViewConstants.h"
+#include "views/text/MarkdownHighlighter.h"
 #include "views/text/SelectionHandles.h"
 #include "views/text/TextSearch.h"
 #include "views/text/TypingHelpers.h"
@@ -105,6 +106,9 @@ private:
 // editor fills itself with the viewport's background, and a click there
 // doesn't reach the text.
 //
+// Markdown is styled in place by a MarkdownHighlighter owned by the editor's
+// document, switched on and off but never removed (setStyleMarkdown).
+//
 // The current-line highlight is an extra selection over the caret's visual
 // row. A double-click on whitespace selects the run under the mouse.
 // Misspelled words in view get a wavy underline (paintMisspellings_), looked up
@@ -131,14 +135,35 @@ public:
     // Its formatting is all set here, before the buffer shares it
     // (PrimeDocument::registerView). Qt reports a change to a document's
     // format, such as its margin, as a change to all its text, and a shared
-    // document's changes are edits to the file
+    // document's changes are edits to the file.
+    //
+    // The Markdown highlighter is made here too, owned by the document, since
+    // detaching it would be reported the same way (see MarkdownHighlighter)
     [[nodiscard]] QTextDocument* buildDocument()
     {
         auto* document = new QTextDocument(this);
         document->setDocumentLayout(new QPlainTextDocumentLayout(document));
         document->setDocumentMargin(TEXT_DOCUMENT_MARGIN);
 
+        markdownHighlighter_ = new MarkdownHighlighter(document);
+        markdownHighlighter_->setLook(font(), palette());
+
         return document;
+    }
+
+    // False until a document is built
+    [[nodiscard]] bool styleMarkdown() const noexcept
+    {
+        return markdownHighlighter_ && markdownHighlighter_->isEnabled();
+    }
+
+    // Style the text as Markdown, or show it plain. Returns early when
+    // unchanged, as the others do. Needs a built document
+    void setStyleMarkdown(bool styled)
+    {
+        if (markdownHighlighter_) {
+            markdownHighlighter_->setEnabled(styled);
+        }
     }
 
     [[nodiscard]] bool lineNumbers() const noexcept { return lineNumbers_; }
@@ -329,7 +354,7 @@ protected:
     // The base applies a new font to the document; the gutter's width and the
     // tab width are measured in that font, so they follow. The line
     // highlight's brush is read from the palette when it is built, so a new
-    // palette rebuilds it
+    // palette rebuilds it. The Markdown formats are built from both
     void changeEvent(QEvent* event) override
     {
         QPlainTextEdit::changeEvent(event);
@@ -337,8 +362,13 @@ protected:
         if (event->type() == QEvent::FontChange) {
             updateViewportMargins_();
             updateTabStopDistance_();
-        } else if (event->type() == QEvent::PaletteChange && lineHighlight_) {
-            updateExtraSelections_();
+            updateMarkdownLook_();
+        } else if (event->type() == QEvent::PaletteChange) {
+            if (lineHighlight_) {
+                updateExtraSelections_();
+            }
+
+            updateMarkdownLook_();
         }
     }
 
@@ -446,6 +476,8 @@ private:
     // The number of the block the caret was in when it last moved
     int caretBlock_ = 0;
     bool doubleClickWhitespace_ = false;
+    // Made by buildDocument and owned by the document
+    MarkdownHighlighter* markdownHighlighter_ = nullptr;
     SelectionHandles selectionHandles_{ this };
     TypingHelpers typingHelpers_{ this };
 
@@ -549,6 +581,14 @@ private:
         }
 
         layoutLineNumberArea_();
+    }
+
+    // The Markdown formats are built from the editor's font and palette
+    void updateMarkdownLook_()
+    {
+        if (markdownHighlighter_) {
+            markdownHighlighter_->setLook(font(), palette());
+        }
     }
 
     // tabWidth_ spaces, measured in the editor's font

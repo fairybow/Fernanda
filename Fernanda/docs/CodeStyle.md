@@ -60,6 +60,7 @@ Formatting is handled by `.clang-format` (run `wintools/ClangFormatAll.bat`): 80
 
 - **Never pass a signal up a chain of parents.** If a widget re-emits a child's signal only so its own parent can hear it, the design is wrong. Give the owner of the behavior a direct connection, or hand down an action it already owns.
 - Don't use a signal where a function call would do. A signal that only ever drives one slot in the same class should be a call.
+- **A connection's context is the object its slot reads.** Connect a lambda with the object whose members it uses as its context, often a child rather than `this`, so the connection ends when that object does. A widget deletes its children before its own connections are dropped, so a lambda with `this` as its context can still run while the widget is torn down, and reach a child already gone.
 
 ## Paths and strings
 

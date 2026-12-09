@@ -105,6 +105,16 @@ inline constexpr ExtensionEntry_ EXTENSIONS_[] = {
     return typeOf(path) != Type::Unsupported;
 }
 
+// Whether a file is Markdown, by its extension: `.md` or `.markdown`, both
+// Text in the table. The editor styles these; other text files are plain
+[[nodiscard]] inline bool isMarkdown(const Coco::Path& path)
+{
+    auto ext = path.extQString();
+
+    return ext.compare(u".md"_s, Qt::CaseInsensitive) == 0 ||
+           ext.compare(u".markdown"_s, Qt::CaseInsensitive) == 0;
+}
+
 // Every type Fernanda opens, once each, in the table's order
 [[nodiscard]] inline QList<Type> types()
 {
