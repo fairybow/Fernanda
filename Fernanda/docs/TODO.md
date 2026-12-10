@@ -300,7 +300,7 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] Trusting a repository from the Git page. Git refuses only a folder owned by another user, which a test can't make without administrator rights. Reading Git's message is tested (`GitSafeDirectoryTest`)
 - [ ] `git` running without a terminal (`setsid`), so an SSH key's passphrase fails at once. The tests sync over a local path, without SSH
 - [ ] Signing in to a real remote, through a credential manager, and failing cleanly where Git would ask in a terminal. The tests sync with a bare repository in a temporary folder
-- [ ] `JsonIo`, `WorkspaceFile`, and everything in `views/` (apart from `TextSearch`) and `ui/`. The find bar and the way `TextFileView` drives a search are among them, as are the misspelling underlines and the spelling items in the editor's context menu. Considered for `TabPaneTree`'s save and restore and left out: a mistake there costs a layout, not text, and shows on the next launch
+- [ ] `JsonIo`, `WorkspaceFile`, and everything in `views/` and `ui/`, apart from `TextSearch`, the Markdown styling (`MarkdownSyntaxTest`, `MarkdownHighlighterTest`), and each view closing cleanly (`ViewTeardownTest`). The find bar and the way `TextFileView` drives a search are among them, as are the misspelling underlines and the spelling items in the editor's context menu. Considered for `TabPaneTree`'s save and restore and left out: a mistake there costs a layout, not text, and shows on the next launch
 - [ ] Re-running the release's `msix` job alone, from the same run's deployment
 - [ ] What Windows closing the Store version for an update keeps: whether that close goes through Quit, so the open windows and their layout are saved, or ends the process. Can be tried by registering a package layout with a higher version over the running app with `Add-AppxPackage -Register <manifest> -ForceApplicationShutdown`, then checking the log for the quit and the next launch for the layout
 - [ ] `Msix::runsFromPackage()` and the Store version's General page, which only a packaged run reaches. Checked by hand in a registered package
@@ -320,6 +320,7 @@ Passes over the whole codebase against [CodeStyle.md](CodeStyle.md).
 - Signals passed up parent chains
 - Signals that only ever drive one slot in the same class
 - Connections whose context isn't the object the slot reads (a lambda reading a child, connected with `this`)
+- Helpers owned by something other than the object they're bound to (a syntax highlighter owned by its editor rather than its document)
 - Consistent terms: what is a pane, a leaf, a view, a page
 - Naming and casing of types, functions, and members, including trailing underscores on private members
 - Parent parameters not named for their parent type/object

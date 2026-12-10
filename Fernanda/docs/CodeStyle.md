@@ -55,6 +55,7 @@ Formatting is handled by `.clang-format` (run `wintools/ClangFormatAll.bat`): 80
 - Raw pointers are the default. A smart pointer can hide a lifetime mistake that is better found and fixed in a codebase this size.
 - `QPointer` is available where it is really needed. On the GUI thread, a raw pointer cleared from the target's `destroyed` signal does the same job.
 - Every object has one evident owner. No singletons.
+- **A helper bound to one object is owned by it, where Qt allows** (a syntax highlighter by its document, a layout by its document). It then goes with that object, after Qt has let go of it, rather than in whatever order its creator's children happen to be destroyed.
 
 ## Signals and slots
 
@@ -97,6 +98,7 @@ Tests are Qt Test, in `Fernanda/tests/`. The `APP_BUILD_TESTS` CMake option buil
 - A test asserts what the code's comments and the docs promise. When one fails, decide which of the two is wrong before changing either.
 - A known bug gets a test marked `QEXPECT_FAIL`, and an entry in [TODO.md](TODO.md). The run stays green, and reports the test once the bug is fixed.
 - Make sure a new test can fail: break the code it guards, once, and watch it fail.
+- A new kind of view, or a new part a view can show, goes into `ViewTeardownTest`, in use. A view is torn down a child at a time, and the sanitizers stop a test that reaches a part already gone.
 - Every push builds the app and runs the tests on Linux and macOS (`.github/workflows/ci.yml`). The Linux build runs under AddressSanitizer and UndefinedBehaviorSanitizer, so a memory error or undefined behavior fails the test it happens in. Windows isn't covered there, so run the tests on Windows before pushing.
 
 ## Comments
