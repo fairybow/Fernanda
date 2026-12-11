@@ -16,6 +16,7 @@
 #pragma once
 
 #include <algorithm>
+#include <optional>
 
 #include <QChar>
 #include <QEvent>
@@ -58,6 +59,7 @@
 #include "core/spell/WordList.h"
 #include "views/ViewConstants.h"
 #include "views/text/MarkdownHighlighter.h"
+#include "views/text/MarkdownSyntax.h"
 #include "views/text/SelectionHandles.h"
 #include "views/text/TextSearch.h"
 #include "views/text/TypingHelpers.h"
@@ -112,9 +114,10 @@ private:
 // The current-line highlight is an extra selection over the caret's visual
 // row. A double-click on whitespace selects the run under the mouse.
 // Misspelled words in view get a wavy underline (paintMisspellings_), looked up
-// at each paint, with nothing stored. SelectionHandles are painted after the
-// text and offered each mouse event first; TypingHelpers get each key press
-// first, and hear when the caret moves
+// at each paint, with nothing stored. In styled Markdown, words in code and in
+// a link's destination aren't checked (isSpellChecked). SelectionHandles are
+// painted after the text and offered each mouse event first; TypingHelpers get
+// each key press first, and hear when the caret moves
 class TextEditor : public QPlainTextEdit
 {
     Q_OBJECT
@@ -285,6 +288,19 @@ public:
     {
         return spellChecker_ &&
                Misspelling::isMisspelled(*spellChecker_, acceptedWords_, word);
+    }
+
+    // Whether the word a cursor selects is checked at all. In styled Markdown,
+    // code and a link's destination aren't prose, so their words aren't
+    [[nodiscard]] bool isSpellChecked(const QTextCursor& word) const
+    {
+        auto block = word.block();
+        auto markdown = markdownLineOf_(block);
+
+        return !markdown || MarkdownSyntax::isSpellChecked(
+                                *markdown,
+                                word.selectionStart() - block.position(),
+                                word.selectionEnd() - word.selectionStart());
     }
 
     // A cursor selecting the word (SpellWords::find) at a viewport position,
@@ -597,6 +613,20 @@ private:
         layoutLineNumberArea_();
     }
 
+    // A block's Markdown syntax while styling is on, given the fence the block
+    // before it left open: that block's state, which the highlighter sets
+    [[nodiscard]] std::optional<MarkdownSyntax::Line>
+    markdownLineOf_(const QTextBlock& block) const
+    {
+        if (!styleMarkdown()) {
+            return std::nullopt;
+        }
+
+        return MarkdownSyntax::parseLine(
+            block.text(),
+            MarkdownSyntax::fromBlockState(block.previous().userState()));
+    }
+
     // The Markdown formats are built from the editor's font and palette
     void updateMarkdownLook_()
     {
@@ -763,12 +793,17 @@ private:
 
             auto text = block.text();
             auto caret_in_block = caret - block.position();
+            auto markdown = markdownLineOf_(block);
             const auto* layout = block.layout();
 
             for (const auto& word : SpellWords::find(text)) {
                 auto end = word.start + word.length;
 
                 if (end == caret_in_block ||
+                    (markdown && !MarkdownSyntax::isSpellChecked(
+                                     *markdown,
+                                     word.start,
+                                     word.length)) ||
                     !isMisspelled(text.mid(word.start, word.length))) {
                     continue;
                 }

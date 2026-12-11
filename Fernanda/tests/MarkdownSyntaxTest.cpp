@@ -523,6 +523,44 @@ private slots:
         QCOMPARE(line.fence, BACKTICKS_3_);
     }
 
+    void isSpellChecked_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QString>("word");
+        QTest::addColumn<bool>("expected");
+
+        QTest::newRow("prose") << u"a wrod here"_s << u"wrod"_s << true;
+        QTest::newRow("emphasis") << u"an *wrod* here"_s << u"wrod"_s << true;
+        QTest::newRow("heading") << u"# Wrod"_s << u"Wrod"_s << true;
+        QTest::newRow("code") << u"a `wrod` here"_s << u"wrod"_s << false;
+        QTest::newRow("link text") << u"[wrod](u)"_s << u"wrod"_s << true;
+        QTest::newRow("link destination")
+            << u"[text](http://wrod.com)"_s << u"wrod"_s << false;
+        QTest::newRow("angle-bracket link")
+            << u"<https://wrod.com>"_s << u"wrod"_s << false;
+        QTest::newRow("fence info string") << u"```cpp"_s << u"cpp"_s << false;
+    }
+
+    void isSpellChecked()
+    {
+        QFETCH(QString, text);
+        QFETCH(QString, word);
+        QFETCH(bool, expected);
+
+        auto line = MarkdownSyntax::parseLine(text, Fence{});
+        auto start = text.indexOf(word);
+
+        QCOMPARE(
+            MarkdownSyntax::isSpellChecked(line, start, word.size()),
+            expected);
+    }
+
+    void aLineInAFenceIsNotSpellChecked()
+    {
+        auto line = MarkdownSyntax::parseLine(u"int mian"_s, BACKTICKS_3_);
+        QVERIFY(!MarkdownSyntax::isSpellChecked(line, 4, 4));
+    }
+
     void blockStateRoundTrips()
     {
         QCOMPARE(MarkdownSyntax::toBlockState(Fence{}), 0);

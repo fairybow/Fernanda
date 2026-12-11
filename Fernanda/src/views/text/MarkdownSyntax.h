@@ -679,6 +679,25 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
     return { (state & 1) ? u'~' : u'`', state / 2 };
 }
 
+// Whether a word at [start, start + length) of a parsed line is prose, to be
+// spell-checked. Code and a link's destination aren't: a word with any of its
+// characters in either is left alone
+[[nodiscard]] inline bool
+isSpellChecked(const Line& line, qsizetype start, qsizetype length)
+{
+    for (const auto& span : line.spans) {
+        if (span.kind != Kind::Code && span.kind != Kind::LinkUrl) {
+            continue;
+        }
+
+        if (start < span.start + span.length && span.start < start + length) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 // The syntax of one line, given the fence left open by the line before it. The
 // line holds no line break
 [[nodiscard]] inline Line parseLine(QStringView line, const Fence& openFence)

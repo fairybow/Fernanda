@@ -1,0 +1,108 @@
+/*
+ * Fernanda — A plain-text writing app for fiction, poetry, and long projects
+ * Copyright (C) 2026 fairybow
+ *
+ * <https://fernanda.fairybow.com>
+ * <https://github.com/fairybow/Fernanda>
+ *
+ * This program is free software, redistributable and/or modifiable under the
+ * terms of the GNU GPL v3. It's distributed in the hope that it will be useful
+ * but without any warranty (even the implied warranty of merchantability or
+ * fitness for a particular purpose)
+ *
+ * See the LICENSE file or visit <https://www.gnu.org/licenses/>
+ */
+
+#include <QObject>
+#include <QString>
+#include <QTest>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QWidget>
+
+#include "views/text/TextEditor.h"
+
+using namespace Qt::StringLiterals;
+using Fernanda::TextEditor;
+
+// Which words the text editor checks the spelling of
+// (views/text/TextEditor.h): in styled Markdown, not those in code or a
+// link's destination, which are found from the lines' syntax and the state
+// the highlighter leaves on each block. Plain text has every word checked.
+//
+// Qt Test runs every private slot as a test
+class TextEditorTest : public QObject
+{
+    Q_OBJECT
+
+private:
+    // An editor showing text, as a view sets one up, styled as Markdown or
+    // not. The owner holds it for the test
+    [[nodiscard]] static TextEditor*
+    editorWith_(QWidget& owner, const QString& text, bool styled)
+    {
+        auto* editor = new TextEditor(&owner);
+        editor->setDocument(editor->buildDocument());
+        editor->document()->setPlainText(text);
+        editor->setStyleMarkdown(styled);
+        return editor;
+    }
+
+    // Whether the editor checks the first word matching word
+    [[nodiscard]] static bool
+    checks_(const TextEditor& editor, const QString& word)
+    {
+        auto cursor = editor.document()->find(word);
+        return editor.isSpellChecked(cursor);
+    }
+
+    static constexpr auto MARKDOWN_ =
+        u"a `cdoe` span, a [lnik](http://exmple.com), <https://anothr.com>\n"
+        "```wrod\n"
+        "int mian\n"
+        "```\n"
+        "prose aftr";
+
+private slots:
+    void codeAndDestinationsAreNotCheckedInStyledMarkdown()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(owner, QString(MARKDOWN_), true);
+
+        QVERIFY(!checks_(*editor, u"cdoe"_s));
+        QVERIFY(checks_(*editor, u"lnik"_s));
+        QVERIFY(!checks_(*editor, u"exmple"_s));
+        QVERIFY(!checks_(*editor, u"anothr"_s));
+        QVERIFY(!checks_(*editor, u"wrod"_s));
+        QVERIFY(!checks_(*editor, u"mian"_s));
+        QVERIFY(checks_(*editor, u"aftr"_s));
+    }
+
+    void everyWordIsCheckedUnstyled()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(owner, QString(MARKDOWN_), false);
+
+        for (const auto& word :
+             { u"cdoe"_s, u"exmple"_s, u"anothr"_s, u"mian"_s, u"aftr"_s }) {
+            QVERIFY2(checks_(*editor, word), qPrintable(word));
+        }
+    }
+
+    // Typing a fence makes the lines below it code at once
+    void typingAFenceStopsCheckingTheLinesBelow()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(owner, u"one\nint mian"_s, true);
+
+        QVERIFY(checks_(*editor, u"mian"_s));
+
+        QTextCursor cursor(editor->document());
+        cursor.insertText(u"```\n"_s);
+
+        QVERIFY(!checks_(*editor, u"mian"_s));
+    }
+};
+
+QTEST_MAIN(TextEditorTest)
+#include "TextEditorTest.moc"

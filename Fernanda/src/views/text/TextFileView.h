@@ -629,7 +629,8 @@ private:
 
         auto word_cursor = editor_->wordAt(pos);
         auto word = word_cursor.selectedText();
-        auto misspelled = editor_->isMisspelled(word);
+        auto misspelled =
+            editor_->isSpellChecked(word_cursor) && editor_->isMisspelled(word);
 
         QStringList suggestions{};
         QList<QAction*> suggestion_actions{};
