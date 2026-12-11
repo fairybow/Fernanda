@@ -34,7 +34,7 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 - The Linux AppImage doesn't start on Ubuntu 22.04, Debian 12, Linux Mint 21, or other distros of that age. It runs on Ubuntu 24.04, Debian 13, Fedora 38 and later, and Arch
 - The Spanish translation is an unreviewed draft
 - On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
-- Web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked
+- Outside a Markdown file's links and code, web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked
 - Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Pop-out windows can reopen behind their vault window
 - Closing all windows at once from the Windows taskbar reopens only one vault on the next launch
@@ -126,11 +126,23 @@ git push origin v0.0.0-beta.0
 
 <a id="releases"></a>
 
-# 0.31.0-beta.0 (Title) - tag v0.31.0-beta.0
+# 0.31.0-beta.0 (Markdown Styling) - tag v0.31.0-beta.0
 
 ## What's New?
 
-- ...
+**Markdown, styled as you write.** `.md` and `.markdown` files now show their formatting in place, much as ghostwriter does. The marks stay where you typed them, dimmed, so nothing moves as the cursor passes, and the file is written back exactly as it was.
+
+- Headings are bold, larger by level, and in the accent color
+- Emphasis is italic and strong text bold, both in the accent color. In an italic font, emphasis is upright, as in print
+- Code, inline or in a fenced block, is in mononoki, and nothing inside it is styled
+- Links show their text in the link color and their address dimmed. `~~strikethrough~~` and Obsidian's `==highlight==` are styled too, and quote marks, list markers, task boxes, and rules are dimmed
+- Spelling isn't checked in code or in a link's address
+- **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it
+- Each line is styled on its own, so emphasis or a link that runs across a line break is left as typed, and only `#` headings are styled
+
+**Converting between plain text and Markdown.** Right-click a `.txt` file in a file tree for **Convert to Markdown**, or a Markdown file for **Convert to plain text**. The file is renamed to the other extension and its text is untouched: open tabs stay open, restyle, and keep their undo. If a file of the new name is already there, the conversion is refused.
+
+See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown) for the details.
 
 ---
 

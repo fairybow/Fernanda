@@ -61,7 +61,7 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **A word counter**, bundled fonts for prose, and settings kept per vault
 - **English and Spanish,** with Spanish still a draft
 
-Fernanda edits plain text. Markdown and Fountain files open as the text they are, with no rendering for now. There are no links, tags, or metadata.
+Fernanda edits plain text. Markdown files are styled as you write, with their marks left in view, and Fountain files open as the text they are. There are no links, tags, or metadata.
 
 The full list is in [Features.md](Fernanda/docs/Features.md), and what's planned is in [Future.md](Fernanda/docs/Future.md).
 
@@ -73,7 +73,8 @@ Fernanda works the way Obsidian does wherever it can, so vaults, tabs, splits, G
 - **A Common Vault shared by every project,** for templates, notes, and research you want in reach whatever you're working on. Every window shows it in a drawer under its own files, and a Common Vault file open in two windows stays in sync as you type. Obsidian vaults can't share files, short of the symlinks its help advises against
 - **Your files come back exactly as they went in.** Line endings are kept as they were (Obsidian rewrites them to LF), along with byte order marks, no-break spaces, and other special characters
 - **A save that fails stops the window from closing,** so nothing is lost silently. Obsidian shows a notice and closes
-- **Bold and italic for the text font,** since there's no Markdown styling to carry emphasis, and **a margin setting** in place of "Readable line length," with a switch to turn wrapping off
+- **Bold and italic for the text font,** since a plain-text file has no emphasis of its own, and **a margin setting** in place of "Readable line length," with a switch to turn wrapping off
+- **Markdown's marks stay in view,** dimmed, as in Obsidian's Source mode, and styling can be switched off. Converting a file between plain text and Markdown is built in
 - **Find has Match case and Whole word,** and its highlights stay while you edit
 - **Go to File lists every file** with nothing typed, the recent ones first
 - **Git is built in,** working as GitHub Desktop does: what's changed and its diffs in the sidebar and tabs, commits, branches, and syncing. In Obsidian, Git takes the community plugin Obsidian Git

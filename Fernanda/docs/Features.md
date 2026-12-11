@@ -148,7 +148,7 @@ Text files are read as UTF-8. A text file that isn't valid UTF-8 (an old Windows
 - File names are shown without their extension. Every type but `.txt` shows its extension at the right edge of the row (`MD`, `PDF`, `FOUNTAIN`)
 - Expanded folders are remembered per vault
 - Double-click a file to open it
-- Right-click a file: Open in new tab, Open to the right, Open in new window, Rename, Delete
+- Right-click a file: Open in new tab, Open to the right, Open in new window, Rename, Delete. A `.txt` file also has Convert to Markdown, and a Markdown file Convert to plain text (see [Markdown](#markdown))
 - Right-click a folder: New file, New folder, Import, Rename, Delete
 - Right-click empty space: New file, New folder, Import (at the vault root)
 - New file and New folder open the folder they're made in, and select the new entry. A new file opens in the editor too
@@ -224,7 +224,7 @@ Ctrl+O, or "Go to file" on a new tab. A search field over every file in the vaul
 
 ## Editor
 
-Plain text. Fernanda does not render Markdown or Fountain; those files are edited as the text they are.
+Plain text. Markdown files are styled as you write, with their marks left in view (see [Markdown](#markdown)). Fountain files are edited as the text they are.
 
 - Undo and redo
 - Cut, copy, paste, delete, and select all, from the keyboard, the Edit menu, or the right-click menu. In the Edit menu they act on whatever text has the keyboard focus, so they work in the find field too
@@ -242,6 +242,22 @@ Plain text. Fernanda does not render Markdown or Fountain; those files are edite
   - **Step past closing punctuation.** A second space typed just before a closing bracket or quote moves past it: `(word |)` becomes `(word) |`. Enter does the same when only closers are left on the line. A comma, period, question mark, exclamation mark, semicolon, or colon typed straight after goes before the space: `(word), `. That space is the one you'd type next, so a space typed there adds nothing, and Enter drops it
   - Each change undoes in one step
 - Font family, size, bold, and italic for the text. Courier Prime, Literata (the default), mononoki, and OpenDyslexic are bundled
+
+## Markdown
+
+`.md` and `.markdown` files are styled in place, as ghostwriter does, while you write. The marks stay where you typed them, dimmed, so nothing moves as the cursor goes by. The file stays plain text, and is written back exactly as it was.
+
+- Headings (`#` to `######`) are bold, larger by level, and in the accent color, with their `#`s dimmed
+- `*emphasis*` and `_emphasis_` are italic, `**strong**` and `__strong__` bold, and both in the accent color. In an italic font, emphasis is upright, as in print
+- `~~strikethrough~~` is struck through, and `==highlight==` has a yellow marker behind it, as in Obsidian
+- Code, inline between backticks or in a fenced block (```` ``` ```` or `~~~`), is in mononoki. Nothing inside it is styled
+- A link or image's text is in the link color, and its address, in `(...)` or `<...>`, is dimmed like a mark
+- Quote marks (`>`), list markers, task boxes (`[ ]`, `[x]`), and rules (`***`, `---`) are dimmed
+- Emphasis follows CommonMark's rules: `snake_case` stays as typed, as do stars with spaces on both sides
+- Spelling isn't checked in code or in a link's address
+- **Settings → Editor → Style Markdown** turns styling off for the vault, leaving Markdown files plain. **Large headings** and **Accent color** turn off the larger sizes and the color
+- **Convert to Markdown** and **Convert to plain text**, in a file tree's right-click menu, change a file between `.txt` and `.md` (a `.markdown` file becomes `.txt`). The text is untouched, open tabs stay open and restyle, and undo is kept. A conversion is refused if a file of the new name is already there
+- Each line is styled on its own: emphasis, code, and links that run across a line break aren't styled, and neither are headings made by underlining a line with `===` or `---` (a `---` line is styled as a rule). Tables, footnotes, HTML, math, reference links, and indented code blocks are left as typed
 
 ## Find and replace
 
@@ -270,7 +286,7 @@ Misspelled words are underlined with a red wave as you write. Spelling is checke
 - A word added in lowercase is also accepted capitalized and in capitals. One added with capitals is accepted as written and in capitals only
 - An added or ignored word is accepted as a possessive too, and as a part of a hyphenated word: with "Pangloss" added, so are "Pangloss's" and "Pangloss-like"
 - "don't" and "well-known" are each checked as one word. A hyphenated word is accepted when each of its parts is
-- Words with a digit in them aren't checked, and neither is Chinese or Japanese text
+- Words with a digit in them aren't checked, and neither is Chinese or Japanese text. In styled Markdown, words in code and in a link's address aren't checked either
 - A vault's dictionary is `.fernanda/dictionary.txt`, one word per line, and can be edited by hand. A hand edit takes effect when the vault is next opened, or when a word is next added from the menu
 - Checking can be turned off, and the language chosen, per vault in Settings
 - Until a language is chosen, a vault checks your system's language. English anywhere but the United States (the United Kingdom, Singapore, Australia, India, Canada, and so on) is British English. Another language whose dictionary isn't in the dictionaries folder is listed as not installed, and nothing is checked until its dictionary is added; it is then used without choosing it. Such a vault follows the computer it's opened on, so the same vault can check British English on one computer and US English on another. Choosing a language keeps it in the vault; to keep the one already shown, choose another and then switch back
@@ -433,7 +449,7 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and apply as you change them, apart from General's, which belong to Fernanda as a whole.
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
-- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
+- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
 - **Appearance**: text font, bold, italic, font size, show tab title bar, show menu bar (not on macOS)
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
@@ -518,7 +534,11 @@ The menu bar is hidden until shown, and each vault remembers whether it shows. E
 
 Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it differs:
 
-- **Plain text first.** `.txt` is the default type (Obsidian doesn't open it). There is no Markdown rendering, and no links, backlinks, tags, or metadata
+- **Plain text first.** `.txt` is the default type (Obsidian doesn't open it). There are no links, backlinks, tags, or metadata
+- **Markdown's marks are always in view.** Obsidian's Live Preview hides them away from the cursor; Fernanda styles Markdown as Obsidian's Source mode does, with the marks dimmed. There is no reading view
+- **Markdown styling can be turned off,** and its larger headings and accent color each have a switch. Obsidian always styles Markdown, even in Source mode, and takes sizes and colors from its theme
+- **Converting between plain text and Markdown is built in.** Obsidian opens Markdown only; its community plugin Plain Text Editor adds the same conversion
+- **Markdown is styled a line at a time.** Emphasis and links don't run across a line break, as CommonMark lets them within a paragraph, and only `#` headings are styled
 - **A Common Vault shared by every vault** (see [The Common Vault](#the-common-vault)). Obsidian has no way to share files between vaults; its help advises against the symlinks people use for it
 - **Vaults inside vaults are supported.** A file inside two open vaults is one document in every window, and the vaults' file operations keep every window in step. Obsidian's help has recommended against nesting vaults
 - **Line endings are preserved.** Obsidian rewrites them to LF
@@ -527,7 +547,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **Snapshots of the whole vault.** Obsidian's File Recovery snapshots each note on its own, every 5 minutes by default, keeps them for 7 days, and brings one back by copying its text out. Fernanda's are zip files of the whole vault, every type of file included, kept by number rather than by age, which any program can open. Both are kept outside the vault
 - **Backups on request.** Obsidian has none built in; its help says File Recovery isn't a complete backup, and recommends backing up separately
 - **A dropped file opens.** A file dragged onto an editor opens there; in Obsidian it inserts a link
-- **Bold and italic font settings**, since there is no Markdown styling to carry emphasis
+- **Bold and italic font settings** for the text as a whole, since a plain-text file has no emphasis of its own. In an italic font, Markdown's emphasis is upright
 - **A margin setting** in place of "Readable line length", and a switch to turn wrapping off
 - **Find has Match case and Whole word.** Obsidian's search in a file has neither. Fernanda's highlights also stay while you edit, until the bar is closed
 - **Go to File lists every file with nothing typed,** the recent ones first. Obsidian's Quick switcher lists only the recent ones

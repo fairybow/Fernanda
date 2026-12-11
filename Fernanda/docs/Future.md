@@ -55,6 +55,11 @@ Nothing here is a promise or a schedule.
 - Scroll while a selection handle is held past the top or bottom edge
 - A handle for a selection end that is scrolled out of view
 
+### Markdown and Fountain
+
+- **Fountain styled and converted as Markdown is:** scene headings, character names, dialogue, and the rest styled in place, with Style Fountain and its own switches in Settings, and conversions between Fountain and the other text types. Parsing would come from the `fountain.h` library, once it's cleaned up
+- **Printing and a preview** for Markdown and Fountain: a read-only, formatted view of the file, and printing or exporting it to PDF as formatted. For Fountain, `fountain.h` would format the screenplay
+
 ### PDFs and images
 
 - SVG and AVIF images
@@ -165,7 +170,10 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Commands for the focus timer** (start or pause, skip, reset), as `timer.` actions, once there is a command palette to reach them from
 - **A checkable Show Menu Bar in the View menu,** named as the setting is and checked while the bar shows, in place of Toggle Menu Bar. The check would only ever be seen with the bar showing, so it says little. Worth changing if the View menu gains other show-or-hide items to match
 - **Two tools from the original Fernanda:** keeping a window on top of other programs, and keeping the computer awake while writing. Staying awake needs code for each platform
-- **Importing as Markdown.** A per-vault setting for how a type that can become Markdown (a Word document, today) is imported: as plain text, as now, or as Markdown with its italics, bold, headings, and lists kept. Fernanda doesn't render Markdown, so the marks would show as typed. Worth building if emphasis lost on import proves a real cost
+- **Importing as Markdown.** A per-vault setting for how a type that can become Markdown (a Word document, today) is imported: as plain text, as now, or as Markdown with its italics, bold, headings, and lists kept, styled as any Markdown file is. Worth building if emphasis lost on import proves a real cost
+- **Markdown across lines.** Styling works a line at a time, so emphasis, code, and links that run across a line break are left as typed, as are headings underlined with `===` or `---`. Styling a paragraph as one would mean restyling every line of it on each keystroke, and an underline restyles the line above it, which a line-at-a-time pass can't reach. Worth building if Markdown written with hard line breaks proves common
+- **Hiding Markdown's marks away from the cursor,** as Obsidian's Live Preview does. Qt's text editor gives every character room on the line and can't skip some. Shrinking the marks to nothing is fragile across fonts and scaling, and an editor of Fernanda's own is months of work. Worth a throwaway prototype first, if dimmed marks prove too busy
+- **More of Markdown styled:** tables, footnotes, reference links, and task boxes that tick with a click. Worth building as each proves wanted
 - **List numbers and bullets in imports.** A Word list item comes in as a plain line. Its number or bullet is worked out from the document's numbering definitions, with their levels, formats, and restarts, which is a reader of its own. Worth building if imported lists prove hard to follow
 - **More import types:** RTF, as Hearth imported, and OpenDocument text (`.odt`), which is a zip of XML like Word's. Each would be a converted type, read by its own header, as Word documents are. Old `.doc` files are a binary format with no simple reader. Worth building if drafts arrive in them
 - **Dropping outside files on a file tree,** importing them into the folder they're dropped on as Import does: copied if Fernanda opens them, converted if they're Word documents. Obsidian copies files dropped onto its file explorer. The tree takes only its own drags today. Worth building if the Import menu proves slow for bringing files in
@@ -207,5 +215,4 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **The word "vault".** The per-project container might become a Project or a Notebook, and the shared one simply the Vault
 - **Autosave timing.** One second after typing stops and three seconds at most are working defaults, not settled numbers
 - **Sort order with hidden extensions.** Files sort by full name, so `a b.md` comes before `a.md` and the tree reads "a b", then "a". Whether to sort by the name shown is undecided
-- **Markdown rendering.** Not ruled out, and probably not the way Obsidian does it. What form it would take is undecided: styling in place with the markup left visible, a separate read-only preview, or something else. Whatever it is, the file stays plain text and is written back unchanged
 - **Folder links in the file tree.** The tree shows and expands symlinked folders; Go to File skips them. One of the two should change
