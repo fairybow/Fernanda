@@ -238,6 +238,25 @@ private slots:
             QColor(1, 2, 3));
     }
 
+    // Inline code's characters are on a panel; a fenced block's are on the
+    // block's, which the editor paints
+    void inlineCodeIsOnAPanel()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"a `b` c\n```\nint\n```"_s);
+        attach_(document, false, true);
+
+        auto panel =
+            palette_().color(QPalette::Active, Fernanda::MARKDOWN_PANEL_ROLE);
+        panel.setAlpha(Fernanda::MARKDOWN_PANEL_ALPHA);
+
+        QCOMPARE(formatAt_(document, 0, 3).background().color(), panel);
+        QVERIFY(!formatAt_(document, 0, 2)
+                     .hasProperty(QTextFormat::BackgroundBrush));
+        QVERIFY(!formatAt_(document, 2, 0)
+                     .hasProperty(QTextFormat::BackgroundBrush));
+    }
+
     void quotedTextIsAccentedAndItsMarkerMuted()
     {
         QTextDocument document{};

@@ -527,6 +527,30 @@ private slots:
         QCOMPARE(line.fence, BACKTICKS_3_);
     }
 
+    // Each of a fenced block's lines is part of it, its fences and its empty
+    // lines too, and no line outside it is
+    void aFencedBlocksLinesAreACodeBlock()
+    {
+        QVERIFY(MarkdownSyntax::parseLine(u"```"_s, Fence{}).codeBlock);
+        QVERIFY(MarkdownSyntax::parseLine(u"int"_s, BACKTICKS_3_).codeBlock);
+        QVERIFY(MarkdownSyntax::parseLine(u""_s, BACKTICKS_3_).codeBlock);
+        QVERIFY(MarkdownSyntax::parseLine(u"```"_s, BACKTICKS_3_).codeBlock);
+        QVERIFY(!MarkdownSyntax::parseLine(u"int"_s, Fence{}).codeBlock);
+        QVERIFY(!MarkdownSyntax::parseLine(u"a `b` c"_s, Fence{}).codeBlock);
+    }
+
+    // A quote marker alone makes a quoted line, and one indented four spaces
+    // or in a fence doesn't
+    void aQuotedLineIsAQuote()
+    {
+        QVERIFY(MarkdownSyntax::parseLine(u"> a"_s, Fence{}).quote);
+        QVERIFY(MarkdownSyntax::parseLine(u">"_s, Fence{}).quote);
+        QVERIFY(MarkdownSyntax::parseLine(u"   > a"_s, Fence{}).quote);
+        QVERIFY(!MarkdownSyntax::parseLine(u"    > a"_s, Fence{}).quote);
+        QVERIFY(!MarkdownSyntax::parseLine(u"a > b"_s, Fence{}).quote);
+        QVERIFY(!MarkdownSyntax::parseLine(u"> a"_s, BACKTICKS_3_).quote);
+    }
+
     void aMatchingFenceCloses()
     {
         auto line = MarkdownSyntax::parseLine(u"```  "_s, BACKTICKS_3_);

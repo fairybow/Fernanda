@@ -402,12 +402,13 @@ protected:
         }
     }
 
-    // The search tint, the spelling underlines, and the selection handles are
-    // drawn over the text, so after it. This is the viewport's paint event
-    // (QAbstractScrollArea hands those here), and the base's painter is
-    // finished by the time it returns
+    // The Markdown panels are drawn under the text, so before it, and the
+    // search tint, the spelling underlines, and the selection handles over it,
+    // so after. This is the viewport's paint event (QAbstractScrollArea hands
+    // those here). Each painter is finished before the next begins
     void paintEvent(QPaintEvent* event) override
     {
+        paintMarkdownPanels_();
         QPlainTextEdit::paintEvent(event);
         paintSearchMatches_(event);
         paintMisspellings_(event);
@@ -625,6 +626,111 @@ private:
         return MarkdownSyntax::parseLine(
             block.text(),
             MarkdownSyntax::fromBlockState(block.previous().userState()));
+    }
+
+    // Which panel a block sits on (paintMarkdownPanels_), if any
+    enum class Panel_
+    {
+        None,
+        Code,
+        Quote,
+    };
+
+    [[nodiscard]] Panel_ panelOf_(const QTextBlock& block) const
+    {
+        if (!block.isValid() || !block.isVisible()) {
+            return Panel_::None;
+        }
+
+        auto line = markdownLineOf_(block);
+
+        if (!line) {
+            return Panel_::None;
+        }
+
+        if (line->codeBlock) {
+            return Panel_::Code;
+        }
+
+        return line->quote ? Panel_::Quote : Panel_::None;
+    }
+
+    // A faint rounded panel behind each fenced code block and each quote,
+    // while styling is on. Lines in a row on the same kind of panel share one.
+    //
+    // Every block in view is walked, not only those in the paint's rectangle:
+    // a panel drawn from part of the view would be rounded off at that part's
+    // edge. A panel that goes on above or below the view is drawn on past
+    // the view's edge, so the view never shows it rounded there
+    void paintMarkdownPanels_()
+    {
+        if (!styleMarkdown()) {
+            return;
+        }
+
+        QPainter painter(viewport());
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+
+        auto color = palette().color(MARKDOWN_PANEL_ROLE);
+        color.setAlpha(MARKDOWN_PANEL_ALPHA);
+        painter.setBrush(color);
+
+        auto run = Panel_::None;
+        QRectF run_rect{};
+
+        auto finish_run = [&] {
+            if (run != Panel_::None) {
+                painter.drawRoundedRect(
+                    run_rect,
+                    MARKDOWN_PANEL_RADIUS,
+                    MARKDOWN_PANEL_RADIUS);
+            }
+
+            run = Panel_::None;
+        };
+
+        auto block = firstVisibleBlock();
+        auto offset = contentOffset();
+        qreal view_height = viewport()->height();
+        auto first = true;
+
+        while (block.isValid()) {
+            auto geometry = blockBoundingGeometry(block).translated(offset);
+            if (geometry.top() > view_height) {
+                break;
+            }
+
+            auto panel = panelOf_(block);
+
+            if (panel != run) {
+                finish_run();
+
+                if (panel != Panel_::None) {
+                    run = panel;
+                    run_rect = geometry;
+
+                    if (first && panelOf_(block.previous()) == panel) {
+                        run_rect.setTop(
+                            qMin(geometry.top(), 0.0) - MARKDOWN_PANEL_RADIUS);
+                    }
+                }
+            } else if (run != Panel_::None) {
+                run_rect.setBottom(geometry.bottom());
+            }
+
+            first = false;
+            block = block.next();
+        }
+
+        // Stopped below the view with a panel still going: what follows may
+        // carry it on
+        if (run != Panel_::None && block.isValid()) {
+            run_rect.setBottom(
+                qMax(run_rect.bottom(), view_height) + MARKDOWN_PANEL_RADIUS);
+        }
+
+        finish_run();
     }
 
     // The Markdown formats are built from the editor's font and palette

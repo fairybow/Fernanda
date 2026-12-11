@@ -95,6 +95,12 @@ struct Line
     int headingLevel = 0; // 1 to 6, or 0 for a line that isn't a heading
     QList<Span> spans{};  // in no particular order
     Fence fence{};        // the fence open after this line
+
+    // Whether the line is part of a fenced code block, its fences included,
+    // and whether it is quoted. Kept apart from the spans so an empty line in
+    // either counts too
+    bool codeBlock = false;
+    bool quote = false;
 };
 
 namespace Internal {
@@ -731,6 +737,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
     // A fenced code block's lines are code, its fences included, so the
     // fences share the block's face. The fences are markers too
     if (openFence.isOpen()) {
+        result.codeBlock = true;
         add_(result.spans, 0, size, Kind::Code);
 
         if (Internal::closesFence_(line, openFence)) {
@@ -743,6 +750,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
     }
 
     if (auto fence = Internal::openingFence_(line); fence.isOpen()) {
+        result.codeBlock = true;
         add_(result.spans, 0, size, Kind::Marker);
         add_(result.spans, 0, size, Kind::Code);
         result.fence = fence;
@@ -764,11 +772,9 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
     }
 
     // Quotes, nested to any depth, each `>` taking one space after it
-    auto quoted = false;
-
     while (at < size && line[at] == u'>') {
         add_(result.spans, at, 1, Kind::Marker);
-        quoted = true;
+        result.quote = true;
         ++at;
 
         if (at < size && line[at] == u' ') {
@@ -786,7 +792,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
         at = next;
     }
 
-    if (quoted) {
+    if (result.quote) {
         add_(result.spans, at, size - at, Kind::Quote);
     }
 
