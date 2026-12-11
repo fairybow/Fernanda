@@ -84,6 +84,13 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabHeader.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabPaneLeaf.h
     ${PROJECT_SOURCE_DIR}/src/ui/widgets/GlyphButton.h
+    ${PROJECT_SOURCE_DIR}/src/views/AbstractFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/ImageFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/PdfFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/ZoomControl.h
+    ${PROJECT_SOURCE_DIR}/src/views/text/FindBar.h
+    ${PROJECT_SOURCE_DIR}/src/views/text/TextEditor.h
+    ${PROJECT_SOURCE_DIR}/src/views/text/TextFileView.h
 )
 
 app_configure_test_target(AppTestMocs)
@@ -145,6 +152,7 @@ app_add_test(VaultConfigTest)
 app_add_test(VaultNameTest)
 app_add_test(VaultTest)
 app_add_test(VaultTreeModelTest)
+app_add_test(ViewTeardownTest)
 app_add_test(WordListTest)
 app_add_test(WritingHistoryTest)
 app_add_test(ZipTest)
@@ -153,4 +161,10 @@ app_add_test(ZipTest)
 # installs it
 target_sources(SpellCheckersTest PRIVATE
     ${PROJECT_SOURCE_DIR}/resources/Dictionaries.qrc
+)
+
+# The icons the views paint, so the one test that shows every kind of view
+# draws them as the app does
+target_sources(ViewTeardownTest PRIVATE
+    ${PROJECT_SOURCE_DIR}/resources/Lucide.qrc
 )

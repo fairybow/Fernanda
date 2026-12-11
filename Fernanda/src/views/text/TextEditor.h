@@ -158,11 +158,25 @@ public:
     }
 
     // Style the text as Markdown, or show it plain. Returns early when
-    // unchanged, as the others do. Needs a built document
+    // unchanged, as the others do. These three need a built document
     void setStyleMarkdown(bool styled)
     {
         if (markdownHighlighter_) {
             markdownHighlighter_->setEnabled(styled);
+        }
+    }
+
+    void setMarkdownLargeHeadings(bool large)
+    {
+        if (markdownHighlighter_) {
+            markdownHighlighter_->setLargeHeadings(large);
+        }
+    }
+
+    void setMarkdownAccentColor(bool colored)
+    {
+        if (markdownHighlighter_) {
+            markdownHighlighter_->setAccentColor(colored);
         }
     }
 

@@ -36,8 +36,8 @@ using Fernanda::VaultConfig;
 // United States, US English in it or with no locale, and the locale's own name
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
-// kept, and how the snapshot settings are kept and bounded, in a vault's files
-// in a temporary folder.
+// kept, how the snapshot settings are kept and bounded, and how the Markdown
+// switches are kept, in a vault's files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -184,6 +184,41 @@ private slots:
             bounded.snapshotInterval(),
             VaultConfig::MIN_SNAPSHOT_INTERVAL);
         QCOMPARE(bounded.snapshotsKept(), VaultConfig::MAX_SNAPSHOTS_KEPT);
+    }
+
+    // All three on until switched off, and kept in settings.json
+    void markdownSwitchesAreOnUntilSwitchedOffAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QVERIFY(defaults.styleMarkdown());
+        QVERIFY(defaults.markdownLargeHeadings());
+        QVERIFY(defaults.markdownAccentColor());
+
+        VaultConfig config{};
+        QVERIFY(!config.setStyleMarkdown(true));
+        QVERIFY(config.setStyleMarkdown(false));
+        QVERIFY(config.setMarkdownLargeHeadings(false));
+        QVERIFY(config.setMarkdownAccentColor(false));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto settings = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(settings.value(u"styleMarkdown"_s).toBool(true), false);
+        QCOMPARE(
+            settings.value(u"markdownLargeHeadings"_s).toBool(true),
+            false);
+        QCOMPARE(settings.value(u"markdownAccentColor"_s).toBool(true), false);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.styleMarkdown());
+        QVERIFY(!loaded.markdownLargeHeadings());
+        QVERIFY(!loaded.markdownAccentColor());
     }
 };
 

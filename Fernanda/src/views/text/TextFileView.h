@@ -147,6 +147,11 @@ public:
         // setting for when it's turned back on
         editor_->setAutoPairs(config.typingHelpers() && config.autoPairs());
         editor_->setBarging(config.typingHelpers() && config.barging());
+
+        editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
+        editor_->setMarkdownAccentColor(config.markdownAccentColor());
+        styleMarkdown_ = config.styleMarkdown();
+        applyMarkdownStyle_();
     }
 
     void setSpellChecker(SpellChecker* borrowedSpellChecker) override
@@ -297,6 +302,10 @@ private:
     TextEditor* editor_ = nullptr;
     FindBar* findBar_ = nullptr;
 
+    // The vault's Style Markdown switch, kept to weigh against the file's
+    // extension again when the file is renamed
+    bool styleMarkdown_ = VaultConfig::DEFAULT_STYLE_MARKDOWN;
+
     // What the find bar's term matches in this view's document, in order.
     // Empty while the bar is closed. "Closed" is isHidden, the bar's own
     // state, and not isVisible, which is also false while this view's tab is
@@ -341,10 +350,12 @@ private:
         editor_->setTextCursor(cursor);
     }
 
-    // Markdown files are styled; every other text file is shown plain
+    // Markdown files are styled while the vault's switch is on; every other
+    // text file is shown plain
     void applyMarkdownStyle_()
     {
-        editor_->setStyleMarkdown(FileTypes::isMarkdown(model_->key().path()));
+        editor_->setStyleMarkdown(
+            styleMarkdown_ && FileTypes::isMarkdown(model_->key().path()));
     }
 
     void setup_()

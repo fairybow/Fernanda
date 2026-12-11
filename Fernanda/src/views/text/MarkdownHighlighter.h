@@ -56,9 +56,10 @@ namespace Fernanda {
 // the block's state (MarkdownSyntax::toBlockState).
 //
 // The formats are built from the editor's font and palette (setLook), which
-// the editor passes on whenever either changes. Colors come from the palette's
-// Active group: following the window's activation would mean styling the
-// whole document again each time it changed
+// the editor passes on whenever either changes. Larger headings and the accent
+// color can each be turned off; markers are muted either way. Colors come from
+// the palette's Active group: following the window's activation would mean
+// styling the whole document again each time it changed
 class MarkdownHighlighter : public QSyntaxHighlighter
 {
 public:
@@ -84,7 +85,7 @@ public:
     }
 
     // The text's font and the editor's palette. Runs over the whole document
-    // when either changes and styling is on
+    // when either changes and styling is on, as the two below do
     void setLook(const QFont& font, const QPalette& palette)
     {
         if (font == font_ && palette == palette_) {
@@ -93,10 +94,30 @@ public:
 
         font_ = font;
         palette_ = palette;
+        restyle_();
+    }
 
-        if (enabled_) {
-            rehighlight();
+    // Headings sized up by level (MARKDOWN_HEADING_SCALES), or kept at the
+    // text's size and only made bold
+    void setLargeHeadings(bool large)
+    {
+        if (large == largeHeadings_) {
+            return;
         }
+
+        largeHeadings_ = large;
+        restyle_();
+    }
+
+    // Headings and emphasized text in the accent color, or in the text's own
+    void setAccentColor(bool colored)
+    {
+        if (colored == accentColor_) {
+            return;
+        }
+
+        accentColor_ = colored;
+        restyle_();
     }
 
 protected:
@@ -145,8 +166,18 @@ protected:
 
 private:
     bool enabled_ = false;
+    bool largeHeadings_ = true;
+    bool accentColor_ = true;
     QFont font_{};
     QPalette palette_{};
+
+    // Runs over the whole document to apply a new look, if styling is on
+    void restyle_()
+    {
+        if (enabled_) {
+            rehighlight();
+        }
+    }
 
     [[nodiscard]] static int bitOf_(MarkdownSyntax::Kind kind)
     {
@@ -157,8 +188,8 @@ private:
     // and face come from each kind the characters are in. The color is one
     // kind's: muted for markers and a link's destination, which wins, then the
     // link color for a link's text, then the accent for headings and
-    // emphasized text. Emphasis flips the font's slant, so in an italic font
-    // it reads upright, as in print
+    // emphasized text, when it's on. Emphasis flips the font's slant, so in an
+    // italic font it reads upright, as in print
     [[nodiscard]] QTextCharFormat formatFor_(int kinds, int headingLevel) const
     {
         using MarkdownSyntax::Kind;
@@ -175,7 +206,7 @@ private:
             auto size = font_.pointSizeF();
             auto level = qBound(1, headingLevel, 6);
 
-            if (size > 0) {
+            if (largeHeadings_ && size > 0) {
                 format.setFontPointSize(
                     size * MARKDOWN_HEADING_SCALES[level - 1]);
             }
@@ -209,7 +240,7 @@ private:
         } else if (has(Kind::LinkText)) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKDOWN_LINK_ROLE));
-        } else if (accented) {
+        } else if (accentColor_ && accented) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKDOWN_ACCENT_ROLE));
         }

@@ -40,27 +40,18 @@ namespace Fernanda::Ui {
 
 using namespace Qt::StringLiterals;
 
-// The settings dialog's Editor page, Obsidian's Editor tab: how the text
-// editor behaves and what it shows besides the text. The column, and how a
-// page talks to its Vault, are SettingsPage's.
+// The settings dialog's Editor page, after Obsidian's Editor tab: how the
+// text editor behaves and what it shows besides the text. The column, and how
+// a page talks to its Vault, are SettingsPage's.
 //
-// The first two sections are Obsidian's. Display is what the editor shows: line
-// numbers sit in it there too ("Show line numbers"), and the left/right margin
-// stands where Obsidian has "Readable line length". Behavior is how it
-// responds: the tab width is Obsidian's "Indent visual width", which it keeps
-// under Behavior as well, and auto-pairing is its "Auto pair brackets". The
-// rest — wrapping, the current-line highlight, selection handles, center on
-// scroll, double-click whitespace, the typing helpers' switch, stepping past
-// closing punctuation — are Fernanda's own, which Obsidian doesn't have.
+// The typing helpers' rows and the Markdown rows hang on their switches:
+// disabled while a switch is off, each keeping its own value.
 //
-// The typing helpers' rows hang on their switch: disabled while it's off,
-// each keeping its own value.
+// The language list offers the dictionaries in the dictionaries folder
+// (SpellCheckers), read again each time the page is shown, so one added while
+// the dialog was closed is offered when it next opens.
 //
-// Spelling is a section of its own; Obsidian's Editor tab has a "Spellcheck"
-// switch too. Its language list offers the dictionaries in the dictionaries
-// folder (SpellCheckers), read again each time the page is shown, so one put
-// there while the dialog was closed is offered when it next opens. Obsidian
-// can check several languages at once; a vault here checks one.
+// See docs/Features.md, "Differences from Obsidian".
 class SettingsEditorPage : public SettingsPage
 {
     Q_OBJECT
@@ -143,6 +134,36 @@ private:
                "move that end."),
             config.selectionHandles(),
             &VaultConfig::setSelectionHandles);
+
+        setupMarkdown_();
+    }
+
+    void setupMarkdown_()
+    {
+        const auto& config = vault()->config();
+
+        auto style = addSwitch(
+            tr("Style Markdown"),
+            tr("In Markdown files, show headings, emphasis, code, and links "
+               "styled, with their marks dimmed. The text itself is "
+               "unchanged."),
+            config.styleMarkdown(),
+            &VaultConfig::setStyleMarkdown);
+
+        auto large = addSwitch(
+            tr("Large headings"),
+            tr("Show each level of heading larger than the text."),
+            config.markdownLargeHeadings(),
+            &VaultConfig::setMarkdownLargeHeadings);
+
+        auto accent = addSwitch(
+            tr("Accent color"),
+            tr("Show headings and emphasized text in the accent color."),
+            config.markdownAccentColor(),
+            &VaultConfig::setMarkdownAccentColor);
+
+        hangOn_(style.toggle, large.row);
+        hangOn_(style.toggle, accent.row);
     }
 
     void setupBehaviorSection_()

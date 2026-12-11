@@ -256,6 +256,39 @@ private slots:
         QCOMPARE(formatAt_(document, 1, 2).fontWeight(), int(QFont::Bold));
     }
 
+    void smallHeadingsKeepTheTextsSize()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# Title"_s);
+        auto& highlighter = attach_(document, false, true);
+
+        highlighter.setLargeHeadings(false);
+
+        auto text = formatAt_(document, 0, 2);
+
+        QCOMPARE(text.fontWeight(), int(QFont::Bold));
+        QVERIFY(!text.hasProperty(QTextFormat::FontPointSize));
+    }
+
+    // Without the accent, headings and emphasis take the text's color, and
+    // markers stay muted
+    void withoutTheAccentOnlyMarkersAreColored()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# Title *em*"_s);
+        auto& highlighter = attach_(document, false, true);
+
+        highlighter.setAccentColor(false);
+
+        QVERIFY(!formatAt_(document, 0, 2)
+                     .hasProperty(QTextFormat::ForegroundBrush));
+        QVERIFY(!formatAt_(document, 0, 9)
+                     .hasProperty(QTextFormat::ForegroundBrush));
+        QCOMPARE(
+            formatAt_(document, 0, 0).foreground().color(),
+            QColor(1, 2, 3));
+    }
+
     void turningOffClearsTheStyling()
     {
         QTextDocument document{};
