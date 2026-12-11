@@ -31,6 +31,7 @@
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
 
+#include "core/files/FileTypes.h"
 #include "core/vault/VaultTreeModel.h"
 #include "ui/OpenMode.h"
 #include "ui/dialogs/RenameDialog.h"
@@ -282,8 +283,8 @@ private:
         // new tab / Open to the right / Open in new window — since a
         // double-click replaces the active tab unless it's pinned, and these
         // are how you force a new tab, a split, or a window. Both kinds then
-        // offer Rename, and Delete behind its own separator so the destructive
-        // item sits apart
+        // offer Rename, a plain-text or Markdown file its conversion, and
+        // Delete behind its own separator so the destructive item sits apart
         if (is_dir) {
             addCreateActions_(menu, absolute);
             menu.addSeparator();
@@ -292,6 +293,9 @@ private:
             menu.addSeparator();
         }
         addRenameAction_(menu, absolute, is_dir);
+        if (!is_dir) {
+            addConvertAction_(menu, absolute);
+        }
         menu.addSeparator();
         addDeleteAction_(menu, absolute, is_dir);
 
@@ -394,6 +398,44 @@ private:
         }
 
         emit renameRequested(absolute, dialog.newLeaf());
+    }
+
+    // Convert to Markdown, or to plain text: a rename to the other extension
+    // (FileTypes::convertedName), so the file's tabs and buffer follow it as
+    // they do any rename, and its views restyle themselves. The text is
+    // untouched. A file of no convertible type gets no item
+    void addConvertAction_(QMenu& menu, const Coco::Path& absolute)
+    {
+        auto new_leaf = FileTypes::convertedName(absolute);
+        if (new_leaf.isEmpty()) {
+            return;
+        }
+
+        auto label = FileTypes::isMarkdown(absolute)
+                         ? tr("Convert to plain text")
+                         : tr("Convert to Markdown");
+
+        connect(
+            menu.addAction(label),
+            &QAction::triggered,
+            this,
+            [this, absolute, new_leaf] { convert_(absolute, new_leaf); });
+    }
+
+    // Emit the rename, unless a file already has the new name. That clash is
+    // named, as RenameDialog names one, since nothing is asked first that
+    // could have caught it. The Vault's rename is the authoritative check
+    void convert_(const Coco::Path& absolute, const QString& newLeaf)
+    {
+        if ((absolute.parent() / newLeaf).exists()) {
+            QMessageBox::warning(
+                this,
+                tr("Couldn't convert"),
+                tr("\"%1\" already exists here.").arg(newLeaf));
+            return;
+        }
+
+        emit renameRequested(absolute, newLeaf);
     }
 
     void addDeleteAction_(QMenu& menu, const Coco::Path& absolute, bool isDir)

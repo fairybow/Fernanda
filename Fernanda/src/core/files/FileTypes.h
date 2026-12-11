@@ -115,6 +115,22 @@ inline constexpr ExtensionEntry_ EXTENSIONS_[] = {
            ext.compare(u".markdown"_s, Qt::CaseInsensitive) == 0;
 }
 
+// The name a text file takes when converted between plain text and Markdown:
+// a `.txt` file's becomes `.md`, and a Markdown file's becomes `.txt`. Empty
+// for any other file, which has no conversion
+[[nodiscard]] inline QString convertedName(const Coco::Path& path)
+{
+    if (isMarkdown(path)) {
+        return path.stemQString() + u".txt"_s;
+    }
+
+    if (path.extQString().compare(u".txt"_s, Qt::CaseInsensitive) == 0) {
+        return path.stemQString() + u".md"_s;
+    }
+
+    return {};
+}
+
 // Every type Fernanda opens, once each, in the table's order
 [[nodiscard]] inline QList<Type> types()
 {

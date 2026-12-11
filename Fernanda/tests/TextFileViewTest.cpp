@@ -1,0 +1,109 @@
+/*
+ * Fernanda — A plain-text writing app for fiction, poetry, and long projects
+ * Copyright (C) 2026 fairybow
+ *
+ * <https://fernanda.fairybow.com>
+ * <https://github.com/fairybow/Fernanda>
+ *
+ * This program is free software, redistributable and/or modifiable under the
+ * terms of the GNU GPL v3. It's distributed in the hope that it will be useful
+ * but without any warranty (even the implied warranty of merchantability or
+ * fitness for a particular purpose)
+ *
+ * See the LICENSE file or visit <https://www.gnu.org/licenses/>
+ */
+
+#include <QByteArray>
+#include <QObject>
+#include <QTest>
+
+#include <Coco/Path.h>
+
+#include "core/files/PathKey.h"
+#include "core/vault/VaultConfig.h"
+#include "models/text/TextFileModel.h"
+#include "views/text/TextEditor.h"
+#include "views/text/TextFileView.h"
+
+using Fernanda::PathKey;
+using Fernanda::TextEditor;
+using Fernanda::TextFileModel;
+using Fernanda::TextFileView;
+using Fernanda::VaultConfig;
+
+// Whether a text view styles its file as Markdown (views/text/TextFileView.h):
+// by the file's extension, weighed again when the file is renamed, so
+// converting a file between plain text and Markdown restyles its open views,
+// and only while the vault's Style Markdown switch is on.
+//
+// Qt Test runs every private slot as a test
+class TextFileViewTest : public QObject
+{
+    Q_OBJECT
+
+private:
+    // No file is needed: a buffer only stores its key
+    [[nodiscard]] static PathKey key_(const char* name)
+    {
+        return PathKey::of(Coco::Path::Temp(name));
+    }
+
+    [[nodiscard]] static bool isStyled_(const TextFileView& view)
+    {
+        return view.findChild<TextEditor*>()->styleMarkdown();
+    }
+
+private slots:
+    void aMarkdownFileIsStyled()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
+        TextFileView view(&model);
+
+        QVERIFY(isStyled_(view));
+    }
+
+    void aPlainTextFileIsNot()
+    {
+        TextFileModel model(key_("a.txt"), nullptr);
+        TextFileView view(&model);
+
+        QVERIFY(!isStyled_(view));
+    }
+
+    // A conversion is a rename to the other extension
+    void aRenameRestylesTheView()
+    {
+        TextFileModel model(key_("a.txt"), nullptr);
+        model.setData(QByteArray("# Title\n"));
+        TextFileView view(&model);
+
+        model.renameTo(key_("a.md"));
+        QVERIFY(isStyled_(view));
+
+        model.renameTo(key_("a.txt"));
+        QVERIFY(!isStyled_(view));
+
+        QVERIFY(!model.isModified());
+    }
+
+    // With the switch off, a Markdown file is plain, through a rename too
+    void theVaultsSwitchOverridesTheExtension()
+    {
+        TextFileModel model(key_("a.txt"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setStyleMarkdown(false));
+        view.applyConfig(config);
+
+        model.renameTo(key_("a.md"));
+        QVERIFY(!isStyled_(view));
+
+        QVERIFY(config.setStyleMarkdown(true));
+        view.applyConfig(config);
+        QVERIFY(isStyled_(view));
+    }
+};
+
+QTEST_MAIN(TextFileViewTest)
+#include "TextFileViewTest.moc"
