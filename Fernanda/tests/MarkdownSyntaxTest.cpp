@@ -256,6 +256,21 @@ private slots:
             0);
 
         addRow_(
+            "image in link text",
+            u"[![alt](src)](href)"_s,
+            { u"Marker ["_s,
+              u"Marker !["_s,
+              u"LinkText ![alt](src)"_s,
+              u"LinkText alt"_s,
+              u"Marker ]("_s,
+              u"LinkUrl src"_s,
+              u"Marker )"_s,
+              u"Marker ]("_s,
+              u"LinkUrl href"_s,
+              u"Marker )"_s },
+            0);
+
+        addRow_(
             "parentheses in a destination",
             u"[w](a_(b))"_s,
             { u"Marker ["_s,
@@ -538,6 +553,8 @@ private slots:
             << u"[text](http://wrod.com)"_s << u"wrod"_s << false;
         QTest::newRow("angle-bracket link")
             << u"<https://wrod.com>"_s << u"wrod"_s << false;
+        QTest::newRow("image destination in link text")
+            << u"[![alt](wrod.png)](u)"_s << u"wrod"_s << false;
         QTest::newRow("fence info string") << u"```cpp"_s << u"cpp"_s << false;
     }
 

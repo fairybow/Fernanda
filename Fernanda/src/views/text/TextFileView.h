@@ -303,8 +303,10 @@ private:
     FindBar* findBar_ = nullptr;
 
     // The vault's Style Markdown switch, kept to weigh against the file's
-    // extension again when the file is renamed
-    bool styleMarkdown_ = VaultConfig::DEFAULT_STYLE_MARKDOWN;
+    // extension again when the file is renamed. Off until applyConfig gives
+    // the vault's, so the file is styled once, in the vault's font, rather
+    // than first in the editor's default font and again in the vault's
+    bool styleMarkdown_ = false;
 
     // What the find bar's term matches in this view's document, in order.
     // Empty while the bar is closed. "Closed" is isHidden, the bar's own
@@ -398,12 +400,9 @@ private:
         editor_->setDocument(view_doc);
 
         // A rename can change the file's extension
-        applyMarkdownStyle_();
-        connect(
-            model_,
-            &AbstractFileModel::renamed,
-            this,
-            &TextFileView::applyMarkdownStyle_);
+        connect(model_, &AbstractFileModel::renamed, editor_, [this] {
+            applyMarkdownStyle_();
+        });
 
         // After an undo/redo this view didn't originate, its visible cursor has
         // no reason to move (it saw an incoming edit, not a native undo). The

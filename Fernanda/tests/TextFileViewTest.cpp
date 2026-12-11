@@ -34,7 +34,9 @@ using Fernanda::VaultConfig;
 // Whether a text view styles its file as Markdown (views/text/TextFileView.h):
 // by the file's extension, weighed again when the file is renamed, so
 // converting a file between plain text and Markdown restyles its open views,
-// and only while the vault's Style Markdown switch is on.
+// and only while the vault's Style Markdown switch is on. A view styles
+// nothing until it has the vault's config, as the window gives it straight
+// after making it.
 //
 // Qt Test runs every private slot as a test
 class TextFileViewTest : public QObject
@@ -53,11 +55,18 @@ private:
         return view.findChild<TextEditor*>()->styleMarkdown();
     }
 
+    // The vault's config with every setting at its default
+    static void applyDefaults_(TextFileView& view)
+    {
+        view.applyConfig(VaultConfig{});
+    }
+
 private slots:
     void aMarkdownFileIsStyled()
     {
         TextFileModel model(key_("a.md"), nullptr);
         TextFileView view(&model);
+        applyDefaults_(view);
 
         QVERIFY(isStyled_(view));
     }
@@ -65,6 +74,17 @@ private slots:
     void aPlainTextFileIsNot()
     {
         TextFileModel model(key_("a.txt"), nullptr);
+        TextFileView view(&model);
+        applyDefaults_(view);
+
+        QVERIFY(!isStyled_(view));
+    }
+
+    // Styled first in the editor's default font, the file would be styled
+    // again once the vault's font arrived
+    void nothingIsStyledBeforeTheConfig()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
         TextFileView view(&model);
 
         QVERIFY(!isStyled_(view));
@@ -76,6 +96,7 @@ private slots:
         TextFileModel model(key_("a.txt"), nullptr);
         model.setData(QByteArray("# Title\n"));
         TextFileView view(&model);
+        applyDefaults_(view);
 
         model.renameTo(key_("a.md"));
         QVERIFY(isStyled_(view));

@@ -541,9 +541,14 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
 
     // Links and images: [text](destination), with ! before for an image. The
     // text is a segment of its own for emphasis, as CommonMark processes a
-    // link's text before the line around it
+    // link's text before the line around it.
+    //
+    // A link's text can hold images, so the scan goes on inside it, looking
+    // only for images that end before the text does. An image's own text is
+    // passed over whole
     QList<int> segment_of(line.size(), 0);
     auto segments = 0;
+    qsizetype link_text_end = -1;
 
     for (auto i = from; i < to;) {
         if (line[i] != u'[' || literal[i]) {
@@ -551,22 +556,30 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
             continue;
         }
 
-        auto text_end = matchingClose_(line, i, to, literal);
+        auto in_link_text = i < link_text_end;
+        auto is_image = i > from && line[i - 1] == u'!' && !literal[i - 1];
 
-        if (text_end < 0 || text_end + 1 >= to || line[text_end + 1] != u'(' ||
+        if (in_link_text && !is_image) {
+            ++i;
+            continue;
+        }
+
+        auto end = in_link_text ? link_text_end : to;
+        auto text_end = matchingClose_(line, i, end, literal);
+
+        if (text_end < 0 || text_end + 1 >= end || line[text_end + 1] != u'(' ||
             literal[text_end + 1]) {
             ++i;
             continue;
         }
 
-        auto destination_end = matchingClose_(line, text_end + 1, to, literal);
+        auto destination_end = matchingClose_(line, text_end + 1, end, literal);
 
         if (destination_end < 0) {
             ++i;
             continue;
         }
 
-        auto is_image = i > from && line[i - 1] == u'!' && !literal[i - 1];
         auto frame_start = is_image ? i - 1 : i;
 
         add_(spans, frame_start, i + 1 - frame_start, Kind::Marker);
@@ -588,7 +601,12 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
             segment_of[t] = segments;
         }
 
-        i = destination_end + 1;
+        if (is_image) {
+            i = destination_end + 1;
+        } else {
+            link_text_end = text_end;
+            ++i;
+        }
     }
 
     // Runs of emphasis marks, and whether each can open or close. A line's
