@@ -53,8 +53,11 @@ namespace Fernanda::MarkdownSyntax {
 
 enum class Kind
 {
-    Marker,  // syntax characters, shown muted
-    Heading, // a whole heading line, its markers included
+    Marker,     // syntax characters, shown muted
+    ListMarker, // a list item's `-`, `*`, `+`, or number
+    TaskBox,    // a task's `[ ]`, `[x]`, or `[X]`
+    Heading,    // a whole heading line, its markers included
+    Quote,      // what follows a line's quote markers, to the line's end
     Emphasis,
     Strong,
     Strikethrough,
@@ -761,8 +764,11 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
     }
 
     // Quotes, nested to any depth, each `>` taking one space after it
+    auto quoted = false;
+
     while (at < size && line[at] == u'>') {
         add_(result.spans, at, 1, Kind::Marker);
+        quoted = true;
         ++at;
 
         if (at < size && line[at] == u' ') {
@@ -772,11 +778,16 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
         auto next = indent_end(at);
 
         if (next < 0) {
+            add_(result.spans, at, size - at, Kind::Quote);
             Internal::parseInline_(line, at, size, result.spans);
             return result;
         }
 
         at = next;
+    }
+
+    if (quoted) {
+        add_(result.spans, at, size - at, Kind::Quote);
     }
 
     // A rule before a list marker, since `- - -` and `* * *` are rules
@@ -786,7 +797,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
     }
 
     if (auto length = Internal::listMarkerLength_(line, at); length > 0) {
-        add_(result.spans, at, length, Kind::Marker);
+        add_(result.spans, at, length, Kind::ListMarker);
         at += length;
 
         if (at < size && Internal::isSpaceOrTab_(line[at])) {
@@ -794,7 +805,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
         }
 
         if (Internal::isTaskBox_(line, at)) {
-            add_(result.spans, at, 3, Kind::Marker);
+            add_(result.spans, at, 3, Kind::TaskBox);
             at += 3;
         }
     }

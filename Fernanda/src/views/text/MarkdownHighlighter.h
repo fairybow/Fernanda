@@ -109,7 +109,9 @@ public:
         restyle_();
     }
 
-    // Headings and emphasized text in the accent color, or in the text's own
+    // List markers, headings, quoted text, emphasized text, and code in the
+    // accent color, and task boxes in the link color; or all of them in the
+    // text's own, with list markers and task boxes muted
     void setAccentColor(bool colored)
     {
         if (colored == accentColor_) {
@@ -187,9 +189,12 @@ private:
     // The format for characters in every kind in kinds. Size, weight, slant,
     // and face come from each kind the characters are in. The color is one
     // kind's: muted for markers and a link's destination, which wins, then the
-    // link color for a link's text, then the accent for headings and
-    // emphasized text, when it's on. Emphasis flips the font's slant, so in an
-    // italic font it reads upright, as in print
+    // link color for a link's text. With the accent on, a task box takes the
+    // link color, and list markers, headings, quoted text, emphasized text,
+    // and code the accent; with it off, list markers and task boxes are muted
+    // like the other markers. List markers are bold either way. Emphasis
+    // flips the font's slant, so in an italic font it reads upright, as in
+    // print
     [[nodiscard]] QTextCharFormat formatFor_(int kinds, int headingLevel) const
     {
         using MarkdownSyntax::Kind;
@@ -198,6 +203,15 @@ private:
 
         QTextCharFormat format{};
         auto accented = false;
+
+        if (has(Kind::ListMarker)) {
+            format.setFontWeight(QFont::Bold);
+            accented = true;
+        }
+
+        if (has(Kind::Quote)) {
+            accented = true;
+        }
 
         if (has(Kind::Heading)) {
             format.setFontWeight(QFont::Bold);
@@ -232,12 +246,17 @@ private:
 
         if (has(Kind::Code)) {
             format.setFontFamilies({ QString(MARKDOWN_CODE_FONT_FAMILY) });
+            accented = true;
         }
 
-        if (has(Kind::Marker) || has(Kind::LinkUrl)) {
+        auto muted =
+            has(Kind::Marker) || has(Kind::LinkUrl) ||
+            (!accentColor_ && (has(Kind::ListMarker) || has(Kind::TaskBox)));
+
+        if (muted) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKDOWN_MARKER_ROLE));
-        } else if (has(Kind::LinkText)) {
+        } else if (has(Kind::LinkText) || has(Kind::TaskBox)) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKDOWN_LINK_ROLE));
         } else if (accentColor_ && accented) {

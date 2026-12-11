@@ -206,6 +206,77 @@ private slots:
             QStringList{ QString(Fernanda::MARKDOWN_CODE_FONT_FAMILY) });
     }
 
+    void codeIsAccentedAndItsBackticksMuted()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"a `b` c"_s);
+        attach_(document, false, true);
+
+        QCOMPARE(
+            formatAt_(document, 0, 3).foreground().color(),
+            QColor(4, 5, 6));
+        QCOMPARE(
+            formatAt_(document, 0, 2).foreground().color(),
+            QColor(1, 2, 3));
+    }
+
+    // A fence's lines are muted, the code between them accented
+    void aFencedBlocksCodeIsAccented()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"```\nint\n```"_s);
+        attach_(document, false, true);
+
+        QCOMPARE(
+            formatAt_(document, 0, 0).foreground().color(),
+            QColor(1, 2, 3));
+        QCOMPARE(
+            formatAt_(document, 1, 0).foreground().color(),
+            QColor(4, 5, 6));
+        QCOMPARE(
+            formatAt_(document, 2, 0).foreground().color(),
+            QColor(1, 2, 3));
+    }
+
+    void quotedTextIsAccentedAndItsMarkerMuted()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"> quoted"_s);
+        attach_(document, false, true);
+
+        QCOMPARE(
+            formatAt_(document, 0, 2).foreground().color(),
+            QColor(4, 5, 6));
+        QCOMPARE(
+            formatAt_(document, 0, 0).foreground().color(),
+            QColor(1, 2, 3));
+    }
+
+    void aListMarkerIsBoldAndAccented()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"- item"_s);
+        attach_(document, false, true);
+
+        auto marker = formatAt_(document, 0, 0);
+
+        QCOMPARE(marker.fontWeight(), int(QFont::Bold));
+        QCOMPARE(marker.foreground().color(), QColor(4, 5, 6));
+        QVERIFY(!formatAt_(document, 0, 2)
+                     .hasProperty(QTextFormat::ForegroundBrush));
+    }
+
+    void aTaskBoxIsInTheLinkColor()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"- [ ] task"_s);
+        attach_(document, false, true);
+
+        QCOMPARE(
+            formatAt_(document, 0, 2).foreground().color(),
+            QColor(7, 8, 9));
+    }
+
     void aLinksTextAndDestinationAreColoredApart()
     {
         QTextDocument document{};
@@ -287,6 +358,30 @@ private slots:
         QCOMPARE(
             formatAt_(document, 0, 0).foreground().color(),
             QColor(1, 2, 3));
+    }
+
+    // Without the accent, quotes and code take the text's color, and list
+    // markers and task boxes are muted like the other markers. List markers
+    // stay bold
+    void withoutTheAccentListsAndTasksAreMuted()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"- [ ] task\n> quoted `code`"_s);
+        auto& highlighter = attach_(document, false, true);
+
+        highlighter.setAccentColor(false);
+
+        auto marker = formatAt_(document, 0, 0);
+
+        QCOMPARE(marker.fontWeight(), int(QFont::Bold));
+        QCOMPARE(marker.foreground().color(), QColor(1, 2, 3));
+        QCOMPARE(
+            formatAt_(document, 0, 2).foreground().color(),
+            QColor(1, 2, 3));
+        QVERIFY(!formatAt_(document, 1, 2)
+                     .hasProperty(QTextFormat::ForegroundBrush));
+        QVERIFY(!formatAt_(document, 1, 10)
+                     .hasProperty(QTextFormat::ForegroundBrush));
     }
 
     void turningOffClearsTheStyling()

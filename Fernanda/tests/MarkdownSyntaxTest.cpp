@@ -51,8 +51,14 @@ private:
         switch (kind) {
         case Kind::Marker:
             return u"Marker"_s;
+        case Kind::ListMarker:
+            return u"ListMarker"_s;
+        case Kind::TaskBox:
+            return u"TaskBox"_s;
         case Kind::Heading:
             return u"Heading"_s;
+        case Kind::Quote:
+            return u"Quote"_s;
         case Kind::Emphasis:
             return u"Emphasis"_s;
         case Kind::Strong:
@@ -396,13 +402,18 @@ private slots:
 
         addRow_("four spaces in", u"    # Four"_s, {}, 0);
 
-        addRow_("quote", u"> quoted"_s, { u"Marker >"_s }, 0);
+        addRow_(
+            "quote",
+            u"> quoted"_s,
+            { u"Marker >"_s, u"Quote quoted"_s },
+            0);
 
         addRow_(
             "nested quote",
             u"> > nested *em*"_s,
             { u"Marker >"_s,
               u"Marker >"_s,
+              u"Quote nested *em*"_s,
               u"Marker *"_s,
               u"Emphasis em"_s,
               u"Marker *"_s },
@@ -411,33 +422,45 @@ private slots:
         addRow_(
             "quoted heading",
             u"> # Head"_s,
-            { u"Marker >"_s, u"Marker #"_s, u"Heading # Head"_s },
+            { u"Marker >"_s,
+              u"Marker #"_s,
+              u"Heading # Head"_s,
+              u"Quote # Head"_s },
             1);
 
-        addRow_("dash item", u"- item"_s, { u"Marker -"_s }, 0);
-        addRow_("star item", u"* item"_s, { u"Marker *"_s }, 0);
-        addRow_("plus item", u"+ item"_s, { u"Marker +"_s }, 0);
-        addRow_("numbered item", u"1. item"_s, { u"Marker 1."_s }, 0);
-        addRow_("parenthesis item", u"10) item"_s, { u"Marker 10)"_s }, 0);
+        addRow_(
+            "indented text in a quote",
+            u">     four"_s,
+            { u"Marker >"_s, u"Quote     four"_s },
+            0);
+
+        addRow_("dash item", u"- item"_s, { u"ListMarker -"_s }, 0);
+        addRow_("star item", u"* item"_s, { u"ListMarker *"_s }, 0);
+        addRow_("plus item", u"+ item"_s, { u"ListMarker +"_s }, 0);
+        addRow_("numbered item", u"1. item"_s, { u"ListMarker 1."_s }, 0);
+        addRow_("parenthesis item", u"10) item"_s, { u"ListMarker 10)"_s }, 0);
         addRow_("dash in a sentence", u"-not an item"_s, {}, 0);
         addRow_("year and period", u"1984.Then"_s, {}, 0);
 
         addRow_(
             "item with emphasis",
             u"* an *em* item"_s,
-            { u"Marker *"_s, u"Marker *"_s, u"Emphasis em"_s, u"Marker *"_s },
+            { u"ListMarker *"_s,
+              u"Marker *"_s,
+              u"Emphasis em"_s,
+              u"Marker *"_s },
             0);
 
         addRow_(
             "open task",
             u"- [ ] task"_s,
-            { u"Marker -"_s, u"Marker [ ]"_s },
+            { u"ListMarker -"_s, u"TaskBox [ ]"_s },
             0);
 
         addRow_(
             "done task",
             u"- [x] done"_s,
-            { u"Marker -"_s, u"Marker [x]"_s },
+            { u"ListMarker -"_s, u"TaskBox [x]"_s },
             0);
 
         addRow_("star rule", u"***"_s, { u"Marker ***"_s }, 0);
@@ -547,6 +570,7 @@ private slots:
         QTest::newRow("prose") << u"a wrod here"_s << u"wrod"_s << true;
         QTest::newRow("emphasis") << u"an *wrod* here"_s << u"wrod"_s << true;
         QTest::newRow("heading") << u"# Wrod"_s << u"Wrod"_s << true;
+        QTest::newRow("quote") << u"> a wrod"_s << u"wrod"_s << true;
         QTest::newRow("code") << u"a `wrod` here"_s << u"wrod"_s << false;
         QTest::newRow("link text") << u"[wrod](u)"_s << u"wrod"_s << true;
         QTest::newRow("link destination")

@@ -158,7 +158,8 @@ private:
 
         auto accent = addSwitch(
             tr("Accent color"),
-            tr("Show headings and emphasized text in the accent color."),
+            tr("Show headings, emphasis, quotes, code, and list markers in the "
+               "accent color."),
             config.markdownAccentColor(),
             &VaultConfig::setMarkdownAccentColor);
 

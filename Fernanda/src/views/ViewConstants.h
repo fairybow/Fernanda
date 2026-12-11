@@ -91,8 +91,9 @@ inline constexpr qreal MISSPELLING_GAP = 2.0;
 
 // Markdown styled in place (MarkdownHighlighter). MARKER_ROLE mutes the syntax
 // characters (`#`, `*`, a link's brackets and destination), as the line
-// numbers are muted. ACCENT_ROLE colors headings and emphasized text, and
-// LINK_ROLE a link's text. HIGHLIGHT_COLOR is behind ==highlighted== text: a
+// numbers are muted. ACCENT_ROLE colors list markers, headings, quoted text,
+// emphasized text, and code, and LINK_ROLE a link's text and a task's box.
+// HIGHLIGHT_COLOR is behind ==highlighted== text: a
 // fixed, translucent yellow, since no palette role means "marker pen" and this
 // reads on a light or a dark page. HEADING_SCALES sizes headings of levels 1
 // to 6 against the text's font size. CODE_FONT_FAMILY is the face for code,
