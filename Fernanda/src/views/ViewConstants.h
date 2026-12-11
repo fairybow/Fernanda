@@ -106,10 +106,10 @@ inline constexpr qreal MARKDOWN_HEADING_SCALES[6] = { 1.6, 1.4, 1.2,
                                                       1.1, 1.0, 1.0 };
 inline constexpr QLatin1StringView MARKDOWN_CODE_FONT_FAMILY{ "mononoki" };
 
-// The faint panel behind a fenced code block or a quote, and behind inline
-// code (MarkdownHighlighter): the text's color at PANEL_ALPHA out of 255, so
-// it darkens a light page and lightens a dark one, as ghostwriter's does.
-// PANEL_RADIUS rounds a block's panel at its ends
+// The faint panel behind a fenced code block, a quote, or inline code
+// (TextEditor): the text's color at PANEL_ALPHA out of 255, so it darkens a
+// light page and lightens a dark one, as ghostwriter's does. PANEL_RADIUS
+// rounds its corners
 inline constexpr auto MARKDOWN_PANEL_ROLE = QPalette::Text;
 inline constexpr int MARKDOWN_PANEL_ALPHA = 10;
 inline constexpr qreal MARKDOWN_PANEL_RADIUS = 5.0;

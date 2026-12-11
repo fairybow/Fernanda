@@ -159,7 +159,7 @@ protected:
                 setFormat(
                     static_cast<int>(start),
                     static_cast<int>(end - start),
-                    formatFor_(kinds.at(start), line));
+                    formatFor_(kinds.at(start), line.headingLevel));
             }
 
             start = end;
@@ -195,8 +195,7 @@ private:
     // like the other markers. List markers are bold either way. Emphasis
     // flips the font's slant, so in an italic font it reads upright, as in
     // print
-    [[nodiscard]] QTextCharFormat
-    formatFor_(int kinds, const MarkdownSyntax::Line& line) const
+    [[nodiscard]] QTextCharFormat formatFor_(int kinds, int headingLevel) const
     {
         using MarkdownSyntax::Kind;
 
@@ -219,7 +218,7 @@ private:
             accented = true;
 
             auto size = font_.pointSizeF();
-            auto level = qBound(1, line.headingLevel, 6);
+            auto level = qBound(1, headingLevel, 6);
 
             if (largeHeadings_ && size > 0) {
                 format.setFontPointSize(
@@ -245,18 +244,9 @@ private:
             format.setBackground(MARKDOWN_HIGHLIGHT_COLOR);
         }
 
-        // Inline code gets the panel a fenced block has (TextEditor), behind
-        // its characters only. A block's lines are on the block's panel
         if (has(Kind::Code)) {
             format.setFontFamilies({ QString(MARKDOWN_CODE_FONT_FAMILY) });
             accented = true;
-
-            if (!line.codeBlock) {
-                auto panel =
-                    palette_.color(QPalette::Active, MARKDOWN_PANEL_ROLE);
-                panel.setAlpha(MARKDOWN_PANEL_ALPHA);
-                format.setBackground(panel);
-            }
         }
 
         auto muted =

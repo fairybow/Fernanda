@@ -199,19 +199,19 @@ private slots:
         addRow_(
             "code",
             u"a `code` span"_s,
-            { u"Marker `"_s, u"Code code"_s, u"Marker `"_s },
+            { u"Marker `"_s, u"Code `code`"_s, u"Marker `"_s },
             0);
 
         addRow_(
             "code holding a backtick",
             u"``a`b``"_s,
-            { u"Marker ``"_s, u"Code a`b"_s, u"Marker ``"_s },
+            { u"Marker ``"_s, u"Code ``a`b``"_s, u"Marker ``"_s },
             0);
 
         addRow_(
             "no emphasis in code",
             u"`*not em*`"_s,
-            { u"Marker `"_s, u"Code *not em*"_s, u"Marker `"_s },
+            { u"Marker `"_s, u"Code `*not em*`"_s, u"Marker `"_s },
             0);
 
         addRow_("unclosed backtick", u"a `b"_s, {}, 0);

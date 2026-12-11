@@ -636,6 +636,15 @@ private:
         Quote,
     };
 
+    [[nodiscard]] static Panel_ panelOf_(const MarkdownSyntax::Line& line)
+    {
+        if (line.codeBlock) {
+            return Panel_::Code;
+        }
+
+        return line.quote ? Panel_::Quote : Panel_::None;
+    }
+
     [[nodiscard]] Panel_ panelOf_(const QTextBlock& block) const
     {
         if (!block.isValid() || !block.isVisible()) {
@@ -643,25 +652,18 @@ private:
         }
 
         auto line = markdownLineOf_(block);
-
-        if (!line) {
-            return Panel_::None;
-        }
-
-        if (line->codeBlock) {
-            return Panel_::Code;
-        }
-
-        return line->quote ? Panel_::Quote : Panel_::None;
+        return line ? panelOf_(*line) : Panel_::None;
     }
 
-    // A faint rounded panel behind each fenced code block and each quote,
-    // while styling is on. Lines in a row on the same kind of panel share one.
+    // A faint rounded panel behind each fenced code block, each quote, and
+    // each stretch of inline code, while styling is on. Lines in a row on the
+    // same kind of block panel share one. Inline code's panel covers it and
+    // its backticks, one panel to a line where the code wraps.
     //
     // Every block in view is walked, not only those in the paint's rectangle:
     // a panel drawn from part of the view would be rounded off at that part's
-    // edge. A panel that goes on above or below the view is drawn on past
-    // the view's edge, so the view never shows it rounded there
+    // edge. A block panel that goes on above or below the view is drawn on
+    // past the view's edge, so the view never shows it rounded there
     void paintMarkdownPanels_()
     {
         if (!styleMarkdown()) {
@@ -681,10 +683,7 @@ private:
 
         auto finish_run = [&] {
             if (run != Panel_::None) {
-                painter.drawRoundedRect(
-                    run_rect,
-                    MARKDOWN_PANEL_RADIUS,
-                    MARKDOWN_PANEL_RADIUS);
+                drawPanel_(painter, run_rect);
             }
 
             run = Panel_::None;
@@ -701,7 +700,9 @@ private:
                 break;
             }
 
-            auto panel = panelOf_(block);
+            auto line =
+                block.isVisible() ? markdownLineOf_(block) : std::nullopt;
+            auto panel = line ? panelOf_(*line) : Panel_::None;
 
             if (panel != run) {
                 finish_run();
@@ -719,6 +720,10 @@ private:
                 run_rect.setBottom(geometry.bottom());
             }
 
+            if (line && !line->codeBlock) {
+                paintInlineCodePanels_(painter, block, *line, geometry);
+            }
+
             first = false;
             block = block.next();
         }
@@ -731,6 +736,52 @@ private:
         }
 
         finish_run();
+    }
+
+    // One panel for each stretch of inline code in a block, on each line it
+    // reaches. geometry is the block's, in viewport coordinates
+    void paintInlineCodePanels_(
+        QPainter& painter,
+        const QTextBlock& block,
+        const MarkdownSyntax::Line& line,
+        const QRectF& geometry) const
+    {
+        const auto* layout = block.layout();
+
+        for (const auto& span : line.spans) {
+            if (span.kind != MarkdownSyntax::Kind::Code) {
+                continue;
+            }
+
+            auto start = static_cast<int>(span.start);
+            auto end = static_cast<int>(span.start + span.length);
+            auto text_line = layout->lineForTextPosition(start);
+
+            while (text_line.isValid() && text_line.textStart() < end) {
+                auto line_end = text_line.textStart() + text_line.textLength();
+                auto left =
+                    text_line.cursorToX(qMax(start, text_line.textStart()));
+                auto right = text_line.cursorToX(qMin(end, line_end));
+
+                drawPanel_(
+                    painter,
+                    QRectF(
+                        geometry.left() + left,
+                        geometry.top() + text_line.y(),
+                        right - left,
+                        text_line.height()));
+
+                text_line = layout->lineAt(text_line.lineNumber() + 1);
+            }
+        }
+    }
+
+    static void drawPanel_(QPainter& painter, const QRectF& rect)
+    {
+        painter.drawRoundedRect(
+            rect,
+            MARKDOWN_PANEL_RADIUS,
+            MARKDOWN_PANEL_RADIUS);
     }
 
     // The Markdown formats are built from the editor's font and palette

@@ -62,7 +62,7 @@ enum class Kind
     Strong,
     Strikethrough,
     Highlight,
-    Code,     // a code span's text, or a whole line of a fenced code block
+    Code,     // a code span with its backticks, or a fenced block's line
     LinkText, // what a link shows
     LinkUrl,  // a link's destination and title, or an angle-bracket link
 };
@@ -514,9 +514,11 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
                 close += close_length;
             }
 
+            // The backticks are code as well as markers, as a fence is, so
+            // they share the span's face and panel
             if (close < to) {
+                add_(spans, i, close + length - i, Kind::Code);
                 add_(spans, i, length, Kind::Marker);
-                add_(spans, i + length, close - i - length, Kind::Code);
                 add_(spans, close, length, Kind::Marker);
                 set_literal(i, close + length);
                 i = close + length;

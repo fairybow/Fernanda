@@ -195,6 +195,7 @@ private slots:
         QVERIFY(!emphasis.fontItalic());
     }
 
+    // Its backticks too, as a fence is
     void codeIsInTheCodeFace()
     {
         QTextDocument document{};
@@ -203,6 +204,9 @@ private slots:
 
         QCOMPARE(
             formatAt_(document, 0, 3).fontFamilies().toStringList(),
+            QStringList{ QString(Fernanda::MARKDOWN_CODE_FONT_FAMILY) });
+        QCOMPARE(
+            formatAt_(document, 0, 2).fontFamilies().toStringList(),
             QStringList{ QString(Fernanda::MARKDOWN_CODE_FONT_FAMILY) });
     }
 
@@ -238,20 +242,15 @@ private slots:
             QColor(1, 2, 3));
     }
 
-    // Inline code's characters are on a panel; a fenced block's are on the
-    // block's, which the editor paints
-    void inlineCodeIsOnAPanel()
+    // Inline code's panel is painted by the editor, with rounded corners. A
+    // character background would be square, and would tint the code twice
+    void codeHasNoCharacterBackground()
     {
         QTextDocument document{};
         setUpDocument_(document, u"a `b` c\n```\nint\n```"_s);
         attach_(document, false, true);
 
-        auto panel =
-            palette_().color(QPalette::Active, Fernanda::MARKDOWN_PANEL_ROLE);
-        panel.setAlpha(Fernanda::MARKDOWN_PANEL_ALPHA);
-
-        QCOMPARE(formatAt_(document, 0, 3).background().color(), panel);
-        QVERIFY(!formatAt_(document, 0, 2)
+        QVERIFY(!formatAt_(document, 0, 3)
                      .hasProperty(QTextFormat::BackgroundBrush));
         QVERIFY(!formatAt_(document, 2, 0)
                      .hasProperty(QTextFormat::BackgroundBrush));
