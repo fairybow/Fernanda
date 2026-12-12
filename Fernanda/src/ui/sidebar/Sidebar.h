@@ -450,13 +450,16 @@ private:
         // New file: the Vault creates it (all disk IO is the Vault's), the tree
         // that asked shows it, and we open it just as a double-click would —
         // replacing the active tab unless it's pinned. Empty return == create
-        // failed; the Vault already warned
+        // failed; the Vault already warned. The type is this window's vault's,
+        // in the Common Vault's tree too
         connect(
             tree,
             &VaultFileTree::newFileRequested,
             this,
             [this, vault, tree](const Coco::Path& absoluteDir) {
-                auto key = vault->createFile(PathKey::of(absoluteDir));
+                auto key = vault->createFile(
+                    PathKey::of(absoluteDir),
+                    vault_->config().newFileExtension());
                 if (key.isEmpty()) {
                     return;
                 }

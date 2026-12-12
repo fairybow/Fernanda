@@ -171,39 +171,22 @@ public:
 
     // Create a new empty file / new folder inside a directory (a vault folder,
     // or the vault root) and return its key (empty on failure). There are no
-    // off-disk buffers, so the file exists on disk before any buffer opens it
-    PathKey createFile(const PathKey& dir)
+    // off-disk buffers, so the file exists on disk before any buffer opens it.
+    // The caller gives the extension: the new-file type of the window asking
+    // (VaultConfig::newFileExtension), whose vault this may not be
+    PathKey createFile(const PathKey& dir, const QString& extension)
     {
-        return createFile(dir, UNTITLED_NAME_, QString{});
+        return createFile_(dir, UNTITLED_NAME_, extension, QString{});
     }
 
-    // Create a text file named stem, with .txt, inside a directory, holding
-    // text as UTF-8, and return its key (empty on failure). A taken name gets a
-    // number, and the stem is made visible first (visibleStem_)
+    // Create a plain-text file named stem, with .txt, inside a directory,
+    // holding text as UTF-8, and return its key (empty on failure). For text
+    // read out of another format (an import), which is plain text whatever
+    // type new files are
     PathKey
     createFile(const PathKey& dir, const QString& stem, const QString& text)
     {
-        if (!contains(dir)) {
-            WARN("Can't create a file in {}: outside the vault!", dir.path());
-            return {};
-        }
-
-        auto absolute =
-            uniqueChildPath(dir.path(), visibleStem_(stem), u".txt"_s);
-
-        // CreateDirs::No: a folder deleted before the create (between a
-        // right-click and the click, or while an import ran) stays deleted,
-        // and the create fails
-        if (!Io::write(text.toUtf8(), absolute, Io::CreateDirs::No)) {
-            WARN("Failed to create a new file at {}!", absolute);
-            return {};
-        }
-
-        treeModel_->applyAddition(absolute);
-
-        auto key = PathKey::of(absolute);
-        emit fileWritten(key);
-        return key;
+        return createFile_(dir, stem, u".txt"_s, text);
     }
 
     // Copy a file from anywhere, byte for byte, into a directory under its own
@@ -833,6 +816,38 @@ private:
         if (JsonIo::write(history_.toJson(), path, Io::CreateDirs::Yes)) {
             emit fileWritten(PathKey::of(path));
         }
+    }
+
+    // Create a file named stem with an extension inside a directory, holding
+    // text as UTF-8, and return its key (empty on failure). A taken name gets
+    // a number, and the stem is made visible first (visibleStem_)
+    PathKey createFile_(
+        const PathKey& dir,
+        const QString& stem,
+        const QString& extension,
+        const QString& text)
+    {
+        if (!contains(dir)) {
+            WARN("Can't create a file in {}: outside the vault!", dir.path());
+            return {};
+        }
+
+        auto absolute =
+            uniqueChildPath(dir.path(), visibleStem_(stem), extension);
+
+        // CreateDirs::No: a folder deleted before the create (between a
+        // right-click and the click, or while an import ran) stays deleted,
+        // and the create fails
+        if (!Io::write(text.toUtf8(), absolute, Io::CreateDirs::No)) {
+            WARN("Failed to create a new file at {}!", absolute);
+            return {};
+        }
+
+        treeModel_->applyAddition(absolute);
+
+        auto key = PathKey::of(absolute);
+        emit fileWritten(key);
+        return key;
     }
 
     // A stem as a new file takes it: any periods it begins with are dropped,

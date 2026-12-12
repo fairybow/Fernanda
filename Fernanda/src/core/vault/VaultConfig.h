@@ -126,6 +126,10 @@ public:
     static constexpr bool DEFAULT_MARKDOWN_LARGE_HEADINGS = true;
     static constexpr bool DEFAULT_MARKDOWN_ACCENT_COLOR = true;
 
+    // The extension a new file is given (Vault::createFile, the file
+    // switcher): .txt or .md. Plain text, as new files have always been
+    static inline const QString DEFAULT_NEW_FILE_EXTENSION = u".txt"_s;
+
     // The typing helpers (views/text/TypingHelpers.h): a switch for all of
     // them, and one for each. A helper keeps its own value while the switch is
     // off, as the status bar's parts do. Auto-pairing is on, as Obsidian's is,
@@ -359,6 +363,12 @@ public:
     [[nodiscard]] bool spellcheck() const
     {
         return spellcheck_.value_or(DEFAULT_SPELLCHECK);
+    }
+
+    [[nodiscard]] QString newFileExtension() const
+    {
+        return newFileExtension_.isEmpty() ? DEFAULT_NEW_FILE_EXTENSION
+                                           : newFileExtension_;
     }
 
     [[nodiscard]] QString spellcheckLanguage() const
@@ -595,6 +605,18 @@ public:
         return setBool_(spellcheck_, spellcheck(), enabled);
     }
 
+    // Only .txt and .md are taken
+    [[nodiscard]] bool setNewFileExtension(const QString& extension)
+    {
+        if (!isNewFileExtension_(extension) ||
+            extension == newFileExtension()) {
+            return false;
+        }
+
+        newFileExtension_ = extension;
+        return true;
+    }
+
     [[nodiscard]] bool setSpellcheckLanguage(const QString& language)
     {
         if (language.isEmpty() || language == spellcheckLanguage()) {
@@ -751,6 +773,11 @@ public:
             MARKDOWN_LARGE_HEADINGS_KEY_,
             markdownLargeHeadings_);
         readBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
+        if (auto value = settings.value(NEW_FILE_EXTENSION_KEY_);
+            value.isString() && isNewFileExtension_(value.toString())) {
+            newFileExtension_ = value.toString();
+        }
+
         readBool_(settings, TYPING_HELPERS_KEY_, typingHelpers_);
         readBool_(settings, AUTO_PAIRS_KEY_, autoPairs_);
         readBool_(settings, BARGING_KEY_, barging_);
@@ -868,6 +895,11 @@ public:
             MARKDOWN_LARGE_HEADINGS_KEY_,
             markdownLargeHeadings_);
         writeBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
+
+        if (!newFileExtension_.isEmpty()) {
+            settings[NEW_FILE_EXTENSION_KEY_] = newFileExtension_;
+        }
+
         writeBool_(settings, TYPING_HELPERS_KEY_, typingHelpers_);
         writeBool_(settings, AUTO_PAIRS_KEY_, autoPairs_);
         writeBool_(settings, BARGING_KEY_, barging_);
@@ -952,6 +984,7 @@ private:
         u"markdownLargeHeadings"_s;
     static inline const QString MARKDOWN_ACCENT_COLOR_KEY_ =
         u"markdownAccentColor"_s;
+    static inline const QString NEW_FILE_EXTENSION_KEY_ = u"newFileExtension"_s;
     static inline const QString TYPING_HELPERS_KEY_ = u"typingHelpers"_s;
     static inline const QString AUTO_PAIRS_KEY_ = u"autoPairs"_s;
     static inline const QString BARGING_KEY_ = u"barging"_s;
@@ -1000,6 +1033,7 @@ private:
     std::optional<bool> styleMarkdown_{};
     std::optional<bool> markdownLargeHeadings_{};
     std::optional<bool> markdownAccentColor_{};
+    QString newFileExtension_{};
     std::optional<bool> typingHelpers_{};
     std::optional<bool> autoPairs_{};
     std::optional<bool> barging_{};
@@ -1032,6 +1066,12 @@ private:
     // The three steps every on/off setting shares, so each one's getter,
     // setter, and key are all that's written out per setting.
     //
+    // The extensions a new file can be given (DEFAULT_NEW_FILE_EXTENSION)
+    [[nodiscard]] static bool isNewFileExtension_(const QString& extension)
+    {
+        return extension == u".txt"_s || extension == u".md"_s;
+    }
+
     // setBool_: store value unless it's what the getter already resolves to
     // (current), and report whether it changed — the setters' contract.
     // readBool_: take a key from a loaded file, leaving stored unset if the

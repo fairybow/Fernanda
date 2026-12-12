@@ -173,6 +173,31 @@ private:
 
         addHeading(tr("Behavior"));
 
+        // activated is the user's choice only, so selecting the vault's
+        // extension here sets nothing
+        auto* new_file_type = new QComboBox(content());
+        new_file_type->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        new_file_type->addItem(tr("Plain text (.txt)"), u".txt"_s);
+        new_file_type->addItem(tr("Markdown (.md)"), u".md"_s);
+        new_file_type->setCurrentIndex(
+            new_file_type->findData(config.newFileExtension()));
+
+        connect(
+            new_file_type,
+            &QComboBox::activated,
+            new_file_type,
+            [this, new_file_type](int index) {
+                vault()->setConfig(
+                    &VaultConfig::setNewFileExtension,
+                    new_file_type->itemData(index).toString());
+            });
+
+        addRow(
+            tr("New files"),
+            tr("The type a new file is created as. Files imported from other "
+               "formats are always plain text."),
+            new_file_type);
+
         auto* tab_width = new DisplaySlider(
             VaultConfig::MIN_TAB_WIDTH,
             VaultConfig::MAX_TAB_WIDTH,

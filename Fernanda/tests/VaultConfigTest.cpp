@@ -37,7 +37,8 @@ using Fernanda::VaultConfig;
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
 // kept, how the snapshot settings are kept and bounded, and how the Markdown
-// switches are kept, in a vault's files in a temporary folder.
+// switches and the new-file type are kept, in a vault's files in a temporary
+// folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -184,6 +185,35 @@ private slots:
             bounded.snapshotInterval(),
             VaultConfig::MIN_SNAPSHOT_INTERVAL);
         QCOMPARE(bounded.snapshotsKept(), VaultConfig::MAX_SNAPSHOTS_KEPT);
+    }
+
+    // Plain text until set to Markdown, and kept in settings.json. Any other
+    // extension is refused, set or hand-edited
+    void newFilesArePlainTextUntilSetAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QCOMPARE(config.newFileExtension(), u".txt"_s);
+        QVERIFY(!config.setNewFileExtension(u".txt"_s));
+        QVERIFY(!config.setNewFileExtension(u".fountain"_s));
+        QVERIFY(!config.setNewFileExtension(u"md"_s));
+        QVERIFY(config.setNewFileExtension(u".md"_s));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.newFileExtension(), u".md"_s);
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({ "newFileExtension": ".exe" })");
+        file.close();
+
+        VaultConfig refused{};
+        refused.load(root);
+        QCOMPARE(refused.newFileExtension(), u".txt"_s);
     }
 
     // All three on until switched off, and kept in settings.json

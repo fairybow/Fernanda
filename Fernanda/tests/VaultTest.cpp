@@ -226,7 +226,9 @@ private slots:
         Fixture_ f{};
 
         QCOMPARE(f.vault.root(), f.rootKey().path());
-        QVERIFY(f.vault.createFile(f.rootKey()).path().isUnder(f.vault.root()));
+        QVERIFY(f.vault.createFile(f.rootKey(), u".txt"_s)
+                    .path()
+                    .isUnder(f.vault.root()));
     }
 
     // An empty key is refused, and the root the vault already has is no
@@ -284,14 +286,38 @@ private slots:
     {
         Fixture_ f{};
 
-        QCOMPARE(f.vault.createFile(f.rootKey()), f.key(u"Untitled.txt"_s));
-        QCOMPARE(f.vault.createFile(f.rootKey()), f.key(u"Untitled 1.txt"_s));
-        QCOMPARE(f.vault.createFile(f.rootKey()), f.key(u"Untitled 2.txt"_s));
+        QCOMPARE(
+            f.vault.createFile(f.rootKey(), u".txt"_s),
+            f.key(u"Untitled.txt"_s));
+        QCOMPARE(
+            f.vault.createFile(f.rootKey(), u".txt"_s),
+            f.key(u"Untitled 1.txt"_s));
+        QCOMPARE(
+            f.vault.createFile(f.rootKey(), u".txt"_s),
+            f.key(u"Untitled 2.txt"_s));
 
         QVERIFY(f.exists(u"Untitled.txt"_s));
         QVERIFY(f.exists(u"Untitled 1.txt"_s));
         QVERIFY(f.exists(u"Untitled 2.txt"_s));
         QCOMPARE(f.read(u"Untitled.txt"_s), QByteArray(""));
+    }
+
+    // A new file takes the extension it's given, which is the asking
+    // window's new-file type and not this vault's own. An imported file's
+    // text is still .txt
+    void createFileTakesTheExtensionGiven()
+    {
+        Fixture_ f{};
+
+        QCOMPARE(
+            f.vault.createFile(f.rootKey(), u".md"_s),
+            f.key(u"Untitled.md"_s));
+        QCOMPARE(
+            f.vault.createFile(f.rootKey(), u".md"_s),
+            f.key(u"Untitled 1.md"_s));
+        QCOMPARE(
+            f.vault.createFile(f.rootKey(), u"Chapter 1"_s, u"a"_s),
+            f.key(u"Chapter 1.txt"_s));
     }
 
     void createFolderNamesAreUnique()
@@ -311,7 +337,7 @@ private slots:
         f.makeFolder(u"one"_s);
 
         QCOMPARE(
-            f.vault.createFile(f.key(u"one"_s)),
+            f.vault.createFile(f.key(u"one"_s), u".txt"_s),
             f.key(u"one/Untitled.txt"_s));
         QCOMPARE(
             f.vault.createFolder(f.key(u"one"_s)),
@@ -322,7 +348,7 @@ private slots:
     void createdFileOpens()
     {
         Fixture_ f{};
-        auto key = f.vault.createFile(f.rootKey());
+        auto key = f.vault.createFile(f.rootKey(), u".txt"_s);
 
         auto* model = f.open(key);
 
@@ -335,7 +361,7 @@ private slots:
     {
         Fixture_ f{};
 
-        QVERIFY(f.vault.createFile(f.key(u"gone"_s)).isEmpty());
+        QVERIFY(f.vault.createFile(f.key(u"gone"_s), u".txt"_s).isEmpty());
         QVERIFY(f.vault.createFolder(f.key(u"gone"_s)).isEmpty());
         QVERIFY(!f.exists(u"gone"_s));
     }
@@ -840,7 +866,7 @@ private slots:
         QTemporaryDir elsewhere{};
         auto elsewhere_key = PathKey::of(Coco::Path(elsewhere.path()));
 
-        QVERIFY(f.vault.createFile(elsewhere_key).isEmpty());
+        QVERIFY(f.vault.createFile(elsewhere_key, u".txt"_s).isEmpty());
         QVERIFY(f.vault.createFolder(elsewhere_key).isEmpty());
         QVERIFY(QDir(elsewhere.path())
                     .entryList(QDir::AllEntries | QDir::NoDotAndDotDot)
@@ -854,7 +880,7 @@ private slots:
         f.makeFolder(u"one"_s);
 
         QCOMPARE(
-            f.vault.createFile(f.key(u"one/../one"_s)),
+            f.vault.createFile(f.key(u"one/../one"_s), u".txt"_s),
             f.key(u"one/Untitled.txt"_s));
         QCOMPARE(
             f.vault.createFolder(f.key(u"one/."_s)),
@@ -1445,7 +1471,7 @@ private slots:
             &f.vault,
             [&heard](const PathKey& key) { heard << key; });
 
-        auto created = f.vault.createFile(f.rootKey());
+        auto created = f.vault.createFile(f.rootKey(), u".txt"_s);
         QCOMPARE(heard.size(), 1);
         QVERIFY(heard.last() == created);
 

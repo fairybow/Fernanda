@@ -905,7 +905,9 @@ private:
     // drop
     void onNewFileRequested_()
     {
-        auto key = vault_->createFile(vault_->rootKey());
+        auto key = vault_->createFile(
+            vault_->rootKey(),
+            vault_->config().newFileExtension());
         if (key.isEmpty()) {
             return;
         }
@@ -2057,7 +2059,9 @@ private:
                 return;
             }
 
-            auto key = vault_->createFile(vault_->rootKey());
+            auto key = vault_->createFile(
+                vault_->rootKey(),
+                vault_->config().newFileExtension());
             if (key.isEmpty()) {
                 return; // Vault already warned
             }
