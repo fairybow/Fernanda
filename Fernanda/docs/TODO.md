@@ -11,6 +11,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Background for code blocks / lines
 - [ ] Different default font for MD vs TXT? (Would we then do the same for Fountain later?)
 - [ ] Potentially swap no-TXT indicator to no-MD indicator when switching new file type
+- [ ] Maybe bold and dim all MD tokens (like even asterisks on italics and > on quotes and ` on code etc), and then also flip them when the editor is in bold (even the headings, which don't flip right now)
 - [ ] Fix website title in search results
 - [ ] Dev toggle in UiConstants for a hairline above status bar
 - [ ] Hunt for too-narrow tests and remove them if needed
