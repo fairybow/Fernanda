@@ -45,7 +45,8 @@
 //
 // Also styled: `~~strikethrough~~` (GitHub's) and `==highlight==` (Obsidian's),
 // each with exactly two marks a side; quotes, list markers, and task boxes;
-// rules; inline links and images, and `<https://...>` links.
+// rules; inline links and images, `<https://...>` links, and bare web
+// addresses (GitHub's), which are found before emphasis as well.
 //
 // Not styled: reference links, tables, HTML, footnotes, math, and indented code
 // blocks
@@ -64,7 +65,8 @@ enum class Kind
     Highlight,
     Code,     // a code span with its backticks, or a fenced block's line
     LinkText, // what a link shows
-    LinkUrl,  // a link's destination and title, or an angle-bracket link
+    LinkUrl,  // a link's destination and title
+    Url,      // a web address shown as itself: in angle brackets, or bare
 };
 
 // A stretch of a line, in UTF-16 code units as QString indexes them. Spans can
@@ -89,12 +91,28 @@ struct Fence
     friend bool operator==(const Fence&, const Fence&) = default;
 };
 
+// A link that can be followed: the stretch of the line it covers, frame
+// included, and its destination as written, any title too. An inline link's
+// destination is what's between its parentheses, an angle-bracket link's what's
+// between its brackets, and a bare address's the address itself
+struct Link
+{
+    qsizetype start = 0;
+    qsizetype length = 0;
+    qsizetype destinationStart = 0;
+    qsizetype destinationLength = 0;
+};
+
 // What one line holds
 struct Line
 {
     int headingLevel = 0; // 1 to 6, or 0 for a line that isn't a heading
     QList<Span> spans{};  // in no particular order
     Fence fence{};        // the fence open after this line
+
+    // Angle-bracket links, then inline links and images, then bare
+    // addresses, each left to right; a link comes before an image in its text
+    QList<Link> links{};
 
     // Whether the line is part of a fenced code block, its fences included,
     // and whether it is quoted. Kept apart from the spans so an empty line in
@@ -464,14 +482,70 @@ processEmphasis_(QList<Delimiter_>& delimiters, int segment, QList<Span>& spans)
     }
 }
 
-// The spans of line[from, to), text that is neither a heading's markers nor a
-// block's
+// The length of a bare web address's prefix (http://, https://, or www., in
+// any case) at line[at], or 0 if none starts there. One starts where the text
+// does, or after whitespace or one of *_~(
+[[nodiscard]] inline qsizetype
+bareUrlPrefixLength_(QStringView line, qsizetype from, qsizetype at)
+{
+    if (at > from) {
+        auto before = line[at - 1];
+
+        if (!isWhitespace_(before) && before != u'*' && before != u'_' &&
+            before != u'~' && before != u'(') {
+            return 0;
+        }
+    }
+
+    for (auto prefix : { u"https://", u"http://", u"www." }) {
+        QStringView prefix_view(prefix);
+
+        if (line.sliced(at).startsWith(prefix_view, Qt::CaseInsensitive)) {
+            return prefix_view.size();
+        }
+    }
+
+    return 0;
+}
+
+// Where a bare web address running over line[start, end) really ends: before
+// any trailing ?!.,:*_~'" and any trailing ) without a ( to close
+[[nodiscard]] inline qsizetype
+bareUrlEnd_(QStringView line, qsizetype start, qsizetype end)
+{
+    while (end > start) {
+        auto last = line[end - 1];
+
+        if (QStringView(u"?!.,:*_~'\"").contains(last)) {
+            --end;
+            continue;
+        }
+
+        if (last == u')') {
+            auto address = line.sliced(start, end - start);
+
+            if (address.count(u')') > address.count(u'(')) {
+                --end;
+                continue;
+            }
+        }
+
+        break;
+    }
+
+    return end;
+}
+
+// The spans and links of line[from, to), text that is neither a heading's
+// markers nor a block's
 inline void
-parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
+parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
 {
     if (from >= to) {
         return;
     }
+
+    auto& spans = result.spans;
 
     // Characters that can't be syntax any more: escaped, in code, or already
     // part of a link's frame
@@ -539,8 +613,9 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
 
             if (close < to && isAutolink_(line, i + 1, close)) {
                 add_(spans, i, 1, Kind::Marker);
-                add_(spans, i + 1, close - i - 1, Kind::LinkUrl);
+                add_(spans, i + 1, close - i - 1, Kind::Url);
                 add_(spans, close, 1, Kind::Marker);
+                result.links << Link{ i, close + 1 - i, i + 1, close - i - 1 };
                 set_literal(i, close + 1);
                 i = close + 1;
                 continue;
@@ -603,6 +678,11 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
             Kind::LinkUrl);
         add_(spans, destination_end, 1, Kind::Marker);
 
+        result.links << Link{ frame_start,
+                              destination_end + 1 - frame_start,
+                              text_end + 2,
+                              destination_end - text_end - 2 };
+
         set_literal(frame_start, i + 1);
         set_literal(text_end, destination_end + 1);
 
@@ -618,6 +698,41 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
             link_text_end = text_end;
             ++i;
         }
+    }
+
+    // Bare web addresses, as GFM finds them: http://, https://, or www., where
+    // the text starts or after whitespace or one of *_~(, running to
+    // whitespace or <, less trailing punctuation and any ) that closes
+    // nothing. Not in a link's text, and taken before emphasis, so the marks
+    // in an address are its own
+    for (auto i = from; i < to;) {
+        auto prefix = literal[i] || segment_of[i] != 0
+                          ? 0
+                          : bareUrlPrefixLength_(line, from, i);
+
+        if (prefix == 0) {
+            ++i;
+            continue;
+        }
+
+        auto end = i;
+
+        while (end < to && !literal[end] && !isWhitespace_(line[end]) &&
+               line[end] != u'<') {
+            ++end;
+        }
+
+        end = bareUrlEnd_(line, i, end);
+
+        if (end - i <= prefix) {
+            i += prefix;
+            continue;
+        }
+
+        add_(spans, i, end - i, Kind::Url);
+        result.links << Link{ i, end - i, i, end - i };
+        set_literal(i, end);
+        i = end;
     }
 
     // Runs of emphasis marks, and whether each can open or close. A line's
@@ -709,13 +824,14 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, QList<Span>& spans)
 }
 
 // Whether a word at [start, start + length) of a parsed line is prose, to be
-// spell-checked. Code and a link's destination aren't: a word with any of its
-// characters in either is left alone
+// spell-checked. Code, a link's destination, and a web address aren't: a word
+// with any of its characters in one is left alone
 [[nodiscard]] inline bool
 isSpellChecked(const Line& line, qsizetype start, qsizetype length)
 {
     for (const auto& span : line.spans) {
-        if (span.kind != Kind::Code && span.kind != Kind::LinkUrl) {
+        if (span.kind != Kind::Code && span.kind != Kind::LinkUrl &&
+            span.kind != Kind::Url) {
             continue;
         }
 
@@ -769,7 +885,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
     auto at = indent_end(0);
 
     if (at < 0) {
-        Internal::parseInline_(line, 0, size, result.spans);
+        Internal::parseInline_(line, 0, size, result);
         return result;
     }
 
@@ -787,7 +903,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
 
         if (next < 0) {
             add_(result.spans, at, size - at, Kind::Quote);
-            Internal::parseInline_(line, at, size, result.spans);
+            Internal::parseInline_(line, at, size, result);
             return result;
         }
 
@@ -852,7 +968,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
         }
     }
 
-    Internal::parseInline_(line, content_start, content_end, result.spans);
+    Internal::parseInline_(line, content_start, content_end, result);
     return result;
 }
 

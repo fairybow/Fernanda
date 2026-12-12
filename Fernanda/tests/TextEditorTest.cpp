@@ -89,6 +89,34 @@ private slots:
         }
     }
 
+    void aBareAddressIsNotChecked()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(owner, u"see www.exmple.com"_s, true);
+
+        QVERIFY(!checks_(*editor, u"exmple"_s));
+    }
+
+    // The caret goes to the first heading the slug matches, and nowhere when
+    // none does or the text isn't styled
+    void goToHeadingMovesTheCaretToTheHeading()
+    {
+        QWidget owner{};
+        auto text = u"intro\n## My Heading\nbody\n# My Heading"_s;
+        auto* editor = editorWith_(owner, text, true);
+
+        QVERIFY(editor->goToHeading(u"my-heading"_s));
+        QCOMPARE(editor->textCursor().blockNumber(), 1);
+        QCOMPARE(editor->textCursor().positionInBlock(), 0);
+
+        QVERIFY(!editor->goToHeading(u"intro"_s));
+        QCOMPARE(editor->textCursor().blockNumber(), 1);
+
+        auto* plain = editorWith_(owner, text, false);
+        QVERIFY(!plain->goToHeading(u"my-heading"_s));
+        QCOMPARE(plain->textCursor().blockNumber(), 0);
+    }
+
     // Typing a fence makes the lines below it code at once
     void typingAFenceStopsCheckingTheLinesBelow()
     {

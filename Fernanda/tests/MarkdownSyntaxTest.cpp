@@ -73,6 +73,8 @@ private:
             return u"LinkText"_s;
         case Kind::LinkUrl:
             return u"LinkUrl"_s;
+        case Kind::Url:
+            return u"Url"_s;
         }
 
         return {};
@@ -328,10 +330,56 @@ private slots:
         addRow_(
             "angle-bracket link",
             u"see <https://x.y/a_b_c>"_s,
-            { u"Marker <"_s, u"LinkUrl https://x.y/a_b_c"_s, u"Marker >"_s },
+            { u"Marker <"_s, u"Url https://x.y/a_b_c"_s, u"Marker >"_s },
             0);
 
         addRow_("angle brackets in text", u"a < b > c"_s, {}, 0);
+
+        addRow_(
+            "bare address",
+            u"see https://a.b/c_d_e."_s,
+            { u"Url https://a.b/c_d_e"_s },
+            0);
+
+        addRow_(
+            "bare www address",
+            u"go www.x.org, now"_s,
+            { u"Url www.x.org"_s },
+            0);
+
+        addRow_(
+            "bare address in parentheses",
+            u"(see https://x.y/a)"_s,
+            { u"Url https://x.y/a"_s },
+            0);
+
+        addRow_(
+            "bare address with its own parentheses",
+            u"https://w.org/A_(b)"_s,
+            { u"Url https://w.org/A_(b)"_s },
+            0);
+
+        addRow_(
+            "bare address in emphasis",
+            u"*https://x.y*"_s,
+            { u"Marker *"_s,
+              u"Emphasis https://x.y"_s,
+              u"Url https://x.y"_s,
+              u"Marker *"_s },
+            0);
+
+        addRow_(
+            "bare address as link text",
+            u"[https://a.b](u)"_s,
+            { u"Marker ["_s,
+              u"LinkText https://a.b"_s,
+              u"Marker ]("_s,
+              u"LinkUrl u"_s,
+              u"Marker )"_s },
+            0);
+
+        addRow_("address inside a word", u"xhttps://a.b"_s, {}, 0);
+        addRow_("prefixes alone", u"see www. and http://"_s, {}, 0);
     }
 
     void inlineSyntax()
@@ -551,6 +599,42 @@ private slots:
         QVERIFY(!MarkdownSyntax::parseLine(u"> a"_s, BACKTICKS_3_).quote);
     }
 
+    // Each followable link, with its whole stretch and its destination as
+    // written. Angle-bracket links are found first, then inline links and
+    // images, then bare addresses
+    void linksAreListedWithTheirDestinations()
+    {
+        auto text = u"[a](u \"t\") <https://x.y> www.z.org ![i](p.png)"_s;
+        auto line = MarkdownSyntax::parseLine(text, Fence{});
+
+        QStringList described{};
+
+        for (const auto& link : line.links) {
+            described << text.mid(link.start, link.length) + u" -> "_s +
+                             text.mid(
+                                 link.destinationStart,
+                                 link.destinationLength);
+        }
+
+        QCOMPARE(
+            described,
+            QStringList(
+                { u"<https://x.y> -> https://x.y"_s,
+                  u"[a](u \"t\") -> u \"t\""_s,
+                  u"![i](p.png) -> p.png"_s,
+                  u"www.z.org -> www.z.org"_s }));
+    }
+
+    // A link comes before an image in its text
+    void aLinkedImageFollowsItsLink()
+    {
+        auto line = MarkdownSyntax::parseLine(u"[![a](p.png)](u)"_s, Fence{});
+
+        QCOMPARE(line.links.size(), 2);
+        QCOMPARE(line.links.at(0).start, 0);
+        QCOMPARE(line.links.at(1).start, 1);
+    }
+
     void aMatchingFenceCloses()
     {
         auto line = MarkdownSyntax::parseLine(u"```  "_s, BACKTICKS_3_);
@@ -603,6 +687,8 @@ private slots:
             << u"<https://wrod.com>"_s << u"wrod"_s << false;
         QTest::newRow("image destination in link text")
             << u"[![alt](wrod.png)](u)"_s << u"wrod"_s << false;
+        QTest::newRow("bare address")
+            << u"see https://wrod.com"_s << u"wrod"_s << false;
         QTest::newRow("fence info string") << u"```cpp"_s << u"cpp"_s << false;
     }
 

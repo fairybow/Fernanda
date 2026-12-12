@@ -19,8 +19,11 @@
 
 #include <QAction>
 #include <QChar>
+#include <QClipboard>
+#include <QDesktopServices>
 #include <QEvent>
 #include <QFont>
+#include <QGuiApplication>
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -32,6 +35,7 @@
 #include <QShowEvent>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QtMinMax>
@@ -50,6 +54,7 @@
 #include "views/AbstractFileView.h"
 #include "views/ViewConstants.h"
 #include "views/text/FindBar.h"
+#include "views/text/MarkdownLinks.h"
 #include "views/text/TextEditor.h"
 #include "views/text/TextSearch.h"
 
@@ -64,6 +69,10 @@ namespace Fernanda {
 // editor's selection; the rest are tinted by the editor. Replacing is done in
 // this view's document, so it reaches the buffer as typing does. Nothing of a
 // search is saved.
+//
+// Links in styled Markdown (TextEditor::linkActivated, and the context menu):
+// a web address opens in the system's browser, and a heading link moves to
+// the heading in this file. Others go nowhere.
 //
 // See docs/Architecture.md, "The prime document".
 class TextFileView : public AbstractFileView
@@ -399,6 +408,14 @@ private:
         model_->registerView(view_doc);
         editor_->setDocument(view_doc);
 
+        // Where a link goes is this view's to say; a new tab means nothing to
+        // a link that stays in this file or leaves the app
+        connect(
+            editor_,
+            &TextEditor::linkActivated,
+            editor_,
+            [this](const QString& written) { followLink_(written); });
+
         // A rename can change the file's extension
         connect(model_, &AbstractFileModel::renamed, editor_, [this] {
             applyMarkdownStyle_();
@@ -609,8 +626,38 @@ private:
         editor_->setFocus();
     }
 
-    // The editor's context menu. Over a misspelled word, it starts with the
-    // dictionary's suggestions, then Add to dictionary and Ignore, sent as
+    // The link a destination as written leads to: a web address, opened in
+    // the system's browser, or a heading in this file, moved to. Nothing for
+    // anything else
+    void followLink_(const QString& written)
+    {
+        using Kind = MarkdownLinks::Target::Kind;
+
+        auto target =
+            MarkdownLinks::targetOf(MarkdownLinks::destinationOf(written));
+
+        if (target.kind == Kind::Web) {
+            QDesktopServices::openUrl(QUrl(target.value));
+        } else if (target.kind == Kind::Heading) {
+            editor_->goToHeading(MarkdownLinks::headingSlug(target.value));
+        }
+    }
+
+    // Whether followLink_ goes anywhere from a destination as written
+    [[nodiscard]] static bool isFollowable_(const QString& written)
+    {
+        using Kind = MarkdownLinks::Target::Kind;
+
+        auto kind =
+            MarkdownLinks::targetOf(MarkdownLinks::destinationOf(written)).kind;
+
+        return kind == Kind::Web || kind == Kind::Heading;
+    }
+
+    // The editor's context menu. Over a link, it starts with Open link (when
+    // followLink_ goes somewhere from it) and Copy link address, which copies
+    // the destination as written. Over a misspelled word, the dictionary's
+    // suggestions come next, then Add to dictionary and Ignore, sent as
     // requests since a view doesn't know its vault. Then always Undo/Redo, the
     // clipboard items, Delete (the selection only), and Select All.
     //
@@ -625,6 +672,19 @@ private:
     void onEditorContextMenuRequested_(const QPoint& pos)
     {
         QMenu menu(editor_);
+
+        auto link = editor_->linkDestinationAt(pos);
+        QAction* open_link = nullptr;
+        QAction* copy_link = nullptr;
+
+        if (link) {
+            if (isFollowable_(*link)) {
+                open_link = menu.addAction(tr("Open link"));
+            }
+
+            copy_link = menu.addAction(tr("Copy link address"));
+            menu.addSeparator();
+        }
 
         auto word_cursor = editor_->wordAt(pos);
         auto word = word_cursor.selectedText();
@@ -694,7 +754,12 @@ private:
             return;
         }
 
-        if (chosen == undo) {
+        if (chosen == open_link) {
+            followLink_(*link);
+        } else if (chosen == copy_link) {
+            QGuiApplication::clipboard()->setText(
+                MarkdownLinks::destinationOf(*link));
+        } else if (chosen == undo) {
             this->undo();
         } else if (chosen == redo) {
             this->redo();

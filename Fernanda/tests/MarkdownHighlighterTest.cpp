@@ -295,6 +295,25 @@ private slots:
             QColor(7, 8, 9));
     }
 
+    // A web address shown as itself is in the link color, bare or in angle
+    // brackets, and the brackets are muted. The accent doesn't change it
+    void aWebAddressIsInTheLinkColor()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# see www.a.b <https://c.d>"_s);
+        attach_(document, false, true);
+
+        QCOMPARE(
+            formatAt_(document, 0, 6).foreground().color(),
+            QColor(7, 8, 9));
+        QCOMPARE(
+            formatAt_(document, 0, 15).foreground().color(),
+            QColor(7, 8, 9));
+        QCOMPARE(
+            formatAt_(document, 0, 14).foreground().color(),
+            QColor(1, 2, 3));
+    }
+
     void aLinksTextAndDestinationAreColoredApart()
     {
         QTextDocument document{};

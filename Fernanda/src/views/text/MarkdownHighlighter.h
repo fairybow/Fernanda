@@ -189,12 +189,12 @@ private:
     // The format for characters in every kind in kinds. Size, weight, slant,
     // and face come from each kind the characters are in. The color is one
     // kind's: muted for markers and a link's destination, which wins, then the
-    // link color for a link's text. With the accent on, a task box takes the
-    // link color, and list markers, headings, quoted text, emphasized text,
-    // and code the accent; with it off, list markers and task boxes are muted
-    // like the other markers. List markers are bold either way. Emphasis
-    // flips the font's slant, so in an italic font it reads upright, as in
-    // print
+    // link color for a link's text and a web address. With the accent on, a
+    // task box takes the link color, and list markers, headings, quoted text,
+    // emphasized text, and code the accent; with it off, list markers and
+    // task boxes are muted like the other markers. List markers are bold
+    // either way. Emphasis flips the font's slant, so in an italic font it
+    // reads upright, as in print
     [[nodiscard]] QTextCharFormat formatFor_(int kinds, int headingLevel) const
     {
         using MarkdownSyntax::Kind;
@@ -256,7 +256,8 @@ private:
         if (muted) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKDOWN_MARKER_ROLE));
-        } else if (has(Kind::LinkText) || has(Kind::TaskBox)) {
+        } else if (
+            has(Kind::LinkText) || has(Kind::Url) || has(Kind::TaskBox)) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKDOWN_LINK_ROLE));
         } else if (accentColor_ && accented) {

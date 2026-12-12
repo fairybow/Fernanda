@@ -19,6 +19,7 @@
 #include <optional>
 
 #include <QChar>
+#include <QCursor>
 #include <QEvent>
 #include <QFont>
 #include <QFontMetricsF>
@@ -59,6 +60,7 @@
 #include "core/spell/WordList.h"
 #include "views/ViewConstants.h"
 #include "views/text/MarkdownHighlighter.h"
+#include "views/text/MarkdownLinks.h"
 #include "views/text/MarkdownSyntax.h"
 #include "views/text/SelectionHandles.h"
 #include "views/text/TextSearch.h"
@@ -117,7 +119,11 @@ private:
 // at each paint, with nothing stored. In styled Markdown, words in code and in
 // a link's destination aren't checked (isSpellChecked). SelectionHandles are
 // painted after the text and offered each mouse event first; TypingHelpers get
-// each key press first, and hear when the caret moves
+// each key press first, and hear when the caret moves.
+//
+// In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
+// destination (linkActivated), and the pointer is a hand over a link while
+// Ctrl is held. What a destination leads to is the view's
 class TextEditor : public QPlainTextEdit
 {
     Q_OBJECT
@@ -364,6 +370,71 @@ public:
     // Returns early when unchanged, as the others do
     void setBarging(bool enabled) { typingHelpers_.setBarging(enabled); }
 
+    // The destination, as written, of the link under a point in the
+    // viewport, while styling is on. The character under the point must be
+    // in the link, so a point past a line's end is under none. An image in a
+    // link's text is under the link
+    [[nodiscard]] std::optional<QString>
+    linkDestinationAt(const QPoint& viewportPosition) const
+    {
+        auto character = characterAt_(viewportPosition);
+        if (character.isNull()) {
+            return std::nullopt;
+        }
+
+        auto block = character.block();
+        auto line = markdownLineOf_(block);
+        if (!line) {
+            return std::nullopt;
+        }
+
+        auto at = character.positionInBlock();
+
+        for (const auto& link : line->links) {
+            if (at >= link.start && at < link.start + link.length) {
+                return block.text().mid(
+                    link.destinationStart,
+                    link.destinationLength);
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    // Put the caret at the first heading whose text matches slug
+    // (MarkdownLinks::headingSlug) and bring it into view. False, moving
+    // nothing, when none does or styling is off
+    bool goToHeading(const QString& slug)
+    {
+        for (auto block = document()->begin(); block.isValid();
+             block = block.next()) {
+            auto line = markdownLineOf_(block);
+            if (!line || line->headingLevel == 0) {
+                continue;
+            }
+
+            auto text = block.text();
+
+            for (const auto& span : line->spans) {
+                if (span.kind == MarkdownSyntax::Kind::Heading &&
+                    MarkdownLinks::headingSlug(
+                        QStringView(text).sliced(span.start, span.length)) ==
+                        slug) {
+                    setTextCursor(QTextCursor(block));
+                    centerCursor();
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+signals:
+    // A link was Ctrl+clicked (Cmd+clicked on macOS), with Shift held for a
+    // new tab
+    void linkActivated(const QString& destination, bool newTab);
+
 protected:
     // What a copy, a cut, or a drag of the selection carries: the selected
     // text exactly as stored, as plain text only, with paragraph breaks as
@@ -416,9 +487,14 @@ protected:
     }
 
     // The typing helpers get each key press first, and one they take goes no
-    // further: the base would type the character a second time
+    // further: the base would type the character a second time. Ctrl alone
+    // only changes the pointer over a link
     void keyPressEvent(QKeyEvent* event) override
     {
+        if (event->key() == Qt::Key_Control) {
+            updateLinkCursor_(viewport()->mapFromGlobal(QCursor::pos()), true);
+        }
+
         if (typingHelpers_.keyPress(event)) {
             event->accept();
             return;
@@ -427,10 +503,33 @@ protected:
         QPlainTextEdit::keyPressEvent(event);
     }
 
-    // The selection handles get each mouse event first, and one they take
-    // goes no further: a press on a handle must not also place the caret
+    void keyReleaseEvent(QKeyEvent* event) override
+    {
+        if (event->key() == Qt::Key_Control) {
+            updateLinkCursor_(viewport()->mapFromGlobal(QCursor::pos()), false);
+        }
+
+        QPlainTextEdit::keyReleaseEvent(event);
+    }
+
+    // A Ctrl+click on a link is taken first, and placing the caret is left
+    // undone. Then the selection handles get each mouse event, and one they
+    // take goes no further: a press on a handle must not also place the
+    // caret
     void mousePressEvent(QMouseEvent* event) override
     {
+        if (event->button() == Qt::LeftButton &&
+            event->modifiers().testFlag(Qt::ControlModifier)) {
+            if (auto destination =
+                    linkDestinationAt(event->position().toPoint())) {
+                event->accept();
+                emit linkActivated(
+                    *destination,
+                    event->modifiers().testFlag(Qt::ShiftModifier));
+                return;
+            }
+        }
+
         if (selectionHandles_.mousePress(event)) {
             event->accept();
             return;
@@ -444,6 +543,12 @@ protected:
         if (selectionHandles_.mouseMove(event)) {
             event->accept();
             return;
+        }
+
+        if (event->buttons() == Qt::NoButton) {
+            updateLinkCursor_(
+                event->position().toPoint(),
+                event->modifiers().testFlag(Qt::ControlModifier));
         }
 
         QPlainTextEdit::mouseMoveEvent(event);
@@ -511,6 +616,8 @@ private:
     MarkdownHighlighter* markdownHighlighter_ = nullptr;
     SelectionHandles selectionHandles_{ this };
     TypingHelpers typingHelpers_{ this };
+    // Whether the pointer is the hand over a link (updateLinkCursor_)
+    bool linkCursor_ = false;
 
     void setup_()
     {
@@ -525,6 +632,10 @@ private:
 
         lineNumberArea_ = new Internal::LineNumberArea_(this);
         lineNumberArea_->hide();
+
+        // Moves with no button held change the pointer over a selection
+        // handle and, with Ctrl, over a link
+        viewport()->setMouseTracking(true);
 
         // A tenth, hundredth, thousandth line needs another digit
         connect(
@@ -612,6 +723,60 @@ private:
         }
 
         layoutLineNumberArea_();
+    }
+
+    // The character under a point in the viewport, as a cursor just before
+    // it, or a null cursor if the point is past a line's end or off the text
+    [[nodiscard]] QTextCursor characterAt_(const QPoint& viewportPosition) const
+    {
+        auto block = cursorForPosition(viewportPosition).block();
+        if (!block.isValid()) {
+            return {};
+        }
+
+        auto geometry =
+            blockBoundingGeometry(block).translated(contentOffset());
+        auto local = QPointF(viewportPosition) - geometry.topLeft();
+        const auto* layout = block.layout();
+
+        for (auto i = 0; i < layout->lineCount(); ++i) {
+            auto text_line = layout->lineAt(i);
+
+            if (local.y() < text_line.y() ||
+                local.y() >= text_line.y() + text_line.height()) {
+                continue;
+            }
+
+            if (local.x() < text_line.x() ||
+                local.x() >= text_line.x() + text_line.naturalTextWidth()) {
+                return {};
+            }
+
+            QTextCursor cursor(block);
+            cursor.setPosition(
+                block.position() +
+                text_line.xToCursor(local.x(), QTextLine::CursorOnCharacter));
+            return cursor;
+        }
+
+        return {};
+    }
+
+    // The hand while Ctrl is held over a link, the text area's I-beam
+    // otherwise. Set only when it changes, and the link only looked for
+    // while Ctrl is held
+    void updateLinkCursor_(const QPoint& viewportPosition, bool ctrlHeld)
+    {
+        auto over_link =
+            ctrlHeld && linkDestinationAt(viewportPosition).has_value();
+
+        if (over_link == linkCursor_) {
+            return;
+        }
+
+        linkCursor_ = over_link;
+        viewport()->setCursor(
+            over_link ? Qt::PointingHandCursor : Qt::IBeamCursor);
     }
 
     // A block's Markdown syntax while styling is on, given the fence the block

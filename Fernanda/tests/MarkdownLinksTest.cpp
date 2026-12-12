@@ -1,0 +1,133 @@
+/*
+ * Fernanda — A plain-text writing app for fiction, poetry, and long projects
+ * Copyright (C) 2026 fairybow
+ *
+ * <https://fernanda.fairybow.com>
+ * <https://github.com/fairybow/Fernanda>
+ *
+ * This program is free software, redistributable and/or modifiable under the
+ * terms of the GNU GPL v3. It's distributed in the hope that it will be useful
+ * but without any warranty (even the implied warranty of merchantability or
+ * fitness for a particular purpose)
+ *
+ * See the LICENSE file or visit <https://www.gnu.org/licenses/>
+ */
+
+#include <QObject>
+#include <QString>
+#include <QTest>
+
+#include "views/text/MarkdownLinks.h"
+
+using namespace Qt::StringLiterals;
+using Fernanda::MarkdownLinks::Target;
+
+namespace MarkdownLinks = Fernanda::MarkdownLinks;
+
+Q_DECLARE_METATYPE(Target::Kind)
+
+// Where a link's destination, as written, leads: the destination freed of its
+// brackets, title, and escapes; which kind of place it is; and the form a
+// heading and a heading link are matched in.
+//
+// Qt Test runs every private slot as a test
+class MarkdownLinksTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void destinationOf_data()
+    {
+        QTest::addColumn<QString>("written");
+        QTest::addColumn<QString>("expected");
+
+        QTest::newRow("plain") << u"notes.md"_s << u"notes.md"_s;
+        QTest::newRow("title") << u"notes.md \"A title\""_s << u"notes.md"_s;
+        QTest::newRow("spaces around") << u"  notes.md  "_s << u"notes.md"_s;
+        QTest::newRow("angle brackets")
+            << u"<my notes.md> \"t\""_s << u"my notes.md"_s;
+        QTest::newRow("unclosed angle bracket")
+            << u"<my notes.md"_s << u"my notes.md"_s;
+        QTest::newRow("escape") << u"a\\(b\\).md"_s << u"a(b).md"_s;
+        QTest::newRow("backslash before a letter")
+            << u"a\\b.md"_s << u"a\\b.md"_s;
+        QTest::newRow("empty") << u""_s << u""_s;
+    }
+
+    void destinationOf()
+    {
+        QFETCH(QString, written);
+        QFETCH(QString, expected);
+
+        QCOMPARE(MarkdownLinks::destinationOf(written), expected);
+    }
+
+    void targetOf_data()
+    {
+        QTest::addColumn<QString>("destination");
+        QTest::addColumn<Target::Kind>("kind");
+        QTest::addColumn<QString>("value");
+
+        QTest::newRow("https")
+            << u"https://a.b/c"_s << Target::Kind::Web << u"https://a.b/c"_s;
+        QTest::newRow("http in capitals")
+            << u"HTTP://a.b"_s << Target::Kind::Web << u"HTTP://a.b"_s;
+        QTest::newRow("mailto")
+            << u"mailto:me@a.b"_s << Target::Kind::Web << u"mailto:me@a.b"_s;
+        QTest::newRow("www")
+            << u"www.a.b"_s << Target::Kind::Web << u"http://www.a.b"_s;
+        QTest::newRow("file scheme")
+            << u"file:///C:/x.exe"_s << Target::Kind::None << u""_s;
+        QTest::newRow("javascript scheme")
+            << u"javascript:alert(1)"_s << Target::Kind::None << u""_s;
+        QTest::newRow("heading")
+            << u"#My%20Heading"_s << Target::Kind::Heading << u"My Heading"_s;
+        QTest::newRow("bare hash") << u"#"_s << Target::Kind::None << u""_s;
+        QTest::newRow("relative file")
+            << u"sub/My%20Notes.md"_s << Target::Kind::File
+            << u"sub/My Notes.md"_s;
+        QTest::newRow("file with heading")
+            << u"notes.md#part"_s << Target::Kind::File << u"notes.md"_s;
+        QTest::newRow("windows drive")
+            << u"C:/notes.md"_s << Target::Kind::File << u"C:/notes.md"_s;
+        QTest::newRow("empty") << u""_s << Target::Kind::None << u""_s;
+    }
+
+    void targetOf()
+    {
+        QFETCH(QString, destination);
+        QFETCH(Target::Kind, kind);
+        QFETCH(QString, value);
+
+        auto target = MarkdownLinks::targetOf(destination);
+
+        QCOMPARE(target.kind, kind);
+        QCOMPARE(target.value, value);
+    }
+
+    void headingSlug_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QString>("expected");
+
+        QTest::newRow("heading line") << u"## My Heading!"_s << u"my-heading"_s;
+        QTest::newRow("closing markers")
+            << u"# My Heading ##"_s << u"my-heading"_s;
+        QTest::newRow("link text") << u"My Heading"_s << u"my-heading"_s;
+        QTest::newRow("github form") << u"my-heading"_s << u"my-heading"_s;
+        QTest::newRow("accented")
+            << u"# Caf\u00E9 Scene"_s << u"caf\u00E9-scene"_s;
+        QTest::newRow("digits") << u"# Part 2"_s << u"part-2"_s;
+    }
+
+    void headingSlug()
+    {
+        QFETCH(QString, text);
+        QFETCH(QString, expected);
+
+        QCOMPARE(MarkdownLinks::headingSlug(text), expected);
+    }
+};
+
+QTEST_MAIN(MarkdownLinksTest)
+#include "MarkdownLinksTest.moc"

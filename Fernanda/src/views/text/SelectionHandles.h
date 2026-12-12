@@ -73,9 +73,8 @@ public:
 
     [[nodiscard]] bool isEnabled() const noexcept { return enabled_; }
 
-    // The viewport tracks the mouse only while the handles are on: the hover
-    // cursor needs move events with no button held, and nothing else here
-    // does
+    // The hover cursor needs move events with no button held, which the
+    // editor's viewport always tracks
     void setEnabled(bool enabled)
     {
         if (enabled == enabled_) {
@@ -87,9 +86,7 @@ public:
         selecting_ = false;
         setHovering_(false);
 
-        auto* viewport = editor_->viewport();
-        viewport->setMouseTracking(enabled);
-        viewport->update();
+        editor_->viewport()->update();
     }
 
     // Draw the handles, from the editor's paintEvent once the text is drawn.
