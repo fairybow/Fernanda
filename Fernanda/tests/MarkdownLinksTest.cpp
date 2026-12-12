@@ -17,6 +17,8 @@
 #include <QString>
 #include <QTest>
 
+#include <Coco/Path.h>
+
 #include "views/text/MarkdownLinks.h"
 
 using namespace Qt::StringLiterals;
@@ -27,8 +29,8 @@ namespace MarkdownLinks = Fernanda::MarkdownLinks;
 Q_DECLARE_METATYPE(Target::Kind)
 
 // Where a link's destination, as written, leads: the destination freed of its
-// brackets, title, and escapes; which kind of place it is; and the form a
-// heading and a heading link are matched in.
+// brackets, title, and escapes; which kind of place it is; the form a heading
+// and a heading link are matched in; and where a file link's file may be.
 //
 // Qt Test runs every private slot as a test
 class MarkdownLinksTest : public QObject
@@ -126,6 +128,30 @@ private slots:
         QFETCH(QString, expected);
 
         QCOMPARE(MarkdownLinks::headingSlug(text), expected);
+    }
+
+    // Beside the linking file first, then from the vault's root
+    void aRelativeFileLinkIsLookedForBesideThenFromTheRoot()
+    {
+        auto root = Coco::Path::Temp("vault");
+        auto folder = root / Coco::Path(u"chapters"_s);
+
+        QCOMPARE(
+            MarkdownLinks::fileLinkCandidates(folder, root, u"notes.md"_s),
+            Coco::PathList(
+                { folder / Coco::Path(u"notes.md"_s),
+                  root / Coco::Path(u"notes.md"_s) }));
+    }
+
+    // From the vault's root only, however many slashes lead
+    void aFileLinkFromSlashIsFromTheRoot()
+    {
+        auto root = Coco::Path::Temp("vault");
+        auto folder = root / Coco::Path(u"chapters"_s);
+
+        QCOMPARE(
+            MarkdownLinks::fileLinkCandidates(folder, root, u"//a/b.md"_s),
+            Coco::PathList({ root / Coco::Path(u"a/b.md"_s) }));
     }
 };
 

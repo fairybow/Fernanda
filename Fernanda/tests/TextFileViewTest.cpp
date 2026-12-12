@@ -15,6 +15,8 @@
 
 #include <QByteArray>
 #include <QObject>
+#include <QSignalSpy>
+#include <QString>
 #include <QTest>
 
 #include <Coco/Path.h>
@@ -25,6 +27,7 @@
 #include "views/text/TextEditor.h"
 #include "views/text/TextFileView.h"
 
+using namespace Qt::StringLiterals;
 using Fernanda::PathKey;
 using Fernanda::TextEditor;
 using Fernanda::TextFileModel;
@@ -36,7 +39,7 @@ using Fernanda::VaultConfig;
 // converting a file between plain text and Markdown restyles its open views,
 // and only while the vault's Style Markdown switch is on. A view styles
 // nothing until it has the vault's config, as the window gives it straight
-// after making it.
+// after making it. A followed link to a file goes to the window, decoded.
 //
 // Qt Test runs every private slot as a test
 class TextFileViewTest : public QObject
@@ -123,6 +126,25 @@ private slots:
         QVERIFY(config.setStyleMarkdown(true));
         view.applyConfig(config);
         QVERIFY(isStyled_(view));
+    }
+
+    // The path freed of its title and percent-encoding, with whether a new
+    // tab was asked for. A heading link stays in the view
+    void aFileLinkGoesToTheWindow()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
+        TextFileView view(&model);
+        applyDefaults_(view);
+
+        QSignalSpy spy(&view, &TextFileView::fileLinkActivated);
+        auto* editor = view.findChild<TextEditor*>();
+
+        emit editor->linkActivated(u"sub/My%20Notes.md \"t\""_s, true);
+        emit editor->linkActivated(u"#heading"_s, false);
+
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.at(0).at(0).toString(), u"sub/My Notes.md"_s);
+        QCOMPARE(spy.at(0).at(1).toBool(), true);
     }
 };
 

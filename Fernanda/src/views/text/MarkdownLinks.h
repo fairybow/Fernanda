@@ -20,11 +20,14 @@
 #include <QStringView>
 #include <QUrl>
 
+#include <Coco/Path.h>
+
 using namespace Qt::StringLiterals;
 
 // Where a Markdown link goes, from its destination as written
-// (MarkdownSyntax::Link), and how a heading link finds its heading. Free
-// functions, tested without an editor. QtCore-only.
+// (MarkdownSyntax::Link), how a heading link finds its heading, and where a
+// file link's file may be. Free functions, tested without an editor or a disk.
+// QtCore-only.
 //
 // A destination is a web address, a heading in the same file, or a path to a
 // file. Only http, https, and mailto addresses are web addresses; any other
@@ -183,6 +186,29 @@ namespace Internal {
     }
 
     return slug.sliced(start, end - start);
+}
+
+// Where a file link's path may lead, in the order to look: from the vault's
+// root for a path starting with /, as in Obsidian; beside the linking file,
+// then from the vault's root, for any other. An absolute path from the
+// system (C:/...) is itself. Nothing here touches the disk
+[[nodiscard]] inline Coco::PathList fileLinkCandidates(
+    const Coco::Path& linkingFolder,
+    const Coco::Path& vaultRoot,
+    const QString& path)
+{
+    if (path.startsWith(u'/')) {
+        qsizetype start = 0;
+
+        while (start < path.size() && path[start] == u'/') {
+            ++start;
+        }
+
+        return { vaultRoot / Coco::Path(path.sliced(start)) };
+    }
+
+    Coco::Path relative(path);
+    return { linkingFolder / relative, vaultRoot / relative };
 }
 
 } // namespace Fernanda::MarkdownLinks

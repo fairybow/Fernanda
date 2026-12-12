@@ -89,6 +89,7 @@
 #include "views/AbstractFileView.h"
 #include "views/ImageFileView.h"
 #include "views/PdfFileView.h"
+#include "views/text/MarkdownLinks.h"
 #include "views/text/TextFileView.h"
 
 namespace Fernanda::Ui {
@@ -1141,6 +1142,18 @@ private:
                 vault_,
                 &Vault::ignoreWord);
 
+            // Queued, so the click that followed the link is done before the
+            // view is replaced. The view is the context, so a link from a view
+            // closed in between goes nowhere
+            connect(
+                text_view,
+                &TextFileView::fileLinkActivated,
+                text_view,
+                [this, text_view](const QString& path, bool newTab) {
+                    openFileLink_(text_view, path, newTab);
+                },
+                Qt::QueuedConnection);
+
             // So does its writing history. An edit typed here, or an undo or
             // redo asked for here, names this view's local document as its
             // source, so of every view of the buffer, in every window, only
@@ -1339,6 +1352,62 @@ private:
             tree->replacePage(current, page, title);
         } else {
             tree->addToActiveLeaf(page, title);
+        }
+    }
+
+    // A file link followed in view, path as the link spells it
+    // (MarkdownLinks::fileLinkCandidates). The first place it leads that holds
+    // a file decides: the link goes nowhere if that file isn't in one of this
+    // window's vaults, as a dropped file, or isn't a type Fernanda opens. The
+    // vault looked in is the linking file's.
+    //
+    // The file takes the view's own tab, as in Obsidian's Source mode, so the
+    // tab's back arrow returns to the link. A link to the file the view
+    // already shows leaves it be. With newTab, or in a pinned tab, it opens in
+    // a new tab in the active leaf, which the click made the view's
+    void openFileLink_(AbstractFileView* view, const QString& path, bool newTab)
+    {
+        auto* tree = treeHosting_(view);
+        auto source = view->model()->key();
+        auto* source_vault = vaultOf_(source);
+
+        if (!tree || !source_vault) {
+            return;
+        }
+
+        PathKey key{};
+
+        for (const auto& candidate : MarkdownLinks::fileLinkCandidates(
+                 source.path().parent(),
+                 source_vault->root(),
+                 path)) {
+            if (candidate.isFile()) {
+                key = PathKey::of(candidate);
+                break;
+            }
+        }
+
+        if (key.isEmpty() || !vaultOf_(key) ||
+            !FileTypes::isSupported(key.path())) {
+            return;
+        }
+
+        auto replace = !newTab && !isPagePinned(view);
+
+        if (replace && key == source) {
+            return;
+        }
+
+        auto* linked = makeView_(key, lossyOpenPrompt_(tree->window()));
+        if (!linked) {
+            return; // refused (unreadable); the store warned
+        }
+
+        if (replace) {
+            passTabHistoryOn_(view, linked);
+            tree->replacePage(view, linked, linked->model()->title());
+        } else {
+            tree->addToActiveLeaf(linked, linked->model()->title());
         }
     }
 

@@ -71,8 +71,9 @@ namespace Fernanda {
 // search is saved.
 //
 // Links in styled Markdown (TextEditor::linkActivated, and the context menu):
-// a web address opens in the system's browser, and a heading link moves to
-// the heading in this file. Others go nowhere.
+// a web address opens in the system's browser, a heading link moves to the
+// heading in this file, and a file link goes to the window to open
+// (fileLinkActivated), since a view doesn't know its vault. Others go nowhere.
 //
 // See docs/Architecture.md, "The prime document".
 class TextFileView : public AbstractFileView
@@ -245,6 +246,12 @@ signals:
     void addToDictionaryRequested(const QString& word);
     void ignoreWordRequested(const QString& word);
 
+    // A link to a file was followed: path is as the link spells it,
+    // percent-decoded, for the window to find and open, in a new tab if
+    // newTab. The window opens it once the click is done, as opening it in
+    // this view's own tab replaces this view
+    void fileLinkActivated(const QString& path, bool newTab);
+
 protected:
     // Ctrl+Z and Ctrl+Y go to the window's document.undo and document.redo,
     // the only undo path. This view's document has undo disabled (the model's
@@ -408,13 +415,13 @@ private:
         model_->registerView(view_doc);
         editor_->setDocument(view_doc);
 
-        // Where a link goes is this view's to say; a new tab means nothing to
-        // a link that stays in this file or leaves the app
         connect(
             editor_,
             &TextEditor::linkActivated,
             editor_,
-            [this](const QString& written) { followLink_(written); });
+            [this](const QString& written, bool newTab) {
+                followLink_(written, newTab);
+            });
 
         // A rename can change the file's extension
         connect(model_, &AbstractFileModel::renamed, editor_, [this] {
@@ -627,9 +634,10 @@ private:
     }
 
     // The link a destination as written leads to: a web address, opened in
-    // the system's browser, or a heading in this file, moved to. Nothing for
-    // anything else
-    void followLink_(const QString& written)
+    // the system's browser; a heading in this file, moved to; or a file, for
+    // the window. Nothing for anything else. A new tab matters to a file link
+    // only
+    void followLink_(const QString& written, bool newTab)
     {
         using Kind = MarkdownLinks::Target::Kind;
 
@@ -640,10 +648,13 @@ private:
             QDesktopServices::openUrl(QUrl(target.value));
         } else if (target.kind == Kind::Heading) {
             editor_->goToHeading(MarkdownLinks::headingSlug(target.value));
+        } else if (target.kind == Kind::File) {
+            emit fileLinkActivated(target.value, newTab);
         }
     }
 
-    // Whether followLink_ goes anywhere from a destination as written
+    // Whether followLink_ does anything with a destination as written. A file
+    // link may still find no file
     [[nodiscard]] static bool isFollowable_(const QString& written)
     {
         using Kind = MarkdownLinks::Target::Kind;
@@ -651,7 +662,7 @@ private:
         auto kind =
             MarkdownLinks::targetOf(MarkdownLinks::destinationOf(written)).kind;
 
-        return kind == Kind::Web || kind == Kind::Heading;
+        return kind != Kind::None;
     }
 
     // The editor's context menu. Over a link, it starts with Open link (when
@@ -755,7 +766,7 @@ private:
         }
 
         if (chosen == open_link) {
-            followLink_(*link);
+            followLink_(*link, false);
         } else if (chosen == copy_link) {
             QGuiApplication::clipboard()->setText(
                 MarkdownLinks::destinationOf(*link));
