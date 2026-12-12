@@ -9,7 +9,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Settings toggle for default new tab file type (TXT or MD)
 - [ ] Make the MD links followable (browser or within document itself)
 - [ ] Background for code blocks / lines
-- [ ] Differnet default font for MD vs TXT? (Would we then do the same for Fountain later?)
+- [ ] Different default font for MD vs TXT? (Would we then do the same for Fountain later?)
+- [ ] Potentially swap no-TXT indicator to no-MD indicator when switching new file type
 - [ ] Fix website title in search results
 - [ ] Dev toggle in UiConstants for a hairline above status bar
 - [ ] Hunt for too-narrow tests and remove them if needed
