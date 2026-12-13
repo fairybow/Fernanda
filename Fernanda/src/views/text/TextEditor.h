@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <optional>
 
+#include <QApplication>
 #include <QChar>
 #include <QCoreApplication>
 #include <QCursor>
@@ -44,6 +45,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QResizeEvent>
+#include <QShowEvent>
 #include <QString>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -53,8 +55,6 @@
 #include <QTextLayout>
 #include <QTextLine>
 #include <QWidget>
-#include <QWindow> // DX
-#include <QApplication> // DX
 #include <QtMath>
 #include <QtMinMax>
 
@@ -140,15 +140,13 @@ public:
         : QPlainTextEdit(parentTextFileView)
     {
         setup_();
-        dx_(u"constructed"_s); // DX
     }
 
-    // Hands back the I-beam (releasePointer_)
+    // Lets go of the link hand (setHand_)
     ~TextEditor() override
     {
         TRACER;
-        dx_(u"destroying"_s); // DX
-        releasePointer_();
+        setHand_(false);
     }
 
     // A document for this editor to show, with Qt's plain-text layout and the
@@ -575,26 +573,29 @@ protected:
         QPlainTextEdit::mouseReleaseEvent(event);
     }
 
-    // While the pointer is over the text, Ctrl is heard wherever focus is
-    // (eventFilter), since it changes the pointer over a link: the
-    // application's events are watched from entering until leaving. On
-    // entering, the pointer is set from the keys as they are now
-    bool viewportEvent(QEvent* event) override
+    // While shown, the editor watches the application's events (eventFilter):
+    // Ctrl changes the pointer over a link wherever focus is
+    void showEvent(QShowEvent* event) override
     {
-        if (event->type() == QEvent::Enter) {
-            dx_(u"viewport ENTER"_s); // DX
-            QCoreApplication::instance()->installEventFilter(this);
-            refreshPointer_();
-        } else if (event->type() == QEvent::Leave) {
-            dx_(u"viewport LEAVE"_s); // DX
-            QCoreApplication::instance()->removeEventFilter(this);
-        }
-
-        return QPlainTextEdit::viewportEvent(event);
+        QPlainTextEdit::showEvent(event);
+        QCoreApplication::instance()->installEventFilter(this);
+        refreshPointer_();
     }
 
-    // Ctrl pressed or released anywhere, while the pointer is over the text.
-    // Nothing is taken
+    // Lets go of the link hand (setHand_)
+    void hideEvent(QHideEvent* event) override
+    {
+        QCoreApplication::instance()->removeEventFilter(this);
+        setHand_(false);
+        QPlainTextEdit::hideEvent(event);
+    }
+
+    // Ctrl pressed or released anywhere, and, while the link hand is up, the
+    // mouse moving anywhere, which may take it off the link. Whether the
+    // pointer is over this editor's text is asked of where it is, not of
+    // Qt's enter and leave events, which can stop arriving when the widget
+    // under the pointer is replaced mid-click, as a link or the mouse's back
+    // button does. Nothing is taken
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         auto type = event->type();
@@ -604,32 +605,22 @@ protected:
 
             if (key_event->key() == Qt::Key_Control &&
                 !key_event->isAutoRepeat()) {
-                if (event != dxLastKey_) { // DX
-                    dxLastKey_ = event; // DX
-                    dx_(type == QEvent::KeyPress ? u"filter: Ctrl PRESS"_s // DX
-                                                 : u"filter: Ctrl RELEASE"_s); // DX
-                } // DX
-                updatePointer_(
-                    viewport()->mapFromGlobal(QCursor::pos()),
-                    type == QEvent::KeyPress);
+                refreshPointer_(type == QEvent::KeyPress);
             }
+        } else if (type == QEvent::MouseMove && handUp_) {
+            refreshPointer_(
+                static_cast<QMouseEvent*>(event)->modifiers().testFlag(
+                    Qt::ControlModifier));
+        } else if (type == QEvent::ApplicationDeactivate) {
+            setHand_(false);
         }
 
         return QPlainTextEdit::eventFilter(watched, event);
     }
 
-    // Hands back the I-beam (releasePointer_)
-    void hideEvent(QHideEvent* event) override
-    {
-        dx_(u"hide"_s); // DX
-        releasePointer_();
-        QPlainTextEdit::hideEvent(event);
-    }
-
     // Focus may come back with Ctrl held or released elsewhere
     void focusInEvent(QFocusEvent* event) override
     {
-        dx_(u"focus IN"_s); // DX
         QPlainTextEdit::focusInEvent(event);
         refreshPointer_();
     }
@@ -686,6 +677,8 @@ private:
     MarkdownHighlighter* markdownHighlighter_ = nullptr;
     SelectionHandles selectionHandles_{ this };
     TypingHelpers typingHelpers_{ this };
+    // Whether this editor has the link hand up (setHand_)
+    bool handUp_ = false;
 
     void setup_()
     {
@@ -830,59 +823,52 @@ private:
         return {};
     }
 
-    // The one place the viewport's pointer is set, from everything that
-    // decides it: a closed hand dragging a selection handle, an open hand
-    // over one, a pointing hand over a link while Ctrl is held, and the text
-    // area's I-beam otherwise. Compared with the pointer showing, not with a
-    // remembered one, so nothing else setting it can leave this out of step.
-    // The link is only looked for while Ctrl is held
+    // The one place the pointer over the text is decided: a closed hand
+    // dragging a selection handle, an open hand over one, a pointing hand over
+    // a link while Ctrl is held, and the text area's I-beam otherwise. The
+    // handles' hands and the I-beam are the viewport's own pointer, compared
+    // with the one set, not a remembered one. The link hand is the
+    // application's override pointer (setHand_). The link is only looked for
+    // while Ctrl is held
     void updatePointer_(const QPoint& viewportPosition, bool ctrlHeld)
     {
-        auto shape = Qt::IBeamCursor;
+        auto dragging = selectionHandles_.isDragging();
+        auto hovering = selectionHandles_.isHovering();
 
-        if (selectionHandles_.isDragging()) {
-            shape = Qt::ClosedHandCursor;
-        } else if (selectionHandles_.isHovering()) {
-            shape = Qt::OpenHandCursor;
-        } else if (
-            ctrlHeld && linkDestinationAt(viewportPosition).has_value()) {
-            shape = Qt::PointingHandCursor;
-        }
+        setHand_(
+            ctrlHeld && !dragging && !hovering &&
+            viewport()->rect().contains(viewportPosition) &&
+            linkDestinationAt(viewportPosition).has_value());
 
-        auto before = viewport()->cursor().shape(); // DX
-        if (ctrlHeld || before != shape) { // DX
-            dx_(u"updatePointer: ctrl=%1 want=%2 widgetHad=%3 %4"_s // DX
-                    .arg(ctrlHeld) // DX
-                    .arg(int(shape)) // DX
-                    .arg(int(before)) // DX
-                    .arg(before != shape ? u"SETTING"_s : u"no change"_s)); // DX
-        } // DX
+        auto shape = dragging   ? Qt::ClosedHandCursor
+                     : hovering ? Qt::OpenHandCursor
+                                : Qt::IBeamCursor;
 
         if (viewport()->cursor().shape() != shape) {
             viewport()->setCursor(shape);
         }
     }
 
-    const QEvent* dxLastKey_ = nullptr; // DX
+    // The link hand, as the application's override pointer, which goes to the
+    // screen whatever widget Qt believes the mouse is in: a widget's own
+    // pointer is shown only for that one, and Qt can lose track of it when the
+    // widget under the pointer is replaced mid-click. Pushed once and popped
+    // once, on any way out (hidden, destroyed, the app left), so none is left
+    // behind; popped, Qt shows what it would have without it
+    void setHand_(bool up)
+    {
+        if (up == handUp_) {
+            return;
+        }
 
-    // DX: one log line with what Qt thinks at this moment
-    void dx_(const QString& what) const // DX
-    { // DX
-        auto* under = QApplication::widgetAt(QCursor::pos()); // DX
-        auto* handle = window() ? window()->windowHandle() : nullptr; // DX
-        INFO("DX editor={} | {} | viewport.underMouse={} | " // DX
-             "widgetAt={} {} | window cursor={} | override={}", // DX
-             QString::number(quintptr(this), 16), // DX
-             what, // DX
-             viewport()->underMouse(), // DX
-             under ? QString::fromLatin1(under->metaObject()->className()) // DX
-                   : u"none"_s, // DX
-             under == viewport() ? u"(THIS viewport)"_s : u""_s, // DX
-             handle ? int(handle->cursor().shape()) : -1, // DX
-             QGuiApplication::overrideCursor() // DX
-                 ? int(QGuiApplication::overrideCursor()->shape()) // DX
-                 : -1); // DX
-    } // DX
+        handUp_ = up;
+
+        if (up) {
+            QGuiApplication::setOverrideCursor(Qt::PointingHandCursor);
+        } else {
+            QGuiApplication::restoreOverrideCursor();
+        }
+    }
 
     // A mouse event carries the keys held, and a link only counts with no
     // button held
@@ -894,30 +880,26 @@ private:
                 event->modifiers().testFlag(Qt::ControlModifier));
     }
 
-    // The I-beam back, from an editor about to be hidden or destroyed, as when
-    // a file link replaces the view the pointer is over. Qt shows a widget's
-    // pointer for the widget it last saw the mouse enter, so a hand left here
-    // stays on screen over whatever replaces this editor until the mouse is
-    // seen entering that. The editor that takes its place starts with the
-    // I-beam, so it then matches
-    void releasePointer_()
+    // From where the pointer is now, when no mouse event on this editor says.
+    // Over this editor's text means this viewport is the widget at that spot
+    // on screen, which a window or pane above it would be instead; elsewhere,
+    // the link hand comes down and the rest is left alone
+    void refreshPointer_(bool ctrlHeld)
     {
-        dx_(u"releasePointer"_s); // DX
-        if (viewport()->cursor().shape() != Qt::IBeamCursor) {
-            viewport()->setCursor(Qt::IBeamCursor);
-        }
-    }
+        auto position = QCursor::pos();
 
-    // From where the pointer is and the keys held now, asked of the system,
-    // when the pointer is over the text and no mouse event says
-    void refreshPointer_()
-    {
-        if (!viewport()->underMouse()) {
+        if (QApplication::widgetAt(position) != viewport()) {
+            setHand_(false);
             return;
         }
 
-        updatePointer_(
-            viewport()->mapFromGlobal(QCursor::pos()),
+        updatePointer_(viewport()->mapFromGlobal(position), ctrlHeld);
+    }
+
+    // With the keys held now, asked of the system
+    void refreshPointer_()
+    {
+        refreshPointer_(
             QGuiApplication::queryKeyboardModifiers().testFlag(
                 Qt::ControlModifier));
     }
