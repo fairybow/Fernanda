@@ -53,6 +53,8 @@
 #include <QTextLayout>
 #include <QTextLine>
 #include <QWidget>
+#include <QWindow> // DX
+#include <QApplication> // DX
 #include <QtMath>
 #include <QtMinMax>
 
@@ -138,12 +140,14 @@ public:
         : QPlainTextEdit(parentTextFileView)
     {
         setup_();
+        dx_(u"constructed"_s); // DX
     }
 
     // Hands back the I-beam (releasePointer_)
     ~TextEditor() override
     {
         TRACER;
+        dx_(u"destroying"_s); // DX
         releasePointer_();
     }
 
@@ -578,9 +582,11 @@ protected:
     bool viewportEvent(QEvent* event) override
     {
         if (event->type() == QEvent::Enter) {
+            dx_(u"viewport ENTER"_s); // DX
             QCoreApplication::instance()->installEventFilter(this);
             refreshPointer_();
         } else if (event->type() == QEvent::Leave) {
+            dx_(u"viewport LEAVE"_s); // DX
             QCoreApplication::instance()->removeEventFilter(this);
         }
 
@@ -598,6 +604,11 @@ protected:
 
             if (key_event->key() == Qt::Key_Control &&
                 !key_event->isAutoRepeat()) {
+                if (event != dxLastKey_) { // DX
+                    dxLastKey_ = event; // DX
+                    dx_(type == QEvent::KeyPress ? u"filter: Ctrl PRESS"_s // DX
+                                                 : u"filter: Ctrl RELEASE"_s); // DX
+                } // DX
                 updatePointer_(
                     viewport()->mapFromGlobal(QCursor::pos()),
                     type == QEvent::KeyPress);
@@ -610,6 +621,7 @@ protected:
     // Hands back the I-beam (releasePointer_)
     void hideEvent(QHideEvent* event) override
     {
+        dx_(u"hide"_s); // DX
         releasePointer_();
         QPlainTextEdit::hideEvent(event);
     }
@@ -617,6 +629,7 @@ protected:
     // Focus may come back with Ctrl held or released elsewhere
     void focusInEvent(QFocusEvent* event) override
     {
+        dx_(u"focus IN"_s); // DX
         QPlainTextEdit::focusInEvent(event);
         refreshPointer_();
     }
@@ -836,10 +849,40 @@ private:
             shape = Qt::PointingHandCursor;
         }
 
+        auto before = viewport()->cursor().shape(); // DX
+        if (ctrlHeld || before != shape) { // DX
+            dx_(u"updatePointer: ctrl=%1 want=%2 widgetHad=%3 %4"_s // DX
+                    .arg(ctrlHeld) // DX
+                    .arg(int(shape)) // DX
+                    .arg(int(before)) // DX
+                    .arg(before != shape ? u"SETTING"_s : u"no change"_s)); // DX
+        } // DX
+
         if (viewport()->cursor().shape() != shape) {
             viewport()->setCursor(shape);
         }
     }
+
+    const QEvent* dxLastKey_ = nullptr; // DX
+
+    // DX: one log line with what Qt thinks at this moment
+    void dx_(const QString& what) const // DX
+    { // DX
+        auto* under = QApplication::widgetAt(QCursor::pos()); // DX
+        auto* handle = window() ? window()->windowHandle() : nullptr; // DX
+        INFO("DX editor={} | {} | viewport.underMouse={} | " // DX
+             "widgetAt={} {} | window cursor={} | override={}", // DX
+             QString::number(quintptr(this), 16), // DX
+             what, // DX
+             viewport()->underMouse(), // DX
+             under ? QString::fromLatin1(under->metaObject()->className()) // DX
+                   : u"none"_s, // DX
+             under == viewport() ? u"(THIS viewport)"_s : u""_s, // DX
+             handle ? int(handle->cursor().shape()) : -1, // DX
+             QGuiApplication::overrideCursor() // DX
+                 ? int(QGuiApplication::overrideCursor()->shape()) // DX
+                 : -1); // DX
+    } // DX
 
     // A mouse event carries the keys held, and a link only counts with no
     // button held
@@ -859,6 +902,7 @@ private:
     // I-beam, so it then matches
     void releasePointer_()
     {
+        dx_(u"releasePointer"_s); // DX
         if (viewport()->cursor().shape() != Qt::IBeamCursor) {
             viewport()->setCursor(Qt::IBeamCursor);
         }
