@@ -113,8 +113,9 @@ private slots:
         QCOMPARE(editor->textCursor().blockNumber(), 1);
 
         auto* plain = editorWith_(owner, text, false);
+        auto before = plain->textCursor().position();
         QVERIFY(!plain->goToHeading(u"my-heading"_s));
-        QCOMPARE(plain->textCursor().blockNumber(), 0);
+        QCOMPARE(plain->textCursor().position(), before);
     }
 
     // Typing a fence makes the lines below it code at once

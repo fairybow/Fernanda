@@ -13,8 +13,12 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QObject>
 #include <QString>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <Coco/Path.h>
@@ -30,12 +34,40 @@ Q_DECLARE_METATYPE(Target::Kind)
 
 // Where a link's destination, as written, leads: the destination freed of its
 // brackets, title, and escapes; which kind of place it is; the form a heading
-// and a heading link are matched in; and where a file link's file may be.
+// and a heading link are matched in; and where a file link's file may be, and
+// which file it opens, from files in a temporary folder.
 //
 // Qt Test runs every private slot as a test
 class MarkdownLinksTest : public QObject
 {
     Q_OBJECT
+
+private:
+    // An empty file at path, relative to folder, its folders made
+    static void touch_(const QTemporaryDir& folder, const QString& path)
+    {
+        auto absolute = folder.filePath(path);
+        QDir().mkpath(QFileInfo(absolute).absolutePath());
+
+        QFile file(absolute);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+
+    [[nodiscard]] static Coco::Path
+    linked_(const QTemporaryDir& folder, const QString& path)
+    {
+        Coco::Path root(folder.path());
+        return MarkdownLinks::linkedFile(
+            root / Coco::Path(u"sub"_s),
+            root,
+            path);
+    }
+
+    [[nodiscard]] static Coco::Path
+    at_(const QTemporaryDir& folder, const QString& path)
+    {
+        return Coco::Path(folder.filePath(path));
+    }
 
 private slots:
     void destinationOf_data()
@@ -152,6 +184,49 @@ private slots:
         QCOMPARE(
             MarkdownLinks::fileLinkCandidates(folder, root, u"//a/b.md"_s),
             Coco::PathList({ root / Coco::Path(u"a/b.md"_s) }));
+    }
+
+    // The file named, though another is named that before its extension
+    void aLinkedFileIsTheOneNamed()
+    {
+        QTemporaryDir folder{};
+        touch_(folder, u"sub/a.txt"_s);
+        touch_(folder, u"sub/a.txt.md"_s);
+
+        QCOMPARE(linked_(folder, u"a.txt"_s), at_(folder, u"sub/a.txt"_s));
+    }
+
+    // Without its extension, the first by name of the types Fernanda opens,
+    // the same each time
+    void aLinkWithoutAnExtensionFindsTheFirstByName()
+    {
+        QTemporaryDir folder{};
+        touch_(folder, u"sub/ass.txt"_s);
+        touch_(folder, u"sub/ass.pdf"_s);
+        touch_(folder, u"sub/notes.exe"_s);
+        touch_(folder, u"sub/notes.txt"_s);
+        touch_(folder, u"sub/Part 2.5.md"_s);
+
+        QCOMPARE(linked_(folder, u"ass"_s), at_(folder, u"sub/ass.pdf"_s));
+        QCOMPARE(linked_(folder, u"ass"_s), at_(folder, u"sub/ass.pdf"_s));
+        QCOMPARE(linked_(folder, u"notes"_s), at_(folder, u"sub/notes.txt"_s));
+        QCOMPARE(
+            linked_(folder, u"Part 2.5"_s),
+            at_(folder, u"sub/Part 2.5.md"_s));
+    }
+
+    // Beside the linking file before the vault's root, and nothing when
+    // neither has it
+    void aLinkedFileBesideComesFirst()
+    {
+        QTemporaryDir folder{};
+        touch_(folder, u"c.md"_s);
+        touch_(folder, u"sub/c.txt"_s);
+        touch_(folder, u"d.md"_s);
+
+        QCOMPARE(linked_(folder, u"c"_s), at_(folder, u"sub/c.txt"_s));
+        QCOMPARE(linked_(folder, u"d"_s), at_(folder, u"d.md"_s));
+        QVERIFY(linked_(folder, u"e"_s).isEmpty());
     }
 };
 

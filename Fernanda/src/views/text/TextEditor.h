@@ -19,11 +19,15 @@
 #include <optional>
 
 #include <QChar>
+#include <QCoreApplication>
 #include <QCursor>
 #include <QEvent>
+#include <QFocusEvent>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QFrame>
+#include <QGuiApplication>
+#include <QHideEvent>
 #include <QKeyEvent>
 #include <QList>
 #include <QMargins>
@@ -123,7 +127,8 @@ private:
 //
 // In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
 // destination (linkActivated), and the pointer is a hand over a link while
-// Ctrl is held. What a destination leads to is the view's
+// Ctrl is held, wherever focus is. What a destination leads to is the view's.
+// The editor alone sets the viewport's pointer (updatePointer_)
 class TextEditor : public QPlainTextEdit
 {
     Q_OBJECT
@@ -135,7 +140,12 @@ public:
         setup_();
     }
 
-    ~TextEditor() override { TRACER; }
+    // Hands back the I-beam (releasePointer_)
+    ~TextEditor() override
+    {
+        TRACER;
+        releasePointer_();
+    }
 
     // A document for this editor to show, with Qt's plain-text layout and the
     // margin the selection handles need (TEXT_DOCUMENT_MARGIN). Owned by the
@@ -168,11 +178,14 @@ public:
 
     // Style the text as Markdown, or show it plain. Returns early when
     // unchanged, as the others do. These three need a built document
+    // Links come and go with the styling, so the pointer follows
     void setStyleMarkdown(bool styled)
     {
         if (markdownHighlighter_) {
             markdownHighlighter_->setEnabled(styled);
         }
+
+        refreshPointer_();
     }
 
     void setMarkdownLargeHeadings(bool large)
@@ -352,6 +365,7 @@ public:
     void setSelectionHandles(bool shown)
     {
         selectionHandles_.setEnabled(shown);
+        refreshPointer_();
     }
 
     [[nodiscard]] bool autoPairs() const noexcept
@@ -487,14 +501,9 @@ protected:
     }
 
     // The typing helpers get each key press first, and one they take goes no
-    // further: the base would type the character a second time. Ctrl alone
-    // only changes the pointer over a link
+    // further: the base would type the character a second time
     void keyPressEvent(QKeyEvent* event) override
     {
-        if (event->key() == Qt::Key_Control) {
-            updateLinkCursor_(viewport()->mapFromGlobal(QCursor::pos()), true);
-        }
-
         if (typingHelpers_.keyPress(event)) {
             event->accept();
             return;
@@ -503,19 +512,11 @@ protected:
         QPlainTextEdit::keyPressEvent(event);
     }
 
-    void keyReleaseEvent(QKeyEvent* event) override
-    {
-        if (event->key() == Qt::Key_Control) {
-            updateLinkCursor_(viewport()->mapFromGlobal(QCursor::pos()), false);
-        }
-
-        QPlainTextEdit::keyReleaseEvent(event);
-    }
-
     // A Ctrl+click on a link is taken first, and placing the caret is left
     // undone. Then the selection handles get each mouse event, and one they
     // take goes no further: a press on a handle must not also place the
-    // caret
+    // caret. Every mouse event sets the pointer, after the handles have seen
+    // it
     void mousePressEvent(QMouseEvent* event) override
     {
         if (event->button() == Qt::LeftButton &&
@@ -526,11 +527,17 @@ protected:
                 emit linkActivated(
                     *destination,
                     event->modifiers().testFlag(Qt::ShiftModifier));
+
+                // A heading link scrolls other text under the pointer
+                refreshPointer_();
                 return;
             }
         }
 
-        if (selectionHandles_.mousePress(event)) {
+        auto taken = selectionHandles_.mousePress(event);
+        updatePointer_(event);
+
+        if (taken) {
             event->accept();
             return;
         }
@@ -540,15 +547,12 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        if (selectionHandles_.mouseMove(event)) {
+        auto taken = selectionHandles_.mouseMove(event);
+        updatePointer_(event);
+
+        if (taken) {
             event->accept();
             return;
-        }
-
-        if (event->buttons() == Qt::NoButton) {
-            updateLinkCursor_(
-                event->position().toPoint(),
-                event->modifiers().testFlag(Qt::ControlModifier));
         }
 
         QPlainTextEdit::mouseMoveEvent(event);
@@ -556,12 +560,65 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
-        if (selectionHandles_.mouseRelease(event)) {
+        auto taken = selectionHandles_.mouseRelease(event);
+        updatePointer_(event);
+
+        if (taken) {
             event->accept();
             return;
         }
 
         QPlainTextEdit::mouseReleaseEvent(event);
+    }
+
+    // While the pointer is over the text, Ctrl is heard wherever focus is
+    // (eventFilter), since it changes the pointer over a link: the
+    // application's events are watched from entering until leaving. On
+    // entering, the pointer is set from the keys as they are now
+    bool viewportEvent(QEvent* event) override
+    {
+        if (event->type() == QEvent::Enter) {
+            QCoreApplication::instance()->installEventFilter(this);
+            refreshPointer_();
+        } else if (event->type() == QEvent::Leave) {
+            QCoreApplication::instance()->removeEventFilter(this);
+        }
+
+        return QPlainTextEdit::viewportEvent(event);
+    }
+
+    // Ctrl pressed or released anywhere, while the pointer is over the text.
+    // Nothing is taken
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        auto type = event->type();
+
+        if (type == QEvent::KeyPress || type == QEvent::KeyRelease) {
+            auto* key_event = static_cast<QKeyEvent*>(event);
+
+            if (key_event->key() == Qt::Key_Control &&
+                !key_event->isAutoRepeat()) {
+                updatePointer_(
+                    viewport()->mapFromGlobal(QCursor::pos()),
+                    type == QEvent::KeyPress);
+            }
+        }
+
+        return QPlainTextEdit::eventFilter(watched, event);
+    }
+
+    // Hands back the I-beam (releasePointer_)
+    void hideEvent(QHideEvent* event) override
+    {
+        releasePointer_();
+        QPlainTextEdit::hideEvent(event);
+    }
+
+    // Focus may come back with Ctrl held or released elsewhere
+    void focusInEvent(QFocusEvent* event) override
+    {
+        QPlainTextEdit::focusInEvent(event);
+        refreshPointer_();
     }
 
     // A double-click on a whitespace run selects it; anything else is Qt's
@@ -616,8 +673,6 @@ private:
     MarkdownHighlighter* markdownHighlighter_ = nullptr;
     SelectionHandles selectionHandles_{ this };
     TypingHelpers typingHelpers_{ this };
-    // Whether the pointer is the hand over a link (updateLinkCursor_)
-    bool linkCursor_ = false;
 
     void setup_()
     {
@@ -762,21 +817,65 @@ private:
         return {};
     }
 
-    // The hand while Ctrl is held over a link, the text area's I-beam
-    // otherwise. Set only when it changes, and the link only looked for
-    // while Ctrl is held
-    void updateLinkCursor_(const QPoint& viewportPosition, bool ctrlHeld)
+    // The one place the viewport's pointer is set, from everything that
+    // decides it: a closed hand dragging a selection handle, an open hand
+    // over one, a pointing hand over a link while Ctrl is held, and the text
+    // area's I-beam otherwise. Compared with the pointer showing, not with a
+    // remembered one, so nothing else setting it can leave this out of step.
+    // The link is only looked for while Ctrl is held
+    void updatePointer_(const QPoint& viewportPosition, bool ctrlHeld)
     {
-        auto over_link =
-            ctrlHeld && linkDestinationAt(viewportPosition).has_value();
+        auto shape = Qt::IBeamCursor;
 
-        if (over_link == linkCursor_) {
+        if (selectionHandles_.isDragging()) {
+            shape = Qt::ClosedHandCursor;
+        } else if (selectionHandles_.isHovering()) {
+            shape = Qt::OpenHandCursor;
+        } else if (
+            ctrlHeld && linkDestinationAt(viewportPosition).has_value()) {
+            shape = Qt::PointingHandCursor;
+        }
+
+        if (viewport()->cursor().shape() != shape) {
+            viewport()->setCursor(shape);
+        }
+    }
+
+    // A mouse event carries the keys held, and a link only counts with no
+    // button held
+    void updatePointer_(const QMouseEvent* event)
+    {
+        updatePointer_(
+            event->position().toPoint(),
+            event->buttons() == Qt::NoButton &&
+                event->modifiers().testFlag(Qt::ControlModifier));
+    }
+
+    // The I-beam back, from an editor about to be hidden or destroyed, as when
+    // a file link replaces the view the pointer is over. Qt shows a widget's
+    // pointer for the widget it last saw the mouse enter, so a hand left here
+    // stays on screen over whatever replaces this editor until the mouse is
+    // seen entering that. The editor that takes its place starts with the
+    // I-beam, so it then matches
+    void releasePointer_()
+    {
+        if (viewport()->cursor().shape() != Qt::IBeamCursor) {
+            viewport()->setCursor(Qt::IBeamCursor);
+        }
+    }
+
+    // From where the pointer is and the keys held now, asked of the system,
+    // when the pointer is over the text and no mouse event says
+    void refreshPointer_()
+    {
+        if (!viewport()->underMouse()) {
             return;
         }
 
-        linkCursor_ = over_link;
-        viewport()->setCursor(
-            over_link ? Qt::PointingHandCursor : Qt::IBeamCursor);
+        updatePointer_(
+            viewport()->mapFromGlobal(QCursor::pos()),
+            QGuiApplication::queryKeyboardModifiers().testFlag(
+                Qt::ControlModifier));
     }
 
     // A block's Markdown syntax while styling is on, given the fence the block

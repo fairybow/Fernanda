@@ -16,18 +16,23 @@
 #pragma once
 
 #include <QChar>
+#include <QDir>
+#include <QFileInfo>
 #include <QString>
 #include <QStringView>
 #include <QUrl>
 
 #include <Coco/Path.h>
 
+#include "core/files/FileTypes.h"
+#include "core/files/PathKey.h"
+
 using namespace Qt::StringLiterals;
 
 // Where a Markdown link goes, from its destination as written
-// (MarkdownSyntax::Link), how a heading link finds its heading, and where a
-// file link's file may be. Free functions, tested without an editor or a disk.
-// QtCore-only.
+// (MarkdownSyntax::Link), how a heading link finds its heading, and which file
+// a file link opens. Free functions, tested without an editor; only
+// linkedFile reads the disk. QtCore-only.
 //
 // A destination is a web address, a heading in the same file, or a path to a
 // file. Only http, https, and mailto addresses are web addresses; any other
@@ -209,6 +214,41 @@ namespace Internal {
 
     Coco::Path relative(path);
     return { linkingFolder / relative, vaultRoot / relative };
+}
+
+// The file a file link opens, or an empty path: at each place the link may
+// lead, in fileLinkCandidates' order, the file it names, else the first file
+// by name that's named that before its extension, as Obsidian finds a note
+// from a link without .md. So [Notes](Notes) opens Notes.md, or Notes.pdf
+// before Notes.txt if those are what's there, the same one each time. Only
+// types Fernanda opens count. Names match as PathKey compares them:
+// regardless of case on Windows and macOS
+[[nodiscard]] inline Coco::Path linkedFile(
+    const Coco::Path& linkingFolder,
+    const Coco::Path& vaultRoot,
+    const QString& path)
+{
+    for (const auto& candidate :
+         fileLinkCandidates(linkingFolder, vaultRoot, path)) {
+        if (candidate.isFile() && FileTypes::isSupported(candidate)) {
+            return candidate;
+        }
+
+        auto wanted = PathKey::of(candidate);
+        QDir folder(candidate.parent().toQString());
+
+        for (const auto& info : folder.entryInfoList(QDir::Files, QDir::Name)) {
+            Coco::Path file(info.absoluteFilePath());
+            auto stem = Coco::Path(info.absolutePath()) /
+                        Coco::Path(info.completeBaseName());
+
+            if (FileTypes::isSupported(file) && PathKey::of(stem) == wanted) {
+                return file;
+            }
+        }
+    }
+
+    return {};
 }
 
 } // namespace Fernanda::MarkdownLinks

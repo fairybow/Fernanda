@@ -1355,11 +1355,10 @@ private:
         }
     }
 
-    // A file link followed in view, path as the link spells it
-    // (MarkdownLinks::fileLinkCandidates). The first place it leads that holds
-    // a file decides: the link goes nowhere if that file isn't in one of this
-    // window's vaults, as a dropped file, or isn't a type Fernanda opens. The
-    // vault looked in is the linking file's.
+    // A file link followed in view, path as the link spells it. The file it
+    // opens is MarkdownLinks::linkedFile's, looked for from the linking
+    // file's vault; the link goes nowhere if there's none, or if it isn't in
+    // one of this window's vaults, as a dropped file.
     //
     // The file takes the view's own tab, as in Obsidian's Source mode, so the
     // tab's back arrow returns to the link. A link to the file the view
@@ -1375,20 +1374,13 @@ private:
             return;
         }
 
-        PathKey key{};
+        auto key = PathKey::of(
+            MarkdownLinks::linkedFile(
+                source.path().parent(),
+                source_vault->root(),
+                path));
 
-        for (const auto& candidate : MarkdownLinks::fileLinkCandidates(
-                 source.path().parent(),
-                 source_vault->root(),
-                 path)) {
-            if (candidate.isFile()) {
-                key = PathKey::of(candidate);
-                break;
-            }
-        }
-
-        if (key.isEmpty() || !vaultOf_(key) ||
-            !FileTypes::isSupported(key.path())) {
+        if (key.isEmpty() || !vaultOf_(key)) {
             return;
         }
 
