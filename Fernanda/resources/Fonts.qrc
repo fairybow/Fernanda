@@ -4,8 +4,10 @@
         <file>fonts/courier-prime/Courier Prime Bold.ttf</file>
         <file>fonts/courier-prime/Courier Prime Italic.ttf</file>
         <file>fonts/courier-prime/Courier Prime.ttf</file>
-        <file>fonts/literata/Literata-Italic-VariableFont_opsz,wght.ttf</file>
-        <file>fonts/literata/Literata-VariableFont_opsz,wght.ttf</file>
+        <file>fonts/merriweather/Merriweather-Italic-VariableFont_opsz,wdth,wght.ttf</file>
+        <file>fonts/merriweather/Merriweather-VariableFont_opsz,wdth,wght</file>
+        <file>fonts/merriweather-sans/MerriweatherSans-Italic-VariableFont_wght.ttf</file>
+        <file>fonts/merriweather-sans/MerriweatherSans-VariableFont_wght.ttf</file>
         <file>fonts/mononoki/mononoki-Bold.otf</file>
         <file>fonts/mononoki/mononoki-BoldItalic.otf</file>
         <file>fonts/mononoki/mononoki-Italic.otf</file>
