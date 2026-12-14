@@ -269,11 +269,18 @@ private:
               { u":/licenses/CourierPrime"_s } });
 
         entries.append(
-            { u"Literata"_s,
+            { u"Merriweather"_s,
               font,
               ofl,
-              u"https://github.com/googlefonts/literata"_s,
-              { u":/licenses/Literata"_s } });
+              u"https://github.com/EbenSorkin/Merriweather4"_s,
+              { u":/licenses/Merriweather"_s } });
+
+        entries.append(
+            { u"Merriweather Sans"_s,
+              font,
+              ofl,
+              u"https://github.com/SorkinType/Merriweather-Sans"_s,
+              { u":/licenses/MerriweatherSans"_s } });
 
         entries.append(
             { u"mononoki"_s,

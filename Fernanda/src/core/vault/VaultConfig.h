@@ -65,11 +65,11 @@ class VaultConfig
 public:
     // --- Defaults ------------------------------------------------------------
 
-    // Literata is bundled (BundledFonts), so the default renders the same on
-    // every machine. Sizes are in points, as QFont takes them, so they scale
+    // Merriweather is bundled (BundledFonts), so the default renders the same
+    // on every machine. Sizes are in points, as QFont takes them, so they scale
     // with the display like the rest of the UI. The MIN/MAX bounds are the
     // size slider's range too, and clamp a hand-edited file on load
-    static constexpr auto DEFAULT_TEXT_FONT_FAMILY = "Literata";
+    static constexpr auto DEFAULT_TEXT_FONT_FAMILY = "Merriweather";
     static constexpr int DEFAULT_TEXT_FONT_SIZE = 12;
     static constexpr bool DEFAULT_TEXT_FONT_BOLD = false;
     static constexpr bool DEFAULT_TEXT_FONT_ITALIC = false;

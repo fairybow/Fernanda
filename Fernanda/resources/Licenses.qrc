@@ -6,7 +6,8 @@
         <file alias="licenses/Fernanda">../../LICENSE</file>
         <file alias="licenses/Hunspell">../submodules/hunspell/license.hunspell</file>
         <file alias="licenses/LGPL2.1">../submodules/hunspell/COPYING.LESSER</file>
-        <file alias="licenses/Literata">fonts/literata/LICENSE</file>
+        <file alias="licenses/Merriweather">fonts/merriweather/LICENSE</file>
+        <file alias="licenses/MerriweatherSans">fonts/merriweather-sans/LICENSE</file>
         <file alias="licenses/Lucide">lucide/LICENSE</file>
         <file alias="licenses/miniz">../submodules/miniz/LICENSE</file>
         <file alias="licenses/Mononoki">fonts/mononoki/LICENSE</file>

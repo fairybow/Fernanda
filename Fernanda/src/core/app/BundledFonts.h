@@ -44,7 +44,8 @@ using namespace Qt::StringLiterals;
 [[nodiscard]] inline const QStringList& families()
 {
     static const QStringList families_ = { u"Courier Prime"_s,
-                                           u"Literata"_s,
+                                           u"Merriweather"_s,
+                                           u"Merriweather Sans"_s,
                                            u"mononoki"_s,
                                            u"OpenDyslexic"_s };
     return families_;
