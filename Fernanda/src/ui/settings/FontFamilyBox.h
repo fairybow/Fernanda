@@ -41,8 +41,15 @@ namespace Fernanda::Ui {
 //
 // Bundled families are registered with the application's font database, so
 // they're in its family list too; they're dropped from the system group so
-// none appears twice. Private families (macOS's dot-prefixed system fonts,
-// which aren't meant to be picked) are dropped as well.
+// none appears twice. So is any other family the bundled files registered,
+// such as a variable font's weights coming out as families of their own
+// (BundledFonts::registeredFamilies): they aren't installed on the system,
+// and Bold already covers the one weight change a vault makes. On Linux, a
+// family the database has from more than one foundry is listed once per
+// foundry, as "Family [Foundry]", so names are compared without that suffix
+// (familyOf_). Private families
+// (macOS's dot-prefixed system fonts, which aren't meant to be picked) are
+// dropped as well.
 //
 // Families aren't filtered by name: dropping those that end in Bold, Light,
 // Black, and the like would also drop real families ("Arial Black"). And a
@@ -73,6 +80,14 @@ public:
     [[nodiscard]] QString family() const { return currentData().toString(); }
 
 private:
+    // A database family name without a "[Foundry]" suffix
+    [[nodiscard]] static QString familyOf_(const QString& family)
+    {
+        auto foundry = family.lastIndexOf(u" ["_s);
+        return family.endsWith(u']') && foundry > 0 ? family.left(foundry)
+                                                    : family;
+    }
+
     void setup_(const QString& currentFamily)
     {
         QStringList defaults{
@@ -90,7 +105,10 @@ private:
 
         QStringList system{};
         for (const auto& family : QFontDatabase::families()) {
-            if (listed_bundled.contains(family) ||
+            auto name = familyOf_(family);
+
+            if (listed_bundled.contains(name) ||
+                BundledFonts::registeredFamilies().contains(name) ||
                 QFontDatabase::isPrivateFamily(family)) {
                 continue;
             }
