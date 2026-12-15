@@ -18,7 +18,6 @@
 #include <QApplication>
 #include <QColor>
 #include <QIcon>
-#include <QLatin1StringView>
 #include <QModelIndex>
 #include <QObject>
 #include <QPainter>
@@ -34,6 +33,7 @@
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
 
+#include "core/vault/VaultConfig.h"
 #include "core/vault/VaultTreeModel.h"
 #include "ui/UiConstants.h"
 #include "ui/widgets/Glyph.h"
@@ -47,8 +47,9 @@ namespace Fernanda::Ui {
 // edge (ui/widgets/RowBadges.h, without a border), the way Obsidian marks its
 // non-Markdown files. The row's text is only the file's stem
 // (VaultTreeModel::data), so the badge is the one place the extension shows.
-// Every file but a .txt gets one; folders never do. As the view narrows, the
-// name elides; the badge never does.
+// Every file gets one but those of the unlabeled type, the type the window's
+// vault gives new files (setUnlabeledExtension); folders never do. As the
+// view narrows, the name elides; the badge never does.
 //
 // The glyphs are a deliberate divergence: core Obsidian's explorer shows none.
 // They live here, not in the model, because the model is QtCore-only and a
@@ -76,6 +77,13 @@ public:
     }
 
     ~VaultTreeItemDelegate() override { TRACER; }
+
+    // The extension, with its dot, whose files go without a badge. The view
+    // repaints after setting it
+    void setUnlabeledExtension(const QString& extension)
+    {
+        unlabeledExtension_ = extension;
+    }
 
     void paint(
         QPainter* painter,
@@ -118,11 +126,11 @@ protected:
 private:
     VaultTreeModel* treeModel_;
 
-    // The one badgeless file type. A plain-text file is the ordinary case,
-    // so it goes unmarked. At most one type can go without a badge: with the
-    // extension off the row's text, "draft.md" and "draft.txt" would
-    // otherwise both read as a bare "draft"
-    static constexpr auto BADGELESS_EXTENSION_ = ".txt";
+    // The one badgeless file type: the ordinary case, so it goes unmarked.
+    // At most one type can go without a badge: with the extension off the
+    // row's text, "draft.md" and "draft.txt" would otherwise both read as a
+    // bare "draft". The vault's default until the sidebar says otherwise
+    QString unlabeledExtension_ = VaultConfig::DEFAULT_NEW_FILE_EXTENSION;
 
     static constexpr auto FILE_ICON_PATH_ = ":/lucide/File.svg";
     static constexpr auto FOLDER_ICON_PATH_ = ":/lucide/Folder.svg";
@@ -139,8 +147,9 @@ private:
     Glyph::Cache folderOpenIcon_{};
 
     // The extension without its dot, uppercased ("PDF", "FOUNTAIN"). Folders
-    // and .txt files get none. Every listed file has an extension, since
-    // typeOf calls a file with none Unsupported and the listing leaves it out
+    // and files of the unlabeled type get none. Every listed file has an
+    // extension, since typeOf calls a file with none Unsupported and the
+    // listing leaves it out
     [[nodiscard]] QString badgeOf_(const QModelIndex& index) const
     {
         if (treeModel_->isDir(index)) {
@@ -148,9 +157,7 @@ private:
         }
 
         auto ext = treeModel_->nameOf(index).extQString();
-        if (ext.compare(
-                QLatin1StringView(BADGELESS_EXTENSION_),
-                Qt::CaseInsensitive) == 0) {
+        if (ext.compare(unlabeledExtension_, Qt::CaseInsensitive) == 0) {
             return {};
         }
 

@@ -64,6 +64,12 @@ public:
     // a still cursor
     void syncHover() { HoverSync::syncView(tree_); }
 
+    // The file type whose rows go without an extension badge
+    void setUnlabeledExtension(const QString& extension)
+    {
+        tree_->setUnlabeledExtension(extension);
+    }
+
     // Persist which folders are expanded, as an opaque blob for WorkspaceFile
     // to place in workspace.json. VaultFileTree owns the SHAPE of its own
     // state; WorkspaceFile owns WHERE it lives and under which key — the same

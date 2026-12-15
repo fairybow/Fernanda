@@ -188,6 +188,11 @@ private:
         wireTree_(fileTree_, vault_);
 
         addCommonDrawer_();
+        labelTrees_();
+
+        // The trees leave the type of new files unlabeled, so they follow the
+        // vault's setting
+        connect(vault_, &Vault::configChanged, this, &Sidebar::labelTrees_);
 
         splitter_->setChildrenCollapsible(false);
         splitter_->setStretchFactor(0, 1); // tree grows; drawer stays put
@@ -263,6 +268,19 @@ private:
         profile_row->addWidget(settingsButton_, 0);
 
         layout->addLayout(profile_row, 0);
+    }
+
+    // Files of the type this window's vault gives new files go without an
+    // extension badge, in the Common Vault's tree too, as its new files take
+    // this vault's type (Vault::createFile)
+    void labelTrees_()
+    {
+        auto extension = vault_->config().newFileExtension();
+        fileTree_->setUnlabeledExtension(extension);
+
+        if (commonTree_) {
+            commonTree_->setUnlabeledExtension(extension);
+        }
     }
 
     void showFocusTimerButton_()
@@ -356,6 +374,7 @@ private:
             new Drawer(commonDrawerTitle_(), commonTree_, splitter_);
         splitter_->addWidget(commonDrawer_);
         wireTree_(commonTree_, commonVault_);
+        commonTree_->setUnlabeledExtension(vault_->config().newFileExtension());
 
         // A toggle moves both trees under a cursor that stays put: opening
         // slides the common tree in under it, and closing leaves this vault's

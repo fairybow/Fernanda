@@ -101,6 +101,14 @@ public:
     // selection, hover there shows no row, a right-click there gets the vault
     // root's menu, and a drop there lands in the vault root. Only the wash's
     // sides count; the pixel it leaves between two rows still belongs to them
+    // The file type that goes without a badge (VaultTreeItemDelegate), drawn
+    // at once
+    void setUnlabeledExtension(const QString& extension)
+    {
+        itemDelegate_->setUnlabeledExtension(extension);
+        viewport()->update();
+    }
+
     [[nodiscard]] QModelIndex indexAt(const QPoint& point) const override
     {
         auto index = QTreeView::indexAt(point);
@@ -329,6 +337,7 @@ protected:
 
 private:
     VaultTreeModel* treeModel_;
+    VaultTreeItemDelegate* itemDelegate_ = nullptr;
 
     QWidget* overlay_ = nullptr; // the target highlight
     QPoint dragStartPos_{};
@@ -369,7 +378,8 @@ private:
         viewport()->setBackgroundRole(QPalette::Window);
 
         // Each file row's right-anchored extension badge
-        setItemDelegate(new VaultTreeItemDelegate(treeModel_, this));
+        itemDelegate_ = new VaultTreeItemDelegate(treeModel_, this);
+        setItemDelegate(itemDelegate_);
 
         // The hovered row follows the pointer while a scroll bar is dragged
         HoverSync::followScrollBars(this);
