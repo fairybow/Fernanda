@@ -37,8 +37,8 @@ using Fernanda::VaultConfig;
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
 // kept, how the snapshot settings are kept and bounded, and how the Markdown
-// switches and the new-file type are kept, in a vault's files in a temporary
-// folder.
+// font, the Markdown switches, and the new-file type are kept, in a vault's
+// files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -214,6 +214,40 @@ private slots:
         VaultConfig refused{};
         refused.load(root);
         QCOMPARE(refused.newFileExtension(), u".txt"_s);
+    }
+
+    // Merriweather Sans, used, until set, and kept in appearance.json. An
+    // empty family is refused
+    void theMarkdownFontIsItsOwnUntilSetAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QCOMPARE(config.markdownFontFamily(), u"Merriweather Sans"_s);
+        QVERIFY(!config.markdownUsesTextFont());
+        QVERIFY(!config.setMarkdownFontFamily(u"Merriweather Sans"_s));
+        QVERIFY(!config.setMarkdownFontFamily(QString{}));
+        QVERIFY(config.setMarkdownFontFamily(u"Courier Prime"_s));
+        QVERIFY(!config.setMarkdownUsesTextFont(false));
+        QVERIFY(config.setMarkdownUsesTextFont(true));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(
+            appearance.value(u"markdownFontFamily"_s).toString(),
+            u"Courier Prime"_s);
+        QCOMPARE(
+            appearance.value(u"markdownUsesTextFont"_s).toBool(false),
+            true);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.markdownFontFamily(), u"Courier Prime"_s);
+        QVERIFY(loaded.markdownUsesTextFont());
     }
 
     // All three on until switched off, and kept in settings.json

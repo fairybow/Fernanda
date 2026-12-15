@@ -34,7 +34,8 @@ namespace Fernanda::Ui {
 // A font family picker. The list runs, separated into groups:
 //
 //   [missing]  the current family, when this machine doesn't have it
-//   default    the default text font (VaultConfig), bundled
+//   default    the default fonts for text and Markdown (VaultConfig),
+//              bundled
 //   bundled    the other fonts Fernanda ships (BundledFonts)
 //   system     every other family the font database knows
 //
@@ -74,16 +75,18 @@ public:
 private:
     void setup_(const QString& currentFamily)
     {
-        auto default_family =
-            QString::fromLatin1(VaultConfig::DEFAULT_TEXT_FONT_FAMILY);
+        QStringList defaults{
+            QString::fromLatin1(VaultConfig::DEFAULT_TEXT_FONT_FAMILY),
+            QString::fromLatin1(VaultConfig::DEFAULT_MARKDOWN_FONT_FAMILY)
+        };
 
         auto bundled = BundledFonts::families();
-        bundled.removeAll(default_family);
+        QSet<QString> listed_bundled(bundled.cbegin(), bundled.cend());
 
-        QSet<QString> listed_bundled(
-            BundledFonts::families().cbegin(),
-            BundledFonts::families().cend());
-        listed_bundled << default_family;
+        for (const auto& family : defaults) {
+            bundled.removeAll(family);
+            listed_bundled << family;
+        }
 
         QStringList system{};
         for (const auto& family : QFontDatabase::families()) {
@@ -103,7 +106,10 @@ private:
             insertSeparator(count());
         }
 
-        addFamily_(default_family);
+        for (const auto& family : defaults) {
+            addFamily_(family);
+        }
+
         insertSeparator(count());
 
         for (const auto& family : bundled) {

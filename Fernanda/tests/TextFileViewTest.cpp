@@ -14,6 +14,7 @@
  */
 
 #include <QByteArray>
+#include <QFont>
 #include <QObject>
 #include <QSignalSpy>
 #include <QString>
@@ -39,7 +40,9 @@ using Fernanda::VaultConfig;
 // converting a file between plain text and Markdown restyles its open views,
 // and only while the vault's Style Markdown switch is on. A view styles
 // nothing until it has the vault's config, as the window gives it straight
-// after making it. A followed link to a file goes to the window, decoded.
+// after making it. Its font is chosen the same way: Markdown's for a Markdown
+// file, styled or not, and the text font otherwise. A followed link to a file
+// goes to the window, decoded.
 //
 // Qt Test runs every private slot as a test
 class TextFileViewTest : public QObject
@@ -56,6 +59,11 @@ private:
     [[nodiscard]] static bool isStyled_(const TextFileView& view)
     {
         return view.findChild<TextEditor*>()->styleMarkdown();
+    }
+
+    [[nodiscard]] static QFont font_(const TextFileView& view)
+    {
+        return view.findChild<TextEditor*>()->font();
     }
 
     // The vault's config with every setting at its default
@@ -126,6 +134,42 @@ private slots:
         QVERIFY(config.setStyleMarkdown(true));
         view.applyConfig(config);
         QVERIFY(isStyled_(view));
+    }
+
+    // Markdown's family, with the text font's size, bold, and italic, and the
+    // text font back after a rename to plain text
+    void aMarkdownFileHasItsOwnFont()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setTextFontSize(20));
+        QVERIFY(config.setTextFontItalic(true));
+        view.applyConfig(config);
+
+        QCOMPARE(font_(view).family(), config.markdownFontFamily());
+        QCOMPARE(font_(view).pointSize(), 20);
+        QVERIFY(font_(view).italic());
+
+        model.renameTo(key_("a.txt"));
+        QCOMPARE(font_(view).family(), config.textFontFamily());
+    }
+
+    // With the switch on, or Markdown styling off, the choice of font holds
+    void markdownCanUseTheTextFont()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setStyleMarkdown(false));
+        view.applyConfig(config);
+        QCOMPARE(font_(view).family(), config.markdownFontFamily());
+
+        QVERIFY(config.setMarkdownUsesTextFont(true));
+        view.applyConfig(config);
+        QCOMPARE(font_(view).family(), config.textFontFamily());
     }
 
     // The path freed of its title and percent-encoding, with whether a new

@@ -44,9 +44,9 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the text font, whether tabs show their
-// header, as Obsidian's does, and whether the window shows its menu bar;
-// settings.json (Obsidian's app.json) holds the rest. load and save handle
+// Two files: appearance.json holds the text and Markdown fonts, whether tabs
+// show their header, as Obsidian's does, and whether the window shows its menu
+// bar; settings.json (Obsidian's app.json) holds the rest. load and save handle
 // both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
@@ -73,6 +73,13 @@ public:
     static constexpr int DEFAULT_TEXT_FONT_SIZE = 12;
     static constexpr bool DEFAULT_TEXT_FONT_BOLD = false;
     static constexpr bool DEFAULT_TEXT_FONT_ITALIC = false;
+
+    // Markdown files (.md, .markdown) are shown in a family of their own,
+    // Merriweather Sans, drawn to match the text font and bundled beside it,
+    // unless the vault uses the text font for them too. Size, bold, and italic
+    // are the text font's either way
+    static constexpr auto DEFAULT_MARKDOWN_FONT_FAMILY = "Merriweather Sans";
+    static constexpr bool DEFAULT_MARKDOWN_USES_TEXT_FONT = false;
 
     static constexpr int MIN_TEXT_FONT_SIZE = 8;
     static constexpr int MAX_TEXT_FONT_SIZE = 48;
@@ -235,6 +242,18 @@ public:
     [[nodiscard]] bool textFontItalic() const
     {
         return textFontItalic_.value_or(DEFAULT_TEXT_FONT_ITALIC);
+    }
+
+    [[nodiscard]] QString markdownFontFamily() const
+    {
+        return markdownFontFamily_.isEmpty()
+                   ? QString::fromLatin1(DEFAULT_MARKDOWN_FONT_FAMILY)
+                   : markdownFontFamily_;
+    }
+
+    [[nodiscard]] bool markdownUsesTextFont() const
+    {
+        return markdownUsesTextFont_.value_or(DEFAULT_MARKDOWN_USES_TEXT_FONT);
     }
 
     [[nodiscard]] bool tabHeader() const
@@ -462,6 +481,21 @@ public:
     [[nodiscard]] bool setTextFontItalic(bool italic)
     {
         return setBool_(textFontItalic_, textFontItalic(), italic);
+    }
+
+    [[nodiscard]] bool setMarkdownFontFamily(const QString& family)
+    {
+        if (family.isEmpty() || family == markdownFontFamily()) {
+            return false;
+        }
+
+        markdownFontFamily_ = family;
+        return true;
+    }
+
+    [[nodiscard]] bool setMarkdownUsesTextFont(bool uses)
+    {
+        return setBool_(markdownUsesTextFont_, markdownUsesTextFont(), uses);
     }
 
     [[nodiscard]] bool setTabHeader(bool shown)
@@ -727,6 +761,16 @@ public:
 
         readBool_(appearance, TEXT_FONT_BOLD_KEY_, textFontBold_);
         readBool_(appearance, TEXT_FONT_ITALIC_KEY_, textFontItalic_);
+
+        if (auto value = appearance.value(MARKDOWN_FONT_FAMILY_KEY_);
+            value.isString() && !value.toString().isEmpty()) {
+            markdownFontFamily_ = value.toString();
+        }
+
+        readBool_(
+            appearance,
+            MARKDOWN_USES_TEXT_FONT_KEY_,
+            markdownUsesTextFont_);
         readBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         readBool_(appearance, MENU_BAR_KEY_, menuBar_);
 
@@ -853,6 +897,15 @@ public:
 
         writeBool_(appearance, TEXT_FONT_BOLD_KEY_, textFontBold_);
         writeBool_(appearance, TEXT_FONT_ITALIC_KEY_, textFontItalic_);
+
+        if (!markdownFontFamily_.isEmpty()) {
+            appearance[MARKDOWN_FONT_FAMILY_KEY_] = markdownFontFamily_;
+        }
+
+        writeBool_(
+            appearance,
+            MARKDOWN_USES_TEXT_FONT_KEY_,
+            markdownUsesTextFont_);
         writeBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         writeBool_(appearance, MENU_BAR_KEY_, menuBar_);
 
@@ -951,6 +1004,10 @@ private:
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
     static inline const QString TEXT_FONT_BOLD_KEY_ = u"textFontBold"_s;
     static inline const QString TEXT_FONT_ITALIC_KEY_ = u"textFontItalic"_s;
+    static inline const QString MARKDOWN_FONT_FAMILY_KEY_ =
+        u"markdownFontFamily"_s;
+    static inline const QString MARKDOWN_USES_TEXT_FONT_KEY_ =
+        u"markdownUsesTextFont"_s;
     static inline const QString TAB_HEADER_KEY_ = u"showViewHeader"_s;
     static inline const QString MENU_BAR_KEY_ = u"showMenuBar"_s;
 
@@ -1009,6 +1066,8 @@ private:
     std::optional<int> textFontSize_{};
     std::optional<bool> textFontBold_{};
     std::optional<bool> textFontItalic_{};
+    QString markdownFontFamily_{};
+    std::optional<bool> markdownUsesTextFont_{};
     std::optional<bool> tabHeader_{};
     std::optional<bool> menuBar_{};
 

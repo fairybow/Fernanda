@@ -128,21 +128,25 @@ public:
         }
     }
 
-    // The text font: family, size, and bold/italic from the hosting vault's
-    // config (see AbstractFileView::applyConfig). Set on the editor widget
-    // rather than the document: QPlainTextEdit copies its widget font into its
-    // document's default font on every FontChange, so this one call restyles
-    // the whole view. A font equal to the current one raises no FontChange, so
-    // an unrelated config change costs nothing here.
+    // The fonts from the hosting vault's config (see
+    // AbstractFileView::applyConfig): the text font, and Markdown's, which
+    // differs from it only in family. Which one the view shows is chosen by
+    // the file's extension (applyFont_).
     //
-    // Then the editor's own settings, each of which also returns early when
+    // Then the editor's own settings, each of which returns early when
     // unchanged. The tab width follows the font, so it is set after it
     void applyConfig(const VaultConfig& config) override
     {
-        QFont font(config.textFontFamily(), config.textFontSize());
-        font.setBold(config.textFontBold());
-        font.setItalic(config.textFontItalic());
-        editor_->setFont(font);
+        textFont_ = QFont(config.textFontFamily(), config.textFontSize());
+        textFont_.setBold(config.textFontBold());
+        textFont_.setItalic(config.textFontItalic());
+
+        markdownFont_ = textFont_;
+        if (!config.markdownUsesTextFont()) {
+            markdownFont_.setFamily(config.markdownFontFamily());
+        }
+
+        applyFont_();
 
         editor_->setLineNumbers(config.lineNumbers());
         editor_->setWrapLines(config.wrapLines());
@@ -318,6 +322,11 @@ private:
     TextEditor* editor_ = nullptr;
     FindBar* findBar_ = nullptr;
 
+    // The vault's text and Markdown fonts, kept to choose between again when
+    // the file is renamed (applyFont_)
+    QFont textFont_{};
+    QFont markdownFont_{};
+
     // The vault's Style Markdown switch, kept to weigh against the file's
     // extension again when the file is renamed. Off until applyConfig gives
     // the vault's, so the file is styled once, in the vault's font, rather
@@ -366,6 +375,19 @@ private:
         auto cursor = editor_->textCursor();
         cursor.setPosition(qBound(0, position, max));
         editor_->setTextCursor(cursor);
+    }
+
+    // Markdown files are shown in Markdown's font, whether or not they're
+    // styled; every other text file in the text font. Set on the editor widget
+    // rather than the document: QPlainTextEdit copies its widget font into its
+    // document's default font on every FontChange, so this one call restyles
+    // the whole view. A font equal to the current one raises no FontChange, so
+    // an unrelated config change costs nothing here
+    void applyFont_()
+    {
+        editor_->setFont(
+            FileTypes::isMarkdown(model_->key().path()) ? markdownFont_
+                                                        : textFont_);
     }
 
     // Markdown files are styled while the vault's switch is on; every other
@@ -423,8 +445,10 @@ private:
                 followLink_(written, newTab);
             });
 
-        // A rename can change the file's extension
+        // A rename can change the file's extension. The font first, so the
+        // file is styled in the font it's shown in
         connect(model_, &AbstractFileModel::renamed, editor_, [this] {
+            applyFont_();
             applyMarkdownStyle_();
         });
 
