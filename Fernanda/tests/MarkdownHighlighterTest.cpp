@@ -53,7 +53,7 @@ private:
 
     [[nodiscard]] static QFont font_(bool italic)
     {
-        QFont font(u"Merriweather"_s);
+        QFont font(u"PT Serif"_s);
         font.setPointSizeF(FONT_SIZE_);
         font.setItalic(italic);
         return font;

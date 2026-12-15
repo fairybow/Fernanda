@@ -65,20 +65,20 @@ class VaultConfig
 public:
     // --- Defaults ------------------------------------------------------------
 
-    // Merriweather is bundled (BundledFonts), so the default renders the same
+    // PT Serif is bundled (BundledFonts), so the default renders the same
     // on every machine. Sizes are in points, as QFont takes them, so they scale
     // with the display like the rest of the UI. The MIN/MAX bounds are the
     // size slider's range too, and clamp a hand-edited file on load
-    static constexpr auto DEFAULT_TEXT_FONT_FAMILY = "Merriweather";
+    static constexpr auto DEFAULT_TEXT_FONT_FAMILY = "PT Serif";
     static constexpr int DEFAULT_TEXT_FONT_SIZE = 12;
     static constexpr bool DEFAULT_TEXT_FONT_BOLD = false;
     static constexpr bool DEFAULT_TEXT_FONT_ITALIC = false;
 
-    // Markdown files (.md, .markdown) are shown in a family of their own,
-    // Merriweather Sans, drawn to match the text font and bundled beside it,
-    // unless the vault uses the text font for them too. Size, bold, and italic
-    // are the text font's either way
-    static constexpr auto DEFAULT_MARKDOWN_FONT_FAMILY = "Merriweather Sans";
+    // Markdown files (.md, .markdown) are shown in a family of their own, PT
+    // Sans, drawn as PT Serif's companion and bundled beside it, unless the
+    // vault uses the text font for them too. Size, bold, and italic are the
+    // text font's either way
+    static constexpr auto DEFAULT_MARKDOWN_FONT_FAMILY = "PT Sans";
     static constexpr bool DEFAULT_MARKDOWN_USES_TEXT_FONT = false;
 
     static constexpr int MIN_TEXT_FONT_SIZE = 8;

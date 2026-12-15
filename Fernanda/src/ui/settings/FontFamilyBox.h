@@ -41,10 +41,10 @@ namespace Fernanda::Ui {
 //
 // Bundled families are registered with the application's font database, so
 // they're in its family list too; they're dropped from the system group so
-// none appears twice. So is any other family the bundled files registered,
-// such as a variable font's weights coming out as families of their own
-// (BundledFonts::registeredFamilies): they aren't installed on the system,
-// and Bold already covers the one weight change a vault makes. On Linux, a
+// none appears twice. So is any other family the bundled files registered
+// (BundledFonts::registeredFamilies), such as "OpenDyslexic Italic": they
+// aren't installed on the system, and Bold and Italic already cover the style
+// changes a vault makes. On Linux, a
 // family the database has from more than one foundry is listed once per
 // foundry, as "Family [Foundry]", so names are compared without that suffix
 // (familyOf_). Private families

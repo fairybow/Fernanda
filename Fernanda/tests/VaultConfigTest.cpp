@@ -216,7 +216,7 @@ private slots:
         QCOMPARE(refused.newFileExtension(), u".txt"_s);
     }
 
-    // Merriweather Sans, used, until set, and kept in appearance.json. An
+    // PT Sans, used, until set, and kept in appearance.json. An
     // empty family is refused
     void theMarkdownFontIsItsOwnUntilSetAndKept()
     {
@@ -224,9 +224,9 @@ private slots:
         Coco::Path root{ folder.path() };
 
         VaultConfig config{};
-        QCOMPARE(config.markdownFontFamily(), u"Merriweather Sans"_s);
+        QCOMPARE(config.markdownFontFamily(), u"PT Sans"_s);
         QVERIFY(!config.markdownUsesTextFont());
-        QVERIFY(!config.setMarkdownFontFamily(u"Merriweather Sans"_s));
+        QVERIFY(!config.setMarkdownFontFamily(u"PT Sans"_s));
         QVERIFY(!config.setMarkdownFontFamily(QString{}));
         QVERIFY(config.setMarkdownFontFamily(u"Courier Prime"_s));
         QVERIFY(!config.setMarkdownUsesTextFont(false));
