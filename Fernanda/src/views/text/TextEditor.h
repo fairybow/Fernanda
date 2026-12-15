@@ -54,6 +54,7 @@
 #include <QTextFormat>
 #include <QTextLayout>
 #include <QTextLine>
+#include <QWheelEvent>
 #include <QWidget>
 #include <QtMath>
 #include <QtMinMax>
@@ -451,6 +452,10 @@ signals:
     // new tab
     void linkActivated(const QString& destination, bool newTab);
 
+    // The wheel turned with Ctrl held (Cmd on macOS): steps notches, positive
+    // away from the user, for the text to grow by
+    void fontSizeStepped(int steps);
+
 protected:
     // What a copy, a cut, or a drag of the selection carries: the selected
     // text exactly as stored, as plain text only, with paragraph breaks as
@@ -512,6 +517,37 @@ protected:
         }
 
         QPlainTextEdit::keyPressEvent(event);
+    }
+
+    // With Ctrl held, the wheel steps the font size rather than scrolling, read
+    // or not: Qt's own zoom of read-only text would change one view's size
+    // until the vault's font is next applied. A notch is 120 units of the
+    // wheel's angle; a trackpad or free-spinning wheel sends smaller ones, so
+    // they're added up (wheelRemainder_) and one step is taken per notch's
+    // worth. A turn the other way starts the sum again
+    void wheelEvent(QWheelEvent* event) override
+    {
+        if (!event->modifiers().testFlag(Qt::ControlModifier)) {
+            wheelRemainder_ = 0;
+            QPlainTextEdit::wheelEvent(event);
+            return;
+        }
+
+        event->accept();
+
+        auto delta = event->angleDelta().y();
+        if ((delta > 0 && wheelRemainder_ < 0) ||
+            (delta < 0 && wheelRemainder_ > 0)) {
+            wheelRemainder_ = 0;
+        }
+
+        wheelRemainder_ += delta;
+        auto steps = wheelRemainder_ / WHEEL_NOTCH_;
+        wheelRemainder_ %= WHEEL_NOTCH_;
+
+        if (steps != 0) {
+            emit fontSizeStepped(steps);
+        }
     }
 
     // A Ctrl+click on a link is taken first, and placing the caret is left
@@ -679,6 +715,11 @@ private:
     TypingHelpers typingHelpers_{ this };
     // Whether this editor has the link hand up (setHand_)
     bool handUp_ = false;
+
+    // The wheel's angle for one notch, in eighths of a degree (QWheelEvent)
+    static constexpr int WHEEL_NOTCH_ = 120;
+    // Ctrl+wheel angle not yet a whole notch (wheelEvent)
+    int wheelRemainder_ = 0;
 
     void setup_()
     {

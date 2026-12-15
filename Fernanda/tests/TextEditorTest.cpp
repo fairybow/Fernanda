@@ -13,11 +13,16 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QCoreApplication>
 #include <QObject>
+#include <QPoint>
+#include <QPointF>
+#include <QSignalSpy>
 #include <QString>
 #include <QTest>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QWheelEvent>
 #include <QWidget>
 
 #include "views/text/TextEditor.h"
@@ -29,6 +34,7 @@ using Fernanda::TextEditor;
 // (views/text/TextEditor.h): in styled Markdown, not those in code or a
 // link's destination, which are found from the lines' syntax and the state
 // the highlighter leaves on each block. Plain text has every word checked.
+// And how the wheel turned with Ctrl held asks for the font size to step.
 //
 // Qt Test runs every private slot as a test
 class TextEditorTest : public QObject
@@ -54,6 +60,23 @@ private:
     {
         auto cursor = editor.document()->find(word);
         return editor.isSpellChecked(cursor);
+    }
+
+    // The wheel turned angle units on the editor's text area, with or
+    // without Ctrl held
+    static void turnWheel_(TextEditor& editor, int angle, bool ctrl)
+    {
+        QPointF center = editor.viewport()->rect().center();
+        QWheelEvent event(
+            center,
+            editor.viewport()->mapToGlobal(center),
+            QPoint{},
+            QPoint{ 0, angle },
+            Qt::NoButton,
+            ctrl ? Qt::ControlModifier : Qt::NoModifier,
+            Qt::NoScrollPhase,
+            false);
+        QCoreApplication::sendEvent(editor.viewport(), &event);
     }
 
     static constexpr auto MARKDOWN_ =
@@ -130,6 +153,32 @@ private slots:
         cursor.insertText(u"```\n"_s);
 
         QVERIFY(!checks_(*editor, u"mian"_s));
+    }
+
+    // A step per notch, either way; parts of a notch add up to one, and a
+    // turn without Ctrl asks for nothing
+    void ctrlWheelStepsTheFontSizePerNotch()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(owner, u"text"_s, false);
+        QSignalSpy spy(editor, &TextEditor::fontSizeStepped);
+
+        turnWheel_(*editor, 120, true);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.at(0).at(0).toInt(), 1);
+
+        turnWheel_(*editor, -240, true);
+        QCOMPARE(spy.count(), 2);
+        QCOMPARE(spy.at(1).at(0).toInt(), -2);
+
+        turnWheel_(*editor, 60, true);
+        QCOMPARE(spy.count(), 2);
+        turnWheel_(*editor, 60, true);
+        QCOMPARE(spy.count(), 3);
+        QCOMPARE(spy.at(2).at(0).toInt(), 1);
+
+        turnWheel_(*editor, 120, false);
+        QCOMPARE(spy.count(), 3);
     }
 };
 

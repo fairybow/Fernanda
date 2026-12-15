@@ -1142,6 +1142,27 @@ private:
                 vault_,
                 &Vault::ignoreWord);
 
+            // The text's size is this window's vault's, whichever vault the
+            // file is in
+            connect(
+                text_view,
+                &TextFileView::fontSizeStepRequested,
+                text_view,
+                [vault = vault_](int steps) {
+                    vault->setConfig(
+                        &VaultConfig::setTextFontSize,
+                        vault->config().textFontSize() + steps);
+                });
+            connect(
+                text_view,
+                &TextFileView::fontSizeResetRequested,
+                text_view,
+                [vault = vault_] {
+                    vault->setConfig(
+                        &VaultConfig::setTextFontSize,
+                        VaultConfig::DEFAULT_TEXT_FONT_SIZE);
+                });
+
             // Queued, so the click that followed the link is done before the
             // view is replaced. The view is the context, so a link from a view
             // closed in between goes nowhere

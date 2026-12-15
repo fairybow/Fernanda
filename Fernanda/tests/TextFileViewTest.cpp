@@ -42,7 +42,7 @@ using Fernanda::VaultConfig;
 // nothing until it has the vault's config, as the window gives it straight
 // after making it. Its font is chosen the same way: Markdown's for a Markdown
 // file, styled or not, and the text font otherwise. A followed link to a file
-// goes to the window, decoded.
+// goes to the window, decoded, and so does zoom, as a change to the font size.
 //
 // Qt Test runs every private slot as a test
 class TextFileViewTest : public QObject
@@ -189,6 +189,24 @@ private slots:
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy.at(0).at(0).toString(), u"sub/My Notes.md"_s);
         QCOMPARE(spy.at(0).at(1).toBool(), true);
+    }
+
+    // The window's zoom actions ask for the vault's font size to change
+    void zoomAsksForTheFontSize()
+    {
+        TextFileModel model(key_("a.txt"), nullptr);
+        TextFileView view(&model);
+        QSignalSpy steps(&view, &TextFileView::fontSizeStepRequested);
+        QSignalSpy resets(&view, &TextFileView::fontSizeResetRequested);
+
+        view.zoomIn();
+        view.zoomOut();
+        view.zoomReset();
+
+        QCOMPARE(steps.count(), 2);
+        QCOMPARE(steps.at(0).at(0).toInt(), 1);
+        QCOMPARE(steps.at(1).at(0).toInt(), -1);
+        QCOMPARE(resets.count(), 1);
     }
 };
 

@@ -30,7 +30,7 @@
 namespace Fernanda::Ui {
 
 // A horizontal slider with its current value shown to its right: a fixed range
-// and starting value at construction, and valueChanged.
+// and starting value at construction, setValue, and valueChanged.
 //
 // The readout is fixed to a width that fits every value in the range, so it
 // doesn't jitter as the digits change, and right-aligned so the numbers line
@@ -53,6 +53,10 @@ public:
     ~DisplaySlider() override { TRACER; }
 
     [[nodiscard]] int value() const { return slider_->value(); }
+
+    // Moves the handle, clamped to the range. A change emits valueChanged, as
+    // dragging does
+    void setValue(int value) { slider_->setValue(value); }
 
 signals:
     void valueChanged(int value);

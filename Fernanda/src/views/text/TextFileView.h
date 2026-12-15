@@ -185,6 +185,14 @@ public:
     void undo() override { model_->undo(localDocument()); }
     void redo() override { model_->redo(localDocument()); }
 
+    // --- Zoom ----------------------------------------------------------------
+
+    // A text view's zoom is the vault's font size: a point at a time, or back
+    // to the default (fontSizeStepRequested, fontSizeResetRequested)
+    void zoomIn() override { emit fontSizeStepRequested(1); }
+    void zoomOut() override { emit fontSizeStepRequested(-1); }
+    void zoomReset() override { emit fontSizeResetRequested(); }
+
     // --- Search --------------------------------------------------------------
 
     // Open the find bar, or return to it. A selection within one line becomes
@@ -255,6 +263,12 @@ signals:
     // newTab. The window opens it once the click is done, as opening it in
     // this view's own tab replaces this view
     void fileLinkActivated(const QString& path, bool newTab);
+
+    // The text's size asked to change by steps points, or back to its
+    // default, by Ctrl+wheel or the window's zoom actions. The size is the
+    // vault's, so the window changes it there, and every text view follows
+    void fontSizeStepRequested(int steps);
+    void fontSizeResetRequested();
 
 protected:
     // Ctrl+Z and Ctrl+Y go to the window's document.undo and document.redo,
@@ -444,6 +458,12 @@ private:
             [this](const QString& written, bool newTab) {
                 followLink_(written, newTab);
             });
+
+        connect(
+            editor_,
+            &TextEditor::fontSizeStepped,
+            this,
+            &TextFileView::fontSizeStepRequested);
 
         // A rename can change the file's extension. The font first, so the
         // file is styled in the font it's shown in

@@ -145,6 +145,13 @@ private:
             vault()->setConfig(&VaultConfig::setTextFontSize, value);
         });
         addRow(tr("Font size"), tr("The text's size, in points."), size);
+
+        // Ctrl+wheel and the zoom actions change the size while the dialog is
+        // open, so the slider follows. The setConfig its valueChanged sends
+        // back carries the value already set, which changes nothing
+        connect(vault(), &Vault::configChanged, size, [this, size] {
+            size->setValue(vault()->config().textFontSize());
+        });
     }
 
     void setupInterfaceSection_()
