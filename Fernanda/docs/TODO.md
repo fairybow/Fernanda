@@ -7,6 +7,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 - [ ] JP UI text
 - [ ] Merriweather Sans looks kind of wonky (tops of curved letters) on my screen at 12 pt default
+- [ ] Change branding/site font when decided
 - [ ] Currently, clicking links to Markdown headers puts the header center screen. Should it go to top (if possible) instead?
 - [ ] Settings toggle for default new tab file type (TXT or MD)
 - [ ] Make the MD links followable (browser or within document itself)
