@@ -145,7 +145,7 @@ git push origin v0.0.0-beta.0
 
 **Markdown as the type for new files.** **Settings → Editor → New files** makes a vault's new files Markdown instead of plain text, from the file tree, Ctrl+N, and Go to File. The file tree then leaves `.md` files unlabeled and labels `.txt` files instead.
 
-**New fonts.** PT Serif is the new default text font, and Markdown files now have a font of their own, PT Sans by default, set under **Settings → Appearance**, or turned off with **Use the text font for Markdown**. Both are hinted for crisp text at small sizes. Literata is no longer bundled: a vault that chose it keeps the setting, and shows it as not installed unless it's installed on your computer.
+**A font for Markdown.** Markdown files now have a font of their own, Lato by default, set under **Settings → Appearance**, or turned off with **Use the text font for Markdown**. Literata stays the text font.
 
 **Font size from the mouse wheel.** Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the vault's font size a point at a time. Ctrl+0 sets it back to 12.
 

@@ -6,13 +6,13 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 ## Current (sort later)
 
 - [ ] JP UI text
-- [x] Merriweather and Merriweather Sans looked thin and blocky at the 12 pt default on a 100% display, the tops of curved letters most of all. Google's builds carry no hinting, so nothing snaps a thin stroke to the pixel grid at 16 pixels, and Merriweather thins its strokes where a curve meets a stem. Replaced by PT Serif and PT Sans, which are hinted by hand (see "Rejected approaches" in [Architecture.md](Architecture.md))
-- [ ] Change branding/site font when decided
+- [x] Merriweather and Merriweather Sans looked thin and blocky at the 12 pt default on a 100% display, the tops of curved letters most of all. Google's builds carry no hinting, so nothing snaps a thin stroke to the pixel grid at 16 pixels, and Merriweather thins its strokes where a curve meets a stem. Replaced by Literata, which keeps its joins at full weight, and Lato, which is hinted (see "Rejected approaches" in [Architecture.md](Architecture.md))
+- [x] Change branding/site font when decided. Literata stays the brand's typeface, and the text default
 - [ ] Currently, clicking links to Markdown headers puts the header center screen. Should it go to top (if possible) instead?
 - [x] Settings toggle for default new tab file type (TXT or MD). **Settings → Editor → New files**
 - [x] Make the MD links followable (browser or within document itself). See "Links" in [Features.md](Features.md)
 - [x] Background for code blocks / lines. Painted panels behind code blocks, quotes, and inline code
-- [x] Different default font for MD vs TXT? PT Sans for Markdown beside PT Serif. Fountain's is an open question in [Future.md](Future.md)
+- [x] Different default font for MD vs TXT? Lato for Markdown beside Literata. Fountain's is an open question in [Future.md](Future.md)
 - [x] Potentially swap no-TXT indicator to no-MD indicator when switching new file type. The tree leaves the new-file type unlabeled
 - [ ] A link inside another link's text (`[a [b](c) d](e)`) is styled, and followed, as the outer link, to `e`, with `[b](c)` as its text. CommonMark lets no link contain another: the inner `[b](c)` is the link, and the outer brackets and `(e)` are plain text. An image inside a link's text (`[![alt](img.png)](page)`) is allowed by both, and handled
 - [ ] Maybe bold and dim all MD tokens (like even asterisks on italics and > on quotes and ` on code etc), and then also flip them when the editor is in bold (even the headings, which don't flip right now)

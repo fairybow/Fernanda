@@ -60,10 +60,10 @@ namespace Internal {
 [[nodiscard]] inline const QStringList& families()
 {
     static const QStringList families_ = { u"Courier Prime"_s,
+                                           u"Lato"_s,
+                                           u"Literata"_s,
                                            u"mononoki"_s,
-                                           u"OpenDyslexic"_s,
-                                           u"PT Sans"_s,
-                                           u"PT Serif"_s };
+                                           u"OpenDyslexic"_s };
     return families_;
 }
 

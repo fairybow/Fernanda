@@ -216,17 +216,17 @@ private slots:
         QCOMPARE(refused.newFileExtension(), u".txt"_s);
     }
 
-    // PT Sans, used, until set, and kept in appearance.json. An
-    // empty family is refused
+    // Lato, used, until set, and kept in appearance.json. An empty family is
+    // refused
     void theMarkdownFontIsItsOwnUntilSetAndKept()
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
 
         VaultConfig config{};
-        QCOMPARE(config.markdownFontFamily(), u"PT Sans"_s);
+        QCOMPARE(config.markdownFontFamily(), u"Lato"_s);
         QVERIFY(!config.markdownUsesTextFont());
-        QVERIFY(!config.setMarkdownFontFamily(u"PT Sans"_s));
+        QVERIFY(!config.setMarkdownFontFamily(u"Lato"_s));
         QVERIFY(!config.setMarkdownFontFamily(QString{}));
         QVERIFY(config.setMarkdownFontFamily(u"Courier Prime"_s));
         QVERIFY(!config.setMarkdownUsesTextFont(false));

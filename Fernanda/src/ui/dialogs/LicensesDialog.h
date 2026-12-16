@@ -269,6 +269,20 @@ private:
               { u":/licenses/CourierPrime"_s } });
 
         entries.append(
+            { u"Lato"_s,
+              font,
+              ofl,
+              u"https://www.latofonts.com"_s,
+              { u":/licenses/Lato"_s } });
+
+        entries.append(
+            { u"Literata"_s,
+              font,
+              ofl,
+              u"https://github.com/googlefonts/literata"_s,
+              { u":/licenses/Literata"_s } });
+
+        entries.append(
             { u"mononoki"_s,
               font,
               ofl,
@@ -281,20 +295,6 @@ private:
               ofl,
               u"https://opendyslexic.org"_s,
               { u":/licenses/OpenDyslexic"_s } });
-
-        entries.append(
-            { u"PT Sans"_s,
-              font,
-              ofl,
-              u"https://www.paratype.com/fonts/pt/pt-sans"_s,
-              { u":/licenses/PTSans"_s } });
-
-        entries.append(
-            { u"PT Serif"_s,
-              font,
-              ofl,
-              u"https://www.paratype.com/fonts/pt/pt-serif"_s,
-              { u":/licenses/PTSerif"_s } });
 
         entries.append(
             { u"Lucide"_s,
