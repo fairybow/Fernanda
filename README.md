@@ -61,7 +61,7 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **A word counter**, bundled fonts for prose, and settings kept per vault
 - **English and Spanish,** with Spanish still a draft
 
-Fernanda edits plain text. Markdown files are styled as you write, with their marks left in view, and Fountain files open as the text they are. There are no links, tags, or metadata.
+Fernanda edits plain text. Markdown files are styled as you write, with their marks left in view and their links followed with Ctrl+click, and Fountain files open as the text they are. There are no wikilinks, backlinks, tags, or metadata.
 
 The full list is in [Features.md](Fernanda/docs/Features.md), and what's planned is in [Future.md](Fernanda/docs/Future.md).
 

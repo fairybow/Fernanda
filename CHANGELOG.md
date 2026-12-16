@@ -134,11 +134,20 @@ git push origin v0.0.0-beta.0
 
 - Headings are bold, larger by level, and in the accent color
 - Emphasis is italic and strong text bold, both in the accent color. In an italic font, emphasis is upright, as in print
-- Code, inline or in a fenced block, is in mononoki, and nothing inside it is styled
-- Links show their text in the link color and their address dimmed. `~~strikethrough~~` and Obsidian's `==highlight==` are styled too, and quote marks, list markers, task boxes, and rules are dimmed
-- Spelling isn't checked in code or in a link's address
+- Code, inline or in a fenced block, is in mononoki and the accent color, on a rounded panel, and nothing inside it is styled
+- Quotes are in the accent color on a panel of their own, list markers are bold and in the accent color, and task boxes are in the link color
+- Links show their text in the link color and their address dimmed, and bare web addresses are in the link color too. `~~strikethrough~~` and Obsidian's `==highlight==` are styled, and quote marks and rules are dimmed
+- Spelling isn't checked in code, in a link's address, or in a bare web address
 - **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it
 - Each line is styled on its own, so emphasis or a link that runs across a line break is left as typed, and only `#` headings are styled
+
+**Following links.** Ctrl+click a link in a Markdown file to follow it (Cmd+click on macOS), with Shift for a new tab, or right-click it for **Open link** and **Copy link address**. Web addresses open in your browser, `#heading` links move to the heading, and links to files open them in the same tab, so the back arrow returns you to the link. A link without an extension finds the file of that name, as Obsidian does.
+
+**Markdown as the type for new files.** **Settings → Editor → New files** makes a vault's new files Markdown instead of plain text, from the file tree, Ctrl+N, and Go to File. The file tree then leaves `.md` files unlabeled and labels `.txt` files instead.
+
+**New fonts.** PT Serif is the new default text font, and Markdown files now have a font of their own, PT Sans by default, set under **Settings → Appearance**, or turned off with **Use the text font for Markdown**. Both are hinted for crisp text at small sizes. Literata is no longer bundled: a vault that chose it keeps the setting, and shows it as not installed unless it's installed on your computer.
+
+**Font size from the mouse wheel.** Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the vault's font size a point at a time. Ctrl+0 sets it back to 12.
 
 **Converting between plain text and Markdown.** Right-click a `.txt` file in a file tree for **Convert to Markdown**, or a Markdown file for **Convert to plain text**. The file is renamed to the other extension and its text is untouched: open tabs stay open, restyle, and keep their undo. If a file of the new name is already there, the conversion is refused.
 

@@ -1,6 +1,6 @@
 # Features
 
-Current version: 0.30.0-beta.0
+Current version: 0.31.0-beta.0
 
 What Fernanda does today. For what is planned, undecided, or deliberately left out, see [Future.md](Future.md). For how it is built, see [Architecture.md](Architecture.md).
 
@@ -145,13 +145,14 @@ Text files are read as UTF-8. A text file that isn't valid UTF-8 (an old Windows
 ### File tree
 
 - Folders first, then names in natural order (`Chapter 2` before `Chapter 10`)
-- File names are shown without their extension. Every type but `.txt` shows its extension at the right edge of the row (`MD`, `PDF`, `FOUNTAIN`)
+- File names are shown without their extension. Every type but the one the vault makes new files as shows its extension at the right edge of the row (`MD`, `PDF`, `FOUNTAIN`): `.txt` goes unlabeled, or `.md` once new files are Markdown. A Common Vault tree follows the window it's in
 - Expanded folders are remembered per vault
 - Double-click a file to open it
 - Right-click a file: Open in new tab, Open to the right, Open in new window, Rename, Delete. A `.txt` file also has Convert to Markdown, and a Markdown file Convert to plain text (see [Markdown](#markdown))
 - Right-click a folder: New file, New folder, Import, Rename, Delete
 - Right-click empty space: New file, New folder, Import (at the vault root)
 - New file and New folder open the folder they're made in, and select the new entry. A new file opens in the editor too
+- New files are plain text (`.txt`), or Markdown (`.md`) if **Settings → Editor → New files** says so. The setting is the window's vault's, so a new file in the Common Vault's tree takes it too. An imported Word document is always `.txt`
 - Click anywhere off the rows to clear the selection
 - Drag a file or folder onto a folder to move it there, or onto empty space to move it to the vault root. Folders expand when hovered and the tree scrolls while dragging
 - Drag a file onto an editor pane to open it there
@@ -199,7 +200,7 @@ Ctrl+O, or "Go to file" on a new tab. A search field over every file in the vaul
 - Common Vault files are labeled COMMON. A file the window's own vault also contains is listed once, as the window's own
 - Recent files are remembered per vault
 - To create a file, type its name: Enter creates it when nothing matches, and Shift+Enter creates it even when something does. Hold Ctrl as well to open it in a new tab. A line under the field says which file Enter or Shift+Enter would create, or what is wrong with the name
-- A new file's name counts from the vault's root, and `/` puts it in folders, which are made if they're missing (`drafts/Chapter 2`). A name without `.txt`, `.md`, `.markdown`, or `.fountain` gets `.txt`. If the file is already there, it opens instead
+- A new file's name counts from the vault's root, and `/` puts it in folders, which are made if they're missing (`drafts/Chapter 2`). A name without `.txt`, `.md`, `.markdown`, or `.fountain` gets the vault's new-file type, `.txt` unless set to Markdown. If the file is already there, it opens instead
 - New files go in the window's own vault, never the Common Vault (unless that is the window's vault)
 
 ## Tabs, panes, and windows
@@ -241,7 +242,8 @@ Plain text. Markdown files are styled as you write, with their marks left in vie
   - **Auto-pair brackets and quotes.** Typing `(`, `[`, `{`, a quote, or a backtick adds its closer, when what follows is a space, the end of the line, or another closer; before a word it types just the opener. Straight quotes don't pair after a letter or digit, so `don't` and `5'` are left alone. Curly quotes and guillemets (`“”`, `‘’`, `«»`, `‹›`) pair with their own closers. Typing a closer that was added this way steps over it, Backspace between an empty pair deletes both, and typing an opener with text selected wraps the text
   - **Step past closing punctuation.** A second space typed just before a closing bracket or quote moves past it: `(word |)` becomes `(word) |`. Enter does the same when only closers are left on the line. A comma, period, question mark, exclamation mark, semicolon, or colon typed straight after goes before the space: `(word), `. That space is the one you'd type next, so a space typed there adds nothing, and Enter drops it
   - Each change undoes in one step
-- Font family, size, bold, and italic for the text. Courier Prime, Literata (the default), mononoki, and OpenDyslexic are bundled
+- Font family, size, bold, and italic for the text, and a family of its own for Markdown files, unless **Use the text font for Markdown** is on. Size, bold, and italic apply to both. PT Serif (the text default), PT Sans (the Markdown default), Courier Prime, mononoki, and OpenDyslexic are bundled
+- Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the font size a point at a time, between 8 and 48. The size is the vault's, so every text view follows, and Settings shows it. Ctrl+0 sets it back to 12
 
 ## Markdown
 
@@ -250,14 +252,28 @@ Plain text. Markdown files are styled as you write, with their marks left in vie
 - Headings (`#` to `######`) are bold, larger by level, and in the accent color, with their `#`s dimmed
 - `*emphasis*` and `_emphasis_` are italic, `**strong**` and `__strong__` bold, and both in the accent color. In an italic font, emphasis is upright, as in print
 - `~~strikethrough~~` is struck through, and `==highlight==` has a yellow marker behind it, as in Obsidian
-- Code, inline between backticks or in a fenced block (```` ``` ```` or `~~~`), is in mononoki. Nothing inside it is styled
-- A link or image's text is in the link color, and its address, in `(...)` or `<...>`, is dimmed like a mark
-- Quote marks (`>`), list markers, task boxes (`[ ]`, `[x]`), and rules (`***`, `---`) are dimmed
+- Code, inline between backticks or in a fenced block (```` ``` ```` or `~~~`), is in mononoki and the accent color, on a rounded panel. Inline code's panel takes in its backticks. Nothing inside code is styled
+- A quote's text is in the accent color, and its lines share a rounded panel, as a fenced block's do. The `>` marks are dimmed
+- List markers (`-`, `*`, `+`, `1.`) are bold and in the accent color, and task boxes (`[ ]`, `[x]`) in the link color. Rules (`***`, `---`) are dimmed
+- A link or image's text is in the link color, and its address, in `(...)` or `<...>`, is dimmed like a mark. A bare web address (`https://…`, `www.…`) is in the link color too
 - Emphasis follows CommonMark's rules: `snake_case` stays as typed, as do stars with spaces on both sides
-- Spelling isn't checked in code or in a link's address
-- **Settings → Editor → Style Markdown** turns styling off for the vault, leaving Markdown files plain. **Large headings** and **Accent color** turn off the larger sizes and the color
+- Spelling isn't checked in code, in a link's address, or in a bare web address
+- **Settings → Editor → Style Markdown** turns styling off for the vault, leaving Markdown files plain. **Large headings** and **Accent color** turn off the larger sizes and the color; with the color off, list markers and task boxes are dimmed like the other marks
+- Markdown files are shown in their own font (see [Editor](#editor)), styled or not
 - **Convert to Markdown** and **Convert to plain text**, in a file tree's right-click menu, change a file between `.txt` and `.md` (a `.markdown` file becomes `.txt`). The text is untouched, open tabs stay open and restyle, and undo is kept. A conversion is refused if a file of the new name is already there
 - Each line is styled on its own: emphasis, code, and links that run across a line break aren't styled, and neither are headings made by underlining a line with `===` or `---` (a `---` line is styled as a rule). Tables, footnotes, HTML, math, reference links, and indented code blocks are left as typed
+
+### Links
+
+Links are followed in styled Markdown.
+
+- **Ctrl+click a link** (Cmd+click on macOS) to follow it, with Shift for a new tab. While Ctrl is held, the pointer is a hand over a link. Right-click a link for **Open link** and **Copy link address**
+- A web address (`http`, `https`, or `mailto`) opens in the system's browser. Other schemes go nowhere
+- A heading link (`[Scenes](#scenes)`) moves to the heading in the same file. Headings are matched GitHub's way, so case, punctuation, and spaces against hyphens don't matter: `#my-heading` finds `## My Heading!`. A link that matches no heading does nothing
+- A link to a file opens it in the link's own tab, so the tab's back arrow returns to the link. In a pinned tab, or with Shift, it opens in a new tab. A link to the file it's in does nothing
+- A file link's path starting with `/` is from the vault's root. Any other is looked for beside the linking file, then from the vault's root. Spaces can be written as `%20`, or the path put in `<...>`
+- A link without an extension opens the file of that name, as Obsidian does: `[Notes](Notes)` opens `Notes.md`, and if there are several, the first by name, the same one each time. Other Markdown apps, GitHub's included, need the extension
+- A link to a heading in another file (`Notes.md#scene-two`) opens the file at its top. A link to a file that isn't there, or outside the window's vaults, goes nowhere
 
 ## Find and replace
 
@@ -449,8 +465,8 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and apply as you change them, apart from General's, which belong to Fernanda as a whole.
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
-- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
-- **Appearance**: text font, bold, italic, font size, show tab title bar, show menu bar (not on macOS)
+- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
+- **Appearance**: text font, Markdown font (or use the text font), bold, italic, font size, show tab title bar, show menu bar (not on macOS)
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
 - **Git**: whether the Git page shows in the sidebar, for a vault in a repository
@@ -522,7 +538,8 @@ Snapshots, backups, and rescue copies are kept outside every vault too, beside t
 | Find and replace | Ctrl+H |
 | Next / previous match | F3 / Shift+F3 |
 | Navigate back / forward in the current tab | Ctrl+Alt+Left / Ctrl+Alt+Right |
-| Zoom in / out / reset | Ctrl+= / Ctrl+- / Ctrl+0 |
+| Zoom in / out / reset (in a text view, the font size) | Ctrl+= / Ctrl+- / Ctrl+0 |
+| Follow a link in Markdown (in a new tab) | Ctrl+click (Ctrl+Shift+click) |
 | Switch the sidebar between the files and the Git page | Ctrl+Shift+G |
 | Commit, on the Git page | Ctrl+Enter |
 | Show or hide the menu bar (not on macOS) | Ctrl+M |
@@ -534,7 +551,7 @@ The menu bar is hidden until shown, and each vault remembers whether it shows. E
 
 Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it differs:
 
-- **Plain text first.** `.txt` is the default type (Obsidian doesn't open it). There are no links, backlinks, tags, or metadata
+- **Plain text first.** `.txt` is the default type (Obsidian doesn't open it), unless a vault makes new files Markdown. Markdown's own links are followed, but there are no wikilinks, backlinks, tags, or metadata, and renaming a file leaves links to it as written
 - **Markdown's marks are always in view.** Obsidian's Live Preview hides them away from the cursor; Fernanda styles Markdown as Obsidian's Source mode does, with the marks dimmed. There is no reading view
 - **Markdown styling can be turned off,** and its larger headings and accent color each have a switch. Obsidian always styles Markdown, even in Source mode, and takes sizes and colors from its theme
 - **Converting between plain text and Markdown is built in.** Obsidian opens Markdown only; its community plugin Plain Text Editor adds the same conversion
@@ -548,10 +565,12 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **Backups on request.** Obsidian has none built in; its help says File Recovery isn't a complete backup, and recommends backing up separately
 - **A dropped file opens.** A file dragged onto an editor opens there; in Obsidian it inserts a link
 - **Bold and italic font settings** for the text as a whole, since a plain-text file has no emphasis of its own. In an italic font, Markdown's emphasis is upright
+- **A font of its own for Markdown,** PT Sans beside the text's PT Serif, unless the vault turns it off. Obsidian has one text font
+- **Ctrl+wheel always changes the font size.** Obsidian's "Quick font size adjustment" is a setting, off by default, and only works with Ctrl held before the scroll starts. Ctrl+= and Ctrl+- change the font size in a text view; in Obsidian they zoom the whole window
 - **A margin setting** in place of "Readable line length", and a switch to turn wrapping off
 - **Find has Match case and Whole word.** Obsidian's search in a file has neither. Fernanda's highlights also stay while you edit, until the bar is closed
 - **Go to File lists every file with nothing typed,** the recent ones first. Obsidian's Quick switcher lists only the recent ones
-- **Files created from Go to File are `.txt`** unless the name has another text extension. Obsidian's are Markdown. They always start at the vault's root; Obsidian follows its "Default location for new notes" setting, whose default is also the root
+- **Files created from Go to File take the vault's new-file type,** `.txt` unless set to Markdown, unless the name has another text extension. Obsidian's are Markdown. They always start at the vault's root; Obsidian follows its "Default location for new notes" setting, whose default is also the root
 - **Delete and Select All in the right-click menu.** Obsidian's editor menu has only Cut, Copy, and Paste
 - **One spelling language per vault.** Obsidian can check several at once
 - **A system language with no dictionary is shown as not installed.** Like Obsidian, a vault's spelling starts in the system's language. Where there's no dictionary for it, Obsidian shows it as chosen and checks nothing; Fernanda lists it as not installed, and checks it once its dictionary is put in the dictionaries folder
