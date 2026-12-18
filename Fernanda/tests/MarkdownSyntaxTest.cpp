@@ -734,6 +734,50 @@ private slots:
     {
         QVERIFY(!MarkdownSyntax::fromBlockState(-1).isOpen());
     }
+
+    void schemeLength_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<qsizetype>("length");
+
+        QTest::newRow("https") << u"https://example.com"_s << qsizetype(5);
+        QTest::newRow("mailto") << u"mailto:a@b.c"_s << qsizetype(6);
+        QTest::newRow("plus, dot, and hyphen")
+            << u"a+b.c-d:x"_s << qsizetype(7);
+        QTest::newRow("thirty-two characters")
+            << QString(32, u'a') + u":x"_s << qsizetype(32);
+        QTest::newRow("thirty-three characters")
+            << QString(33, u'a') + u":x"_s << qsizetype(0);
+        QTest::newRow("a drive letter") << u"C:/notes.md"_s << qsizetype(0);
+        QTest::newRow("starts with a digit") << u"1ab:x"_s << qsizetype(0);
+        QTest::newRow("a space before the colon") << u"a b:x"_s << qsizetype(0);
+        QTest::newRow("no colon") << u"notes.md"_s << qsizetype(0);
+        QTest::newRow("a heading") << u"#a:b"_s << qsizetype(0);
+        QTest::newRow("empty") << QString{} << qsizetype(0);
+    }
+
+    void schemeLength()
+    {
+        QFETCH(QString, text);
+        QFETCH(qsizetype, length);
+
+        QCOMPARE(MarkdownSyntax::schemeLength(text), length);
+    }
+
+    // Every ASCII punctuation character, and nothing else
+    void isEscapableTakesAsciiPunctuationOnly()
+    {
+        const QString punctuation = u"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"_s;
+
+        for (char16_t c = 0; c < 128; ++c) {
+            QCOMPARE(
+                MarkdownSyntax::isEscapable(QChar(c)),
+                punctuation.contains(QChar(c)));
+        }
+
+        QVERIFY(!MarkdownSyntax::isEscapable(QChar(u'\u00A7')));
+        QVERIFY(!MarkdownSyntax::isEscapable(QChar(u'\u2014')));
+    }
 };
 
 QTEST_GUILESS_MAIN(MarkdownSyntaxTest)

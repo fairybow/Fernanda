@@ -182,14 +182,18 @@ public:
     }
 
     // Style the text as Markdown, or show it plain. Returns early when
-    // unchanged, as the others do. These three need a built document
-    // Links come and go with the styling, so the pointer follows
+    // unchanged, as the others do. This and the two setters after it do nothing
+    // before a document is built
     void setStyleMarkdown(bool styled)
     {
-        if (markdownHighlighter_) {
-            markdownHighlighter_->setEnabled(styled);
+        if (!markdownHighlighter_ ||
+            styled == markdownHighlighter_->isEnabled()) {
+            return;
         }
 
+        markdownHighlighter_->setEnabled(styled);
+
+        // Links come and go with the styling, so the pointer follows
         refreshPointer_();
     }
 
@@ -369,6 +373,10 @@ public:
     // Returns early when unchanged, as the others do
     void setSelectionHandles(bool shown)
     {
+        if (shown == selectionHandles_.isEnabled()) {
+            return;
+        }
+
         selectionHandles_.setEnabled(shown);
         refreshPointer_();
     }
@@ -630,7 +638,7 @@ protected:
 
     // Ctrl pressed or released anywhere, and, while the link hand is up, the
     // mouse moving anywhere, which may take it off the link. Nothing is taken
-    bool eventFilter(QObject* watched, QEvent* event) override
+    bool eventFilter([[maybe_unused]] QObject* watched, QEvent* event) override
     {
         auto type = event->type();
 
@@ -649,7 +657,7 @@ protected:
             setHand_(false);
         }
 
-        return QPlainTextEdit::eventFilter(watched, event);
+        return false;
     }
 
     // Focus may come back with Ctrl held or released elsewhere

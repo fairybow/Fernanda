@@ -130,8 +130,10 @@ public:
 
     // The fonts from the hosting vault's config (see
     // AbstractFileView::applyConfig): the text font, and Markdown's, which
-    // differs from it only in family. Which one the view shows is chosen by
-    // the file's extension (applyFont_).
+    // differs from it only in family. Which one the view shows, and whether
+    // it's styled, is chosen by the file's extension (applyFontAndStyle_). The
+    // styling's own switches come first, so turning it on styles the document
+    // once, with them.
     //
     // Then the editor's own settings, each of which returns early when
     // unchanged. The tab width follows the font, so it is set after it
@@ -146,7 +148,10 @@ public:
             markdownFont_.setFamily(config.markdownFontFamily());
         }
 
-        applyFont_();
+        editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
+        editor_->setMarkdownAccentColor(config.markdownAccentColor());
+        styleMarkdown_ = config.styleMarkdown();
+        applyFontAndStyle_();
 
         editor_->setLineNumbers(config.lineNumbers());
         editor_->setWrapLines(config.wrapLines());
@@ -161,11 +166,6 @@ public:
         // setting for when it's turned back on
         editor_->setAutoPairs(config.typingHelpers() && config.autoPairs());
         editor_->setBarging(config.typingHelpers() && config.barging());
-
-        editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
-        editor_->setMarkdownAccentColor(config.markdownAccentColor());
-        styleMarkdown_ = config.styleMarkdown();
-        applyMarkdownStyle_();
     }
 
     void setSpellChecker(SpellChecker* borrowedSpellChecker) override
@@ -337,7 +337,7 @@ private:
     FindBar* findBar_ = nullptr;
 
     // The vault's text and Markdown fonts, kept to choose between again when
-    // the file is renamed (applyFont_)
+    // the file is renamed (applyFontAndStyle_)
     QFont textFont_{};
     QFont markdownFont_{};
 
@@ -391,25 +391,28 @@ private:
         editor_->setTextCursor(cursor);
     }
 
-    // Markdown files are shown in Markdown's font, whether or not they're
-    // styled; every other text file in the text font. Set on the editor widget
-    // rather than the document: QPlainTextEdit copies its widget font into its
-    // document's default font on every FontChange, so this one call restyles
-    // the whole view. A font equal to the current one raises no FontChange, so
-    // an unrelated config change costs nothing here
-    void applyFont_()
+    // A Markdown file is shown in Markdown's font, whether or not it's styled,
+    // and styled while the vault's switch is on; every other text file is shown
+    // plain, in the text font. Styling goes off before the font changes and
+    // comes on after it, so the document is styled at most once, in the font
+    // it's shown in.
+    //
+    // The font is set on the editor widget rather than the document:
+    // QPlainTextEdit copies its widget font into its document's default font on
+    // every FontChange, so this one call restyles the whole view. A font equal
+    // to the current one raises no FontChange, so an unrelated config change
+    // costs nothing here
+    void applyFontAndStyle_()
     {
-        editor_->setFont(
-            FileTypes::isMarkdown(model_->key().path()) ? markdownFont_
-                                                        : textFont_);
-    }
+        auto markdown = FileTypes::isMarkdown(model_->key().path());
+        auto styled = styleMarkdown_ && markdown;
 
-    // Markdown files are styled while the vault's switch is on; every other
-    // text file is shown plain
-    void applyMarkdownStyle_()
-    {
-        editor_->setStyleMarkdown(
-            styleMarkdown_ && FileTypes::isMarkdown(model_->key().path()));
+        if (!styled) {
+            editor_->setStyleMarkdown(false);
+        }
+
+        editor_->setFont(markdown ? markdownFont_ : textFont_);
+        editor_->setStyleMarkdown(styled);
     }
 
     void setup_()
@@ -465,11 +468,9 @@ private:
             this,
             &TextFileView::fontSizeStepRequested);
 
-        // A rename can change the file's extension. The font first, so the
-        // file is styled in the font it's shown in
+        // A rename can change the file's extension
         connect(model_, &AbstractFileModel::renamed, editor_, [this] {
-            applyFont_();
-            applyMarkdownStyle_();
+            applyFontAndStyle_();
         });
 
         // After an undo/redo this view didn't originate, its visible cursor has

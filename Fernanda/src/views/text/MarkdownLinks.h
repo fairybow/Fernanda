@@ -15,9 +15,9 @@
 
 #pragma once
 
+#include <algorithm>
+
 #include <QChar>
-#include <QDir>
-#include <QFileInfo>
 #include <QString>
 #include <QStringView>
 #include <QUrl>
@@ -26,6 +26,7 @@
 
 #include "core/files/FileTypes.h"
 #include "core/files/PathKey.h"
+#include "views/text/MarkdownSyntax.h"
 
 using namespace Qt::StringLiterals;
 
@@ -55,37 +56,13 @@ struct Target
 
 namespace Internal {
 
-// The scheme a destination starts with, lowercased, or an empty string: a
-// letter, then 1 to 31 letters, digits, `+`, `.`, or `-`, then a colon. One
-// letter is a Windows drive, not a scheme
+// The scheme a destination starts with (MarkdownSyntax::schemeLength),
+// lowercased, or an empty string
 [[nodiscard]] inline QString schemeOf_(QStringView destination)
 {
-    auto colon = destination.indexOf(u':');
-
-    if (colon < 2 || colon > 32) {
-        return {};
-    }
-
-    for (qsizetype i = 0; i < colon; ++i) {
-        auto c = destination[i];
-        auto is_ascii_letter =
-            (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z');
-        auto is_ascii_digit = c >= u'0' && c <= u'9';
-
-        if (i == 0 ? !is_ascii_letter
-                   : !(is_ascii_letter || is_ascii_digit || c == u'+' ||
-                       c == u'.' || c == u'-')) {
-            return {};
-        }
-    }
-
-    return destination.first(colon).toString().toLower();
-}
-
-// What a backslash can escape, as CommonMark has it
-[[nodiscard]] inline bool isAsciiPunctuation_(QChar c)
-{
-    return QStringView(u"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~").contains(c);
+    return destination.first(MarkdownSyntax::schemeLength(destination))
+        .toString()
+        .toLower();
 }
 
 [[nodiscard]] inline QString percentDecoded_(QStringView text)
@@ -119,7 +96,7 @@ namespace Internal {
 
     for (qsizetype i = 0; i < text.size(); ++i) {
         if (text[i] == u'\\' && i + 1 < text.size() &&
-            Internal::isAsciiPunctuation_(text[i + 1])) {
+            MarkdownSyntax::isEscapable(text[i + 1])) {
             ++i;
         }
 
@@ -235,14 +212,12 @@ namespace Internal {
         }
 
         auto wanted = PathKey::of(candidate);
-        QDir folder(candidate.parent().toQString());
+        auto files = Coco::filePaths(candidate.parent());
+        std::sort(files.begin(), files.end());
 
-        for (const auto& info : folder.entryInfoList(QDir::Files, QDir::Name)) {
-            Coco::Path file(info.absoluteFilePath());
-            auto stem = Coco::Path(info.absolutePath()) /
-                        Coco::Path(info.completeBaseName());
-
-            if (FileTypes::isSupported(file) && PathKey::of(stem) == wanted) {
+        for (const auto& file : files) {
+            if (FileTypes::isSupported(file) &&
+                PathKey::of(file.parent() / file.stem()) == wanted) {
                 return file;
             }
         }

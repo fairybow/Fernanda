@@ -121,6 +121,41 @@ struct Line
     bool quote = false;
 };
 
+// Whether a backslash before c escapes it: c is ASCII punctuation, as
+// CommonMark has it
+[[nodiscard]] inline bool isEscapable(QChar c)
+{
+    return c.unicode() < 128 && (c.isPunct() || c.isSymbol());
+}
+
+// The length of the URI scheme text starts with, its colon left out, or 0 for
+// none: an ASCII letter, then 1 to 31 ASCII letters, digits, `+`, `.`, or `-`,
+// then a colon. A single letter isn't one, so a Windows drive (C:) isn't taken
+// for a scheme
+[[nodiscard]] inline qsizetype schemeLength(QStringView text)
+{
+    qsizetype length = 0;
+
+    while (length < text.size() && text[length] != u':') {
+        auto c = text[length];
+        auto is_ascii_letter =
+            (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z');
+        auto is_ascii_digit = c >= u'0' && c <= u'9';
+
+        if (length == 0 ? !is_ascii_letter
+                        : !(is_ascii_letter || is_ascii_digit || c == u'+' ||
+                            c == u'.' || c == u'-')) {
+            return 0;
+        }
+
+        if (++length > 32) {
+            return 0;
+        }
+    }
+
+    return length < text.size() && length >= 2 ? length : 0;
+}
+
 namespace Internal {
 
 // Large enough for any fence typed by hand, small enough that the state fits
@@ -134,12 +169,6 @@ constexpr qsizetype MAX_FENCE_LENGTH_ = 1 << 20;
 [[nodiscard]] inline bool isPunctuation_(QChar c)
 {
     return c.isPunct() || c.isSymbol();
-}
-
-// The characters a backslash escapes
-[[nodiscard]] inline bool isAsciiPunctuation_(QChar c)
-{
-    return c.unicode() < 128 && isPunctuation_(c);
 }
 
 [[nodiscard]] inline bool isSpaceOrTab_(QChar c)
@@ -307,36 +336,18 @@ add_(QList<Span>& spans, qsizetype start, qsizetype length, Kind kind)
     return at + 3 == line.size() || isSpaceOrTab_(line[at + 3]);
 }
 
-// Whether text[from, to) after a `<` is an angle-bracket link's destination: a
-// scheme (a letter, then 1 to 31 letters, digits, `+`, `.`, or `-`), a colon,
-// and no spaces or angle brackets
+// Whether line[from, to) after a `<` is an angle-bracket link's destination: a
+// scheme (schemeLength), its colon, and no spaces or angle brackets
 [[nodiscard]] inline bool
 isAutolink_(QStringView line, qsizetype from, qsizetype to)
 {
-    auto colon = from;
+    auto scheme_length = schemeLength(line.sliced(from, to - from));
 
-    while (colon < to && line[colon] != u':') {
-        auto c = line[colon];
-        auto is_ascii_letter =
-            (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z');
-        auto is_ascii_digit = c >= u'0' && c <= u'9';
-
-        if (colon == from ? !is_ascii_letter
-                          : !(is_ascii_letter || is_ascii_digit || c == u'+' ||
-                              c == u'.' || c == u'-')) {
-            return false;
-        }
-
-        ++colon;
-    }
-
-    auto scheme_length = colon - from;
-
-    if (colon >= to || scheme_length < 2 || scheme_length > 32) {
+    if (scheme_length == 0) {
         return false;
     }
 
-    for (auto i = colon + 1; i < to; ++i) {
+    for (auto i = from + scheme_length + 1; i < to; ++i) {
         if (isWhitespace_(line[i]) || line[i] == u'<') {
             return false;
         }
@@ -562,7 +573,7 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
     for (auto i = from; i < to;) {
         auto c = line[i];
 
-        if (c == u'\\' && i + 1 < to && isAsciiPunctuation_(line[i + 1])) {
+        if (c == u'\\' && i + 1 < to && isEscapable(line[i + 1])) {
             add_(spans, i, 1, Kind::Marker);
             set_literal(i, i + 2);
             i += 2;

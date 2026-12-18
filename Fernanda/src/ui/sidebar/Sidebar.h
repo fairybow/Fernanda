@@ -120,6 +120,7 @@ public:
         removeCommonDrawer_();
         commonVault_ = commonVault;
         addCommonDrawer_();
+        labelTrees_();
         refreshRoots_();
     }
 
@@ -374,7 +375,6 @@ private:
             new Drawer(commonDrawerTitle_(), commonTree_, splitter_);
         splitter_->addWidget(commonDrawer_);
         wireTree_(commonTree_, commonVault_);
-        commonTree_->setUnlabeledExtension(vault_->config().newFileExtension());
 
         // A toggle moves both trees under a cursor that stays put: opening
         // slides the common tree in under it, and closing leaves this vault's
