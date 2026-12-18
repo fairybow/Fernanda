@@ -14,7 +14,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] Background for code blocks / lines. Painted panels behind code blocks, quotes, and inline code
 - [x] Different default font for MD vs TXT? Lato for Markdown beside Literata. Fountain's is an open question in [Future.md](Future.md)
 - [x] Potentially swap no-TXT indicator to no-MD indicator when switching new file type. The tree leaves the new-file type unlabeled
-- [ ] A link inside another link's text (`[a [b](c) d](e)`) is styled, and followed, as the outer link, to `e`, with `[b](c)` as its text. CommonMark lets no link contain another: the inner `[b](c)` is the link, and the outer brackets and `(e)` are plain text. An image inside a link's text (`[![alt](img.png)](page)`) is allowed by both, and handled
+- [x] A link inside another link's text (`[a [b](c) d](e)`) was styled, and followed, as the outer link, to `e`, with `[b](c)` as its text. CommonMark lets no link contain another: the inner `[b](c)` is the link, and the outer brackets and `(e)` are plain text. Links are now found as CommonMark finds them, with a stack of open brackets, so the innermost link wins. An image can still sit in a link's text (`[![alt](img.png)](page)`), and a link in an image's
 - [ ] Maybe bold and dim all MD tokens (like even asterisks on italics and > on quotes and ` on code etc), and then also flip them when the editor is in bold (even the headings, which don't flip right now)
 - [ ] Fix website title in search results
 - [ ] Dev toggle in UiConstants for a hairline above status bar

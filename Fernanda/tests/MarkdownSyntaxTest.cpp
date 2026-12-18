@@ -327,6 +327,64 @@ private slots:
         addRow_("brackets alone", u"[not a link]"_s, {}, 0);
         addRow_("brackets then text", u"[a] (b)"_s, {}, 0);
 
+        // A link can't hold a link: the innermost is the link, and the
+        // brackets around it are text
+        addRow_(
+            "link in link text",
+            u"[a [b](c) d](e)"_s,
+            { u"Marker ["_s,
+              u"LinkText b"_s,
+              u"Marker ]("_s,
+              u"LinkUrl c"_s,
+              u"Marker )"_s },
+            0);
+
+        addRow_(
+            "links nested three deep",
+            u"[a [b [c](d)](e)](f)"_s,
+            { u"Marker ["_s,
+              u"LinkText c"_s,
+              u"Marker ]("_s,
+              u"LinkUrl d"_s,
+              u"Marker )"_s },
+            0);
+
+        addRow_(
+            "an unclosed bracket before a link",
+            u"[a [b c](d)"_s,
+            { u"Marker ["_s,
+              u"LinkText b c"_s,
+              u"Marker ]("_s,
+              u"LinkUrl d"_s,
+              u"Marker )"_s },
+            0);
+
+        addRow_(
+            "brackets in link text",
+            u"[a [b] c](d)"_s,
+            { u"Marker ["_s,
+              u"LinkText a [b] c"_s,
+              u"Marker ]("_s,
+              u"LinkUrl d"_s,
+              u"Marker )"_s },
+            0);
+
+        // An image can hold a link in its text, and is still an image
+        addRow_(
+            "link in image text",
+            u"![a [b](c)](d)"_s,
+            { u"Marker !["_s,
+              u"LinkText a [b](c)"_s,
+              u"Marker ["_s,
+              u"LinkText b"_s,
+              u"Marker ]("_s,
+              u"LinkUrl c"_s,
+              u"Marker )"_s,
+              u"Marker ]("_s,
+              u"LinkUrl d"_s,
+              u"Marker )"_s },
+            0);
+
         addRow_(
             "angle-bracket link",
             u"see <https://x.y/a_b_c>"_s,
@@ -633,6 +691,20 @@ private slots:
         QCOMPARE(line.links.size(), 2);
         QCOMPARE(line.links.at(0).start, 0);
         QCOMPARE(line.links.at(1).start, 1);
+    }
+
+    // Of a link written in another link's text, only the inner one is followed
+    void aLinkInALinksTextIsTheOneFollowed()
+    {
+        auto text = u"[a [b](c) d](e)"_s;
+        auto line = MarkdownSyntax::parseLine(text, Fence{});
+
+        QCOMPARE(line.links.size(), 1);
+        QCOMPARE(
+            text.mid(
+                line.links.at(0).destinationStart,
+                line.links.at(0).destinationLength),
+            u"c"_s);
     }
 
     void aMatchingFenceCloses()

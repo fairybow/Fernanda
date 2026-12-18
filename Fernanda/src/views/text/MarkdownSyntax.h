@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <algorithm>
+
 #include <QChar>
 #include <QList>
 #include <QStringView>
@@ -110,8 +112,9 @@ struct Line
     QList<Span> spans{};  // in no particular order
     Fence fence{};        // the fence open after this line
 
-    // Angle-bracket links, then inline links and images, then bare
-    // addresses, each left to right; a link comes before an image in its text
+    // Angle-bracket links, then inline links and images, then bare addresses,
+    // each by where it starts; a link or image comes before anything in its
+    // text
     QList<Link> links{};
 
     // Whether the line is part of a fenced code block, its fences included,
@@ -636,78 +639,120 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
         ++i;
     }
 
-    // Links and images: [text](destination), with ! before for an image. The
-    // text is a segment of its own for emphasis, as CommonMark processes a
-    // link's text before the line around it.
+    // Links and images: [text](destination), with ! before for an image, found
+    // as CommonMark's "look for link or image" finds them. Each `[` or `![`
+    // goes on a stack. A `]` takes the nearest, and makes a link or an image of
+    // it if a destination in parentheses follows; otherwise both are text. A
+    // link can hold no other link, so once one is found, every `[` still open
+    // before it can no longer open one. An image doesn't do that, so a link can
+    // hold an image (a badge), and an image's text can hold a link.
     //
-    // A link's text can hold images, so the scan goes on inside it, looking
-    // only for images that end before the text does. An image's own text is
-    // passed over whole
-    QList<int> segment_of(line.size(), 0);
-    auto segments = 0;
-    qsizetype link_text_end = -1;
+    // Each one's text is a segment of its own for emphasis, as CommonMark
+    // processes it before the text around it. They are applied in the order
+    // they start, so an inner segment takes its characters from the outer one,
+    // and an outer link comes before what's in its text in the line's list
+    struct Opener_
+    {
+        qsizetype position = 0; // the `[`
+        bool image = false;
+        bool active = true;
+    };
+
+    struct Found_
+    {
+        qsizetype frameStart = 0;     // the `[`, or the `!` before it
+        qsizetype textEnd = 0;        // the `]`
+        qsizetype destinationEnd = 0; // the `)`
+    };
+
+    QList<Opener_> openers{};
+    QList<Found_> found{};
 
     for (auto i = from; i < to;) {
-        if (line[i] != u'[' || literal[i]) {
+        if (literal[i]) {
             ++i;
             continue;
         }
 
-        auto in_link_text = i < link_text_end;
-        auto is_image = i > from && line[i - 1] == u'!' && !literal[i - 1];
-
-        if (in_link_text && !is_image) {
+        if (line[i] == u'[') {
+            auto image = i > from && line[i - 1] == u'!' && !literal[i - 1];
+            openers << Opener_{ i, image, true };
             ++i;
             continue;
         }
 
-        auto end = in_link_text ? link_text_end : to;
-        auto text_end = matchingClose_(line, i, end, literal);
-
-        if (text_end < 0 || text_end + 1 >= end || line[text_end + 1] != u'(' ||
-            literal[text_end + 1]) {
+        if (line[i] != u']' || openers.isEmpty()) {
             ++i;
             continue;
         }
 
-        auto destination_end = matchingClose_(line, text_end + 1, end, literal);
+        auto opener = openers.takeLast();
+
+        if (!opener.active || i + 1 >= to || line[i + 1] != u'(' ||
+            literal[i + 1]) {
+            ++i;
+            continue;
+        }
+
+        auto destination_end = matchingClose_(line, i + 1, to, literal);
 
         if (destination_end < 0) {
             ++i;
             continue;
         }
 
-        auto frame_start = is_image ? i - 1 : i;
+        found << Found_{ opener.image ? opener.position - 1 : opener.position,
+                         i,
+                         destination_end };
 
-        add_(spans, frame_start, i + 1 - frame_start, Kind::Marker);
-        add_(spans, i + 1, text_end - i - 1, Kind::LinkText);
-        add_(spans, text_end, 2, Kind::Marker);
+        if (!opener.image) {
+            for (auto& earlier : openers) {
+                if (!earlier.image) {
+                    earlier.active = false;
+                }
+            }
+        }
+
+        i = destination_end + 1;
+    }
+
+    std::sort(found.begin(), found.end(), [](const Found_& a, const Found_& b) {
+        return a.frameStart < b.frameStart;
+    });
+
+    QList<int> segment_of(line.size(), 0);
+    auto segments = 0;
+
+    for (const auto& link : found) {
+        auto text_start = line[link.frameStart] == u'!' ? link.frameStart + 2
+                                                        : link.frameStart + 1;
+
         add_(
             spans,
-            text_end + 2,
-            destination_end - text_end - 2,
+            link.frameStart,
+            text_start - link.frameStart,
+            Kind::Marker);
+        add_(spans, text_start, link.textEnd - text_start, Kind::LinkText);
+        add_(spans, link.textEnd, 2, Kind::Marker);
+        add_(
+            spans,
+            link.textEnd + 2,
+            link.destinationEnd - link.textEnd - 2,
             Kind::LinkUrl);
-        add_(spans, destination_end, 1, Kind::Marker);
+        add_(spans, link.destinationEnd, 1, Kind::Marker);
 
-        result.links << Link{ frame_start,
-                              destination_end + 1 - frame_start,
-                              text_end + 2,
-                              destination_end - text_end - 2 };
+        result.links << Link{ link.frameStart,
+                              link.destinationEnd + 1 - link.frameStart,
+                              link.textEnd + 2,
+                              link.destinationEnd - link.textEnd - 2 };
 
-        set_literal(frame_start, i + 1);
-        set_literal(text_end, destination_end + 1);
+        set_literal(link.frameStart, text_start);
+        set_literal(link.textEnd, link.destinationEnd + 1);
 
         ++segments;
 
-        for (auto t = i + 1; t < text_end; ++t) {
+        for (auto t = text_start; t < link.textEnd; ++t) {
             segment_of[t] = segments;
-        }
-
-        if (is_image) {
-            i = destination_end + 1;
-        } else {
-            link_text_end = text_end;
-            ++i;
         }
     }
 
