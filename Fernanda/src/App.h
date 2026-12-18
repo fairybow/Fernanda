@@ -99,8 +99,8 @@ public:
         initDebug_(args);
 
         // Before any window: a view built during session restore asks for a
-        // bundled family (the default text font, Literata) as it's made,
-        // and after logging so a font that fails to load is reported
+        // bundled family (the default text font, Literata) as it's made, and
+        // after logging so a font that fails to load is reported
         BundledFonts::registerFonts();
 
         // Before any window too: a text view asks for its vault's dictionary

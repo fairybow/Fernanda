@@ -90,14 +90,14 @@ inline constexpr qreal MISSPELLING_HALF_PERIOD = 2.0;
 inline constexpr qreal MISSPELLING_GAP = 2.0;
 
 // Markdown styled in place (MarkdownHighlighter). MARKER_ROLE mutes the syntax
-// characters (`#`, `*`, a link's brackets and destination), as the line
-// numbers are muted. ACCENT_ROLE colors list markers, headings, quoted text,
-// emphasized text, and code, and LINK_ROLE a link's text and a task's box.
-// HIGHLIGHT_COLOR is behind ==highlighted== text: a
-// fixed, translucent yellow, since no palette role means "marker pen" and this
-// reads on a light or a dark page. HEADING_SCALES sizes headings of levels 1
-// to 6 against the text's font size. CODE_FONT_FAMILY is the face for code,
-// one of the bundled fonts (BundledFonts::families)
+// characters (`#`, `*`, a link's brackets and destination), as the line numbers
+// are muted. ACCENT_ROLE colors list markers, headings, quoted text, emphasized
+// text, and code, and LINK_ROLE a link's text and a task's box. HIGHLIGHT_COLOR
+// is behind ==highlighted== text: a fixed, translucent yellow, since no palette
+// role means "marker pen" and this reads on a light or a dark page.
+// HEADING_SCALES sizes headings of levels 1 to 6 against the text's font size.
+// CODE_FONT_FAMILY is the face for code, one of the bundled fonts
+// (BundledFonts::families)
 inline constexpr auto MARKDOWN_MARKER_ROLE = QPalette::PlaceholderText;
 inline constexpr auto MARKDOWN_ACCENT_ROLE = QPalette::Accent;
 inline constexpr auto MARKDOWN_LINK_ROLE = QPalette::Link;

@@ -94,13 +94,6 @@ public:
 
     ~VaultTreeView() override { TRACER; }
 
-    // The row at a point, but only within the row's wash (Style::itemWashRect):
-    // beside it, left of a nested row or in the margin at either side, is no
-    // row. The wash is what shows a row's extent, so a point outside it is
-    // empty space everywhere the view asks: a press there clears the
-    // selection, hover there shows no row, a right-click there gets the vault
-    // root's menu, and a drop there lands in the vault root. Only the wash's
-    // sides count; the pixel it leaves between two rows still belongs to them
     // The file type that goes without a badge (VaultTreeItemDelegate), drawn
     // at once
     void setUnlabeledExtension(const QString& extension)
@@ -109,6 +102,13 @@ public:
         viewport()->update();
     }
 
+    // The row at a point, but only within the row's wash (Style::itemWashRect):
+    // beside it, left of a nested row or in the margin at either side, is no
+    // row. The wash is what shows a row's extent, so a point outside it is
+    // empty space everywhere the view asks: a press there clears the
+    // selection, hover there shows no row, a right-click there gets the vault
+    // root's menu, and a drop there lands in the vault root. Only the wash's
+    // sides count; the pixel it leaves between two rows still belongs to them
     [[nodiscard]] QModelIndex indexAt(const QPoint& point) const override
     {
         auto index = QTreeView::indexAt(point);

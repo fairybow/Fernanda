@@ -711,7 +711,8 @@ private:
 
     // The editor's context menu. Over a link, it starts with Open link (when
     // followLink_ goes somewhere from it) and Copy link address, which copies
-    // the destination as written. Over a misspelled word, the dictionary's
+    // the link's destination without its title or backslash escapes
+    // (MarkdownLinks::destinationOf). Over a misspelled word, the dictionary's
     // suggestions come next, then Add to dictionary and Ignore, sent as
     // requests since a view doesn't know its vault. Then always Undo/Redo, the
     // clipboard items, Delete (the selection only), and Select All.

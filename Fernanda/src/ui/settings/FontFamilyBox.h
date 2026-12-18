@@ -34,22 +34,20 @@ namespace Fernanda::Ui {
 // A font family picker. The list runs, separated into groups:
 //
 //   [missing]  the current family, when this machine doesn't have it
-//   default    the default fonts for text and Markdown (VaultConfig),
-//              bundled
+//   default    the default text and Markdown fonts (VaultConfig), bundled
 //   bundled    the other fonts Fernanda ships (BundledFonts)
 //   system     every other family the font database knows
 //
 // Bundled families are registered with the application's font database, so
-// they're in its family list too; they're dropped from the system group so
-// none appears twice. So is any other family the bundled files registered
+// they're in its family list too; they're dropped from the system group so none
+// appears twice. So is any other family the bundled files registered
 // (BundledFonts::registeredFamilies), such as "OpenDyslexic Italic": they
 // aren't installed on the system, and Bold and Italic already cover the style
-// changes a vault makes. On Linux, a
-// family the database has from more than one foundry is listed once per
-// foundry, as "Family [Foundry]", so names are compared without that suffix
-// (familyOf_). Private families
-// (macOS's dot-prefixed system fonts, which aren't meant to be picked) are
-// dropped as well.
+// changes a vault makes. On Linux, a family the database has from more than one
+// foundry is listed once per foundry, as "Family [Foundry]", so names are
+// compared without that suffix (familyOf_). Private families (macOS's
+// dot-prefixed system fonts, which aren't meant to be picked) are dropped as
+// well.
 //
 // Families aren't filtered by name: dropping those that end in Bold, Light,
 // Black, and the like would also drop real families ("Arial Black"). And a

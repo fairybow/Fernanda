@@ -131,7 +131,9 @@ private:
 // In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
 // destination (linkActivated), and the pointer is a hand over a link while
 // Ctrl is held, wherever focus is. What a destination leads to is the view's.
-// The editor alone sets the viewport's pointer (updatePointer_)
+// The editor alone sets the viewport's pointer (updatePointer_).
+//
+// See docs/Architecture.md, "Windows and views".
 class TextEditor : public QPlainTextEdit
 {
     Q_OBJECT
@@ -627,11 +629,7 @@ protected:
     }
 
     // Ctrl pressed or released anywhere, and, while the link hand is up, the
-    // mouse moving anywhere, which may take it off the link. Whether the
-    // pointer is over this editor's text is asked of where it is, not of
-    // Qt's enter and leave events, which can stop arriving when the widget
-    // under the pointer is replaced mid-click, as a link or the mouse's back
-    // button does. Nothing is taken
+    // mouse moving anywhere, which may take it off the link. Nothing is taken
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         auto type = event->type();
@@ -890,12 +888,12 @@ private:
         }
     }
 
-    // The link hand, as the application's override pointer, which goes to the
-    // screen whatever widget Qt believes the mouse is in: a widget's own
-    // pointer is shown only for that one, and Qt can lose track of it when the
-    // widget under the pointer is replaced mid-click. Pushed once and popped
-    // once, on any way out (hidden, destroyed, the app left), so none is left
-    // behind; popped, Qt shows what it would have without it
+    // The link hand, as the application's override pointer, pushed once and
+    // popped once on any way out (hidden, destroyed, the app left).
+    //
+    // Override pointers are a stack, and a pop takes whichever is on top.
+    // Nothing else may push one while the hand can be up, or lowering the hand
+    // would remove that one instead
     void setHand_(bool up)
     {
         if (up == handUp_) {

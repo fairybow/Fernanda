@@ -35,31 +35,26 @@ namespace Fernanda {
 
 // Styles a text view's document as Markdown, in place: markers muted, headings
 // larger, emphasis italic or bold, code in a fixed-width face. The text is
-// never touched. The styling is each block's layout formats, not the
-// document's character formats, so none of it is an edit and none of it
-// reaches the buffer.
+// never touched: the styling is each block's layout formats, not the document's
+// character formats, so none of it is an edit.
 //
-// One per view's document, and owned by it, so it is never detached. Qt
-// reports a detach as a change to all of the text, which the view's find bar
-// and the buffer would hear. Owned by its document, it is destroyed only as
-// the document is, when Qt has already let go of the document and reports
-// nothing. Owned by anything else, it could be destroyed first, detaching
-// from a document whose view was being torn down around it.
-//
-// So it is switched on and off instead (setEnabled). Switched off, it styles
-// nothing, and running it again clears what it styled, which reports only
-// that the contents changed, as a repaint would.
+// One per view's document, owned by it so it goes only with the document, and
+// never detached, since Qt reports a detach as a change to all of the text. It
+// is switched on and off instead (setEnabled). Switched off, it styles nothing,
+// and running it again clears what it styled.
 //
 // What each part of a line is comes from MarkdownSyntax. Where its spans
 // overlap, a character takes every kind it is in: a heading's marker is large
 // and muted. Whether a fenced code block is open passes from line to line as
 // the block's state (MarkdownSyntax::toBlockState).
 //
-// The formats are built from the editor's font and palette (setLook), which
-// the editor passes on whenever either changes. Larger headings and the accent
+// The formats are built from the editor's font and palette (setLook), which the
+// editor passes on whenever either changes. Larger headings and the accent
 // color can each be turned off; markers are muted either way. Colors come from
 // the palette's Active group: following the window's activation would mean
-// styling the whole document again each time it changed
+// styling the whole document again each time it changed.
+//
+// See docs/Architecture.md, "The prime document".
 class MarkdownHighlighter : public QSyntaxHighlighter
 {
 public:
@@ -187,14 +182,12 @@ private:
     }
 
     // The format for characters in every kind in kinds. Size, weight, slant,
-    // and face come from each kind the characters are in. The color is one
-    // kind's: muted for markers and a link's destination, which wins, then the
-    // link color for a link's text and a web address. With the accent on, a
-    // task box takes the link color, and list markers, headings, quoted text,
-    // emphasized text, and code the accent; with it off, list markers and
-    // task boxes are muted like the other markers. List markers are bold
-    // either way. Emphasis flips the font's slant, so in an italic font it
-    // reads upright, as in print
+    // and face add up from each kind. The color is one kind's, first match:
+    // muted for markers and a link's destination; the link color for a link's
+    // text, a web address, and a task box; the accent for the other accented
+    // kinds. With the accent off, list markers and task boxes are muted too.
+    // Emphasis flips the font's slant, so in an italic font it reads upright,
+    // as in print
     [[nodiscard]] QTextCharFormat formatFor_(int kinds, int headingLevel) const
     {
         using MarkdownSyntax::Kind;

@@ -31,17 +31,16 @@
 namespace Fernanda::Ui {
 
 // The settings dialog's Appearance page, Obsidian's Appearance tab: where the
-// text font lives, and whether tabs show their header. The column, and how a
+// fonts live, and whether tabs show their header. The column, and how a
 // page talks to its Vault, are SettingsPage's.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
 // font's family, then Markdown's (a switch to use the text font for Markdown
-// too, and a family box that applies while it's off), Bold and Italic, then
-// the size. Bold, Italic, and the size apply to both families. Obsidian has
-// one font for everything it shows, and no bold or italic for it; Fernanda
-// keeps them because it's plain-text first — there's no Markdown styling to
-// carry emphasis instead. Obsidian's size slider has a reset button beside it;
-// this one doesn't.
+// too, and a family box that applies while it's off), Bold and Italic, then the
+// size. Bold, Italic, and the size apply to both families. Obsidian has one
+// font for everything it shows, and no bold or italic for it; Fernanda keeps
+// them because a plain-text file has no styling to carry emphasis. Obsidian's
+// size slider has a reset button beside it; this one doesn't.
 //
 // The Interface section, after Font as in Obsidian, has Obsidian's "Show tab
 // title bar": the header over each pane's pages (TabHeader). Then, on Windows

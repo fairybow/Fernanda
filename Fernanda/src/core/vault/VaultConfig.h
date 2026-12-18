@@ -65,8 +65,8 @@ class VaultConfig
 public:
     // --- Defaults ------------------------------------------------------------
 
-    // Literata is bundled (BundledFonts), so the default renders the same
-    // on every machine. Sizes are in points, as QFont takes them, so they scale
+    // Literata is bundled (BundledFonts), so the default renders the same on
+    // every machine. Sizes are in points, as QFont takes them, so they scale
     // with the display like the rest of the UI. The MIN/MAX bounds are the
     // size slider's range too, and clamp a hand-edited file on load
     static constexpr auto DEFAULT_TEXT_FONT_FAMILY = "Literata";
@@ -1122,15 +1122,15 @@ private:
         return vaultDotDir(vaultRoot) / SETTINGS_FILE_NAME_;
     }
 
-    // The three steps every on/off setting shares, so each one's getter,
-    // setter, and key are all that's written out per setting.
-    //
     // The extensions a new file can be given (DEFAULT_NEW_FILE_EXTENSION)
     [[nodiscard]] static bool isNewFileExtension_(const QString& extension)
     {
         return extension == u".txt"_s || extension == u".md"_s;
     }
 
+    // The three steps every on/off setting shares, so each one's getter,
+    // setter, and key are all that's written out per setting.
+    //
     // setBool_: store value unless it's what the getter already resolves to
     // (current), and report whether it changed — the setters' contract.
     // readBool_: take a key from a loaded file, leaving stored unset if the
