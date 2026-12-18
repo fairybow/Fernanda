@@ -34,7 +34,7 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 - The Linux AppImage doesn't start on Ubuntu 22.04, Debian 12, Linux Mint 21, or other distros of that age. It runs on Ubuntu 24.04, Debian 13, Fedora 38 and later, and Arch
 - The Spanish translation is an unreviewed draft
 - On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
-- Outside a Markdown file's links and code, web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked
+- Web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked. With **Style Markdown** on, a Markdown file's links, web addresses, and code aren't checked
 - Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Pop-out windows can reopen behind their vault window
 - Closing all windows at once from the Windows taskbar reopens only one vault on the next launch

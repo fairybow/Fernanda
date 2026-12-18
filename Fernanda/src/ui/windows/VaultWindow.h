@@ -902,11 +902,11 @@ private:
     // New File: create an empty file at the vault root and open it over the
     // active leaf's current tab — ReplaceActive, the newly-created-file
     // semantics openFile documents — or add it if that tab is pinned or the
-    // leaf is empty. createFile warns and returns empty on failure, which we
-    // drop
+    // leaf is empty. createUntitledFile warns and returns empty on failure,
+    // which we drop
     void onNewFileRequested_()
     {
-        auto key = vault_->createFile(
+        auto key = vault_->createUntitledFile(
             vault_->rootKey(),
             vault_->config().newFileExtension());
         if (key.isEmpty()) {
@@ -2141,7 +2141,7 @@ private:
                 return;
             }
 
-            auto key = vault_->createFile(
+            auto key = vault_->createUntitledFile(
                 vault_->rootKey(),
                 vault_->config().newFileExtension());
             if (key.isEmpty()) {

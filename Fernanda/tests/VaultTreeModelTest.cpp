@@ -409,7 +409,7 @@ private slots:
         QSignalSpy inserted(f.model, &VaultTreeModel::rowsInserted);
 
         QCOMPARE(
-            f.vault->createFile(f.key(), u".txt"_s),
+            f.vault->createUntitledFile(f.key(), u".txt"_s),
             f.key(u"Untitled.txt"_s));
 
         QCOMPARE(inserted.count(), 1);
@@ -439,7 +439,7 @@ private slots:
         f.start();
         QCOMPARE(f.rows(u"one"_s), QStringList({ u"a"_s }));
 
-        f.vault->createFile(f.key(u"one"_s), u".txt"_s);
+        f.vault->createUntitledFile(f.key(u"one"_s), u".txt"_s);
 
         QCOMPARE(f.rows(u"one"_s), QStringList({ u"a"_s, u"Untitled"_s }));
     }

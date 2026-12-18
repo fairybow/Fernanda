@@ -273,7 +273,7 @@ private:
 
     // Files of the type this window's vault gives new files go without an
     // extension badge, in the Common Vault's tree too, as its new files take
-    // this vault's type (Vault::createFile)
+    // this vault's type (Vault::createUntitledFile)
     void labelTrees_()
     {
         auto extension = vault_->config().newFileExtension();
@@ -476,7 +476,7 @@ private:
             &VaultFileTree::newFileRequested,
             this,
             [this, vault, tree](const Coco::Path& absoluteDir) {
-                auto key = vault->createFile(
+                auto key = vault->createUntitledFile(
                     PathKey::of(absoluteDir),
                     vault_->config().newFileExtension());
                 if (key.isEmpty()) {

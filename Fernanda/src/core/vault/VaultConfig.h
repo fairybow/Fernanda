@@ -133,7 +133,7 @@ public:
     static constexpr bool DEFAULT_MARKDOWN_LARGE_HEADINGS = true;
     static constexpr bool DEFAULT_MARKDOWN_ACCENT_COLOR = true;
 
-    // The extension a new file is given (Vault::createFile, the file
+    // The extension a new file is given (Vault::createUntitledFile, the file
     // switcher): .txt or .md. Plain text, as new files have always been
     static inline const QString DEFAULT_NEW_FILE_EXTENSION = u".txt"_s;
 

@@ -174,7 +174,7 @@ public:
     // off-disk buffers, so the file exists on disk before any buffer opens it.
     // The caller gives the extension: the new-file type of the window asking
     // (VaultConfig::newFileExtension), whose vault this may not be
-    PathKey createFile(const PathKey& dir, const QString& extension)
+    PathKey createUntitledFile(const PathKey& dir, const QString& extension)
     {
         return createFile_(dir, UNTITLED_NAME_, extension, QString{});
     }
@@ -184,7 +184,7 @@ public:
     // read out of another format (an import), which is plain text whatever
     // type new files are
     PathKey
-    createFile(const PathKey& dir, const QString& stem, const QString& text)
+    createTextFile(const PathKey& dir, const QString& stem, const QString& text)
     {
         return createFile_(dir, stem, u".txt"_s, text);
     }
@@ -269,8 +269,9 @@ public:
     }
 
     // Create an empty file at a full key, making any missing folders above it:
-    // Go to File's create, where the user typed the folders (createFile's
-    // folder must exist). The vault's own folder is never recreated.
+    // Go to File's create, where the user typed the folders
+    // (createUntitledFile's folder must exist). The vault's own folder is never
+    // recreated.
     //
     // Returns false, making nothing, for a key outside the vault, with a hidden
     // name below the root, not a text file, or already there. Also false if
