@@ -323,7 +323,7 @@ public:
     [[nodiscard]] bool isSpellChecked(const QTextCursor& word) const
     {
         auto block = word.block();
-        auto markdown = markdownLineOf_(block);
+        const auto* markdown = MarkdownHighlighter::lineOf(block);
 
         return !markdown || MarkdownSyntax::isSpellChecked(
                                 *markdown,
@@ -410,7 +410,7 @@ public:
         }
 
         auto block = character.block();
-        auto line = markdownLineOf_(block);
+        const auto* line = MarkdownHighlighter::lineOf(block);
         if (!line) {
             return std::nullopt;
         }
@@ -435,7 +435,7 @@ public:
     {
         for (auto block = document()->begin(); block.isValid();
              block = block.next()) {
-            auto line = markdownLineOf_(block);
+            const auto* line = MarkdownHighlighter::lineOf(block);
             if (!line || line->headingLevel == 0) {
                 continue;
             }
@@ -951,20 +951,6 @@ private:
                 Qt::ControlModifier));
     }
 
-    // A block's Markdown syntax while styling is on, given the fence the block
-    // before it left open: that block's state, which the highlighter sets
-    [[nodiscard]] std::optional<MarkdownSyntax::Line>
-    markdownLineOf_(const QTextBlock& block) const
-    {
-        if (!styleMarkdown()) {
-            return std::nullopt;
-        }
-
-        return MarkdownSyntax::parseLine(
-            block.text(),
-            MarkdownSyntax::fromBlockState(block.previous().userState()));
-    }
-
     // Which panel a block sits on (paintMarkdownPanels_), if any
     enum class Panel_
     {
@@ -988,7 +974,7 @@ private:
             return Panel_::None;
         }
 
-        auto line = markdownLineOf_(block);
+        const auto* line = MarkdownHighlighter::lineOf(block);
         return line ? panelOf_(*line) : Panel_::None;
     }
 
@@ -1037,8 +1023,9 @@ private:
                 break;
             }
 
-            auto line =
-                block.isVisible() ? markdownLineOf_(block) : std::nullopt;
+            const auto* line = block.isVisible()
+                                   ? MarkdownHighlighter::lineOf(block)
+                                   : nullptr;
             auto panel = line ? panelOf_(*line) : Panel_::None;
 
             if (panel != run) {
@@ -1287,7 +1274,7 @@ private:
 
             auto text = block.text();
             auto caret_in_block = caret - block.position();
-            auto markdown = markdownLineOf_(block);
+            const auto* markdown = MarkdownHighlighter::lineOf(block);
             const auto* layout = block.layout();
 
             for (const auto& word : SpellWords::find(text)) {

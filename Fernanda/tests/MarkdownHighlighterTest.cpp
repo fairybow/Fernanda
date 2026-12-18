@@ -49,6 +49,8 @@ class MarkdownHighlighterTest : public QObject
     Q_OBJECT
 
 private:
+    using Kind_ = Fernanda::MarkdownSyntax::Kind;
+
     static constexpr qreal FONT_SIZE_ = 12.0;
 
     [[nodiscard]] static QFont font_(bool italic)
@@ -103,6 +105,27 @@ private:
         }
 
         return {};
+    }
+
+    // The parsed line kept on a block (MarkdownHighlighter::lineOf), or null
+    [[nodiscard]] static const Fernanda::MarkdownSyntax::Line*
+    keptLine_(const QTextDocument& document, int blockNumber)
+    {
+        return MarkdownHighlighter::lineOf(
+            document.findBlockByNumber(blockNumber));
+    }
+
+    // Whether a line has a span of kind
+    [[nodiscard]] static bool
+    hasKind_(const Fernanda::MarkdownSyntax::Line& line, Kind_ kind)
+    {
+        for (const auto& span : line.spans) {
+            if (span.kind == kind) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [[nodiscard]] static bool isStyled_(const QTextDocument& document)
@@ -419,6 +442,91 @@ private slots:
                      .hasProperty(QTextFormat::ForegroundBrush));
         QVERIFY(!formatAt_(document, 1, 10)
                      .hasProperty(QTextFormat::ForegroundBrush));
+    }
+
+    // Each block keeps the line the highlighter parsed, as parseLine gives it
+    void eachBlockKeepsItsParsedLine()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# Title\na `code` span"_s);
+        attach_(document, false, true);
+
+        const auto* heading = keptLine_(document, 0);
+        QVERIFY(heading);
+        QCOMPARE(heading->headingLevel, 1);
+
+        const auto* code = keptLine_(document, 1);
+        QVERIFY(code);
+        QCOMPARE(code->headingLevel, 0);
+        QVERIFY(hasKind_(*code, Kind_::Code));
+    }
+
+    void nothingIsKeptWhileOff()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# Title"_s);
+        attach_(document, false, false);
+
+        QVERIFY(!keptLine_(document, 0));
+    }
+
+    // Typing on a line parses it again
+    void anEditUpdatesTheKeptLine()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"Title"_s);
+        attach_(document, false, true);
+
+        const auto* before = keptLine_(document, 0);
+        QVERIFY(before);
+        QCOMPARE(before->headingLevel, 0);
+
+        QTextCursor cursor(&document);
+        cursor.insertText(u"## "_s);
+
+        const auto* after = keptLine_(document, 0);
+        QVERIFY(after);
+        QCOMPARE(after->headingLevel, 2);
+    }
+
+    // Typing a fence parses the lines below it again, as code, and removing
+    // it parses them back
+    void typingAFenceUpdatesTheLinesBelow()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"a\n# heading"_s);
+        attach_(document, false, true);
+
+        QTextCursor cursor(&document);
+        cursor.insertText(u"```\n"_s);
+
+        const auto* fenced = keptLine_(document, 2);
+        QVERIFY(fenced);
+        QVERIFY(fenced->codeBlock);
+        QCOMPARE(fenced->headingLevel, 0);
+
+        cursor.setPosition(0);
+        cursor.setPosition(4, QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+
+        const auto* unfenced = keptLine_(document, 1);
+        QVERIFY(unfenced);
+        QVERIFY(!unfenced->codeBlock);
+        QCOMPARE(unfenced->headingLevel, 1);
+    }
+
+    void turningOffClearsTheKeptLines()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# Title\n*em*"_s);
+        auto& highlighter = attach_(document, false, true);
+
+        QVERIFY(keptLine_(document, 0));
+
+        highlighter.setEnabled(false);
+
+        QVERIFY(!keptLine_(document, 0));
+        QVERIFY(!keptLine_(document, 1));
     }
 
     void turningOffClearsTheStyling()

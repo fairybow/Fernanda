@@ -15,12 +15,16 @@
 
 #pragma once
 
+#include <utility>
+
 #include <QFont>
 #include <QList>
 #include <QObject>
 #include <QPalette>
 #include <QString>
 #include <QSyntaxHighlighter>
+#include <QTextBlock>
+#include <QTextBlockUserData>
 #include <QTextCharFormat>
 #include <QTextDocument>
 #include <QtMinMax>
@@ -32,6 +36,17 @@
 #include "views/text/MarkdownSyntax.h"
 
 namespace Fernanda {
+
+namespace Internal {
+
+// A block's parsed line, kept on the block, which owns and deletes it
+class MarkdownBlockData_ : public QTextBlockUserData
+{
+public:
+    MarkdownSyntax::Line line{};
+};
+
+} // namespace Internal
 
 // Styles a text view's document as Markdown, in place: markers muted, headings
 // larger, emphasis italic or bold, code in a fixed-width face. The text is
@@ -54,6 +69,11 @@ namespace Fernanda {
 // the palette's Active group: following the window's activation would mean
 // styling the whole document again each time it changed.
 //
+// Each block's parsed line is kept on the block (lineOf), as Qt Creator's
+// editors keep their per-line syntax, so the editor's paint, link lookups, and
+// spelling read it there rather than parsing again. Qt highlights every block
+// an edit reaches, so the kept line is never older than the text.
+//
 // See docs/Architecture.md, "The prime document".
 class MarkdownHighlighter : public QSyntaxHighlighter
 {
@@ -66,6 +86,16 @@ public:
     ~MarkdownHighlighter() override { TRACER; }
 
     [[nodiscard]] bool isEnabled() const noexcept { return enabled_; }
+
+    // The parsed line kept on a block, or null for one not styled: while
+    // styling is off, or before the block's first highlight
+    [[nodiscard]] static const MarkdownSyntax::Line*
+    lineOf(const QTextBlock& block)
+    {
+        const auto* data =
+            dynamic_cast<const Internal::MarkdownBlockData_*>(block.userData());
+        return data ? &data->line : nullptr;
+    }
 
     // Style the document, or clear its styling. Runs over the whole document
     // when this changes
@@ -122,6 +152,7 @@ protected:
     {
         if (!enabled_) {
             setCurrentBlockState(-1);
+            setCurrentBlockUserData(nullptr);
             return;
         }
 
@@ -159,6 +190,8 @@ protected:
 
             start = end;
         }
+
+        keepLine_(std::move(line));
     }
 
 private:
@@ -167,6 +200,21 @@ private:
     bool accentColor_ = true;
     QFont font_{};
     QPalette palette_{};
+
+    // Keep the current block's parsed line on it (lineOf), reusing the data
+    // the block already has
+    void keepLine_(MarkdownSyntax::Line line)
+    {
+        auto* data =
+            dynamic_cast<Internal::MarkdownBlockData_*>(currentBlockUserData());
+
+        if (!data) {
+            data = new Internal::MarkdownBlockData_{};
+            setCurrentBlockUserData(data);
+        }
+
+        data->line = std::move(line);
+    }
 
     // Runs over the whole document to apply a new look, if styling is on
     void restyle_()

@@ -573,7 +573,7 @@ flowchart TD
 - **A dictionary Qt can't convert is known without loading it.** `SpellChecker` reads the encoding an affix file declares and tests it with the same converters a checker is built with, so Settings can mark such a dictionary and can't disagree with the checker about which ones work.
 - **One rule finds the words.** `core/spell/SpellWords.h` decides what a word is, for the underlines and for the context menu. It is not the word counter's rule: a count wants "e.g." as one word, a spelling check wants its parts.
 - **Underlines are painted by the editor,** over the text and for the visible blocks only, as search highlights are. Nothing is stored about the text, so an edit needs no bookkeeping: the next paint finds the words again.
-- **Styled Markdown skips code and link addresses.** The editor parses each visible line as it paints, with whether a code fence is open taken from the previous block's state, which the highlighter already keeps. So the paint and the highlighter agree, and nothing else is stored.
+- **Styled Markdown skips code and link addresses.** The highlighter keeps each line's parse on its block (`MarkdownHighlighter::lineOf`), and the underlines read it there, as do the Markdown panels and link lookups. Qt highlights every block an edit reaches, the lines below a fence included, so a line is parsed once per edit rather than at every paint, and what's painted always agrees with the styling.
 
 ## The focus timer
 
