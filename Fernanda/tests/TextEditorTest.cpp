@@ -50,7 +50,9 @@ private:
         auto* editor = new TextEditor(&owner);
         editor->setDocument(editor->buildDocument());
         editor->document()->setPlainText(text);
-        editor->setStyleMarkdown(styled);
+        editor->setSyntax(
+            styled ? Fernanda::TextHighlighter::Syntax::Markdown
+                   : Fernanda::TextHighlighter::Syntax::Plain);
         return editor;
     }
 

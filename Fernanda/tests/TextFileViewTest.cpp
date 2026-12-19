@@ -59,7 +59,8 @@ private:
 
     [[nodiscard]] static bool isStyled_(const TextFileView& view)
     {
-        return view.findChild<TextEditor*>()->styleMarkdown();
+        return view.findChild<TextEditor*>()->syntax() ==
+               Fernanda::TextHighlighter::Syntax::Markdown;
     }
 
     [[nodiscard]] static QFont font_(const TextFileView& view)

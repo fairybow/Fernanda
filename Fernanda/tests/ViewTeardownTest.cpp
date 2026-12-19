@@ -204,7 +204,9 @@ private slots:
         fillText_(model);
 
         auto* view = fullTextView_(&model);
-        QVERIFY(view->findChild<Fernanda::TextEditor*>()->styleMarkdown());
+        QVERIFY(
+            view->findChild<Fernanda::TextEditor*>()->syntax() ==
+            Fernanda::TextHighlighter::Syntax::Markdown);
 
         delete view;
 

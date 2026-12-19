@@ -386,12 +386,12 @@ set(APP_HEADERS
 
     src/views/text/FindBar.h
     src/views/text/FountainSyntax.h
-    src/views/text/MarkdownHighlighter.h
     src/views/text/MarkdownLinks.h
     src/views/text/MarkdownSyntax.h
     src/views/text/SelectionHandles.h
     src/views/text/TextEditor.h
     src/views/text/TextFileView.h
+    src/views/text/TextHighlighter.h
     src/views/text/TextSearch.h
     src/views/text/TypingHelpers.h
 

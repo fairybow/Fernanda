@@ -131,7 +131,7 @@ public:
     static constexpr bool DEFAULT_DOUBLE_CLICK_WHITESPACE = true;
     static constexpr bool DEFAULT_SELECTION_HANDLES = false;
 
-    // Markdown styled in place (views/text/MarkdownHighlighter.h): a switch
+    // Markdown styled in place (views/text/TextHighlighter.h): a switch
     // for it, and one each for the larger headings and the accent color.
     // Those two keep their values while the switch is off, as the typing
     // helpers do. All on

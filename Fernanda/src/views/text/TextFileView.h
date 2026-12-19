@@ -155,7 +155,7 @@ public:
         }
 
         editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
-        editor_->setMarkdownAccentColor(config.markdownAccentColor());
+        editor_->setAccentColor(config.markdownAccentColor());
         styleMarkdown_ = config.styleMarkdown();
         applyFontAndStyle_();
 
@@ -429,11 +429,13 @@ private:
         auto styled = styleMarkdown_ && markdown;
 
         if (!styled) {
-            editor_->setStyleMarkdown(false);
+            editor_->setSyntax(TextHighlighter::Syntax::Plain);
         }
 
         editor_->setFont(fontFor_(model_->key().path()));
-        editor_->setStyleMarkdown(styled);
+        editor_->setSyntax(
+            styled ? TextHighlighter::Syntax::Markdown
+                   : TextHighlighter::Syntax::Plain);
     }
 
     void setup_()

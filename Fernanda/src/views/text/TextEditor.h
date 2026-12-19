@@ -66,10 +66,10 @@
 #include "core/spell/SpellWords.h"
 #include "core/spell/WordList.h"
 #include "views/ViewConstants.h"
-#include "views/text/MarkdownHighlighter.h"
 #include "views/text/MarkdownLinks.h"
 #include "views/text/MarkdownSyntax.h"
 #include "views/text/SelectionHandles.h"
+#include "views/text/TextHighlighter.h"
 #include "views/text/TextSearch.h"
 #include "views/text/TypingHelpers.h"
 
@@ -117,8 +117,9 @@ private:
 // editor fills itself with the viewport's background, and a click there
 // doesn't reach the text.
 //
-// Markdown is styled in place by a MarkdownHighlighter owned by the editor's
-// document, switched on and off but never removed (setStyleMarkdown).
+// The text is styled in place, as Markdown or as Fountain, by a TextHighlighter
+// owned by the editor's document, its syntax switched but the highlighter never
+// removed (setSyntax).
 //
 // The current-line highlight is an extra selection over the caret's visual
 // row. A double-click on whitespace selects the run under the mouse.
@@ -161,53 +162,53 @@ public:
     // format, such as its margin, as a change to all its text, and a shared
     // document's changes are edits to the file.
     //
-    // The Markdown highlighter is made here too, owned by the document, since
-    // detaching it would be reported the same way (see MarkdownHighlighter)
+    // The highlighter is made here too, owned by the document, since detaching
+    // it would be reported the same way (see TextHighlighter)
     [[nodiscard]] QTextDocument* buildDocument()
     {
         auto* document = new QTextDocument(this);
         document->setDocumentLayout(new QPlainTextDocumentLayout(document));
         document->setDocumentMargin(TEXT_DOCUMENT_MARGIN);
 
-        markdownHighlighter_ = new MarkdownHighlighter(document);
-        markdownHighlighter_->setLook(font(), palette());
+        highlighter_ = new TextHighlighter(document);
+        highlighter_->setLook(font(), palette());
 
         return document;
     }
 
-    // False until a document is built
-    [[nodiscard]] bool styleMarkdown() const noexcept
+    // Plain until a document is built
+    [[nodiscard]] TextHighlighter::Syntax syntax() const noexcept
     {
-        return markdownHighlighter_ && markdownHighlighter_->isEnabled();
+        return highlighter_ ? highlighter_->syntax()
+                            : TextHighlighter::Syntax::Plain;
     }
 
-    // Style the text as Markdown, or show it plain. Returns early when
-    // unchanged, as the others do. This and the two setters after it do nothing
-    // before a document is built
-    void setStyleMarkdown(bool styled)
+    // Style the text as Markdown or Fountain, or show it plain. Returns early
+    // when unchanged, as the others do. This and the two setters after it do
+    // nothing before a document is built
+    void setSyntax(TextHighlighter::Syntax syntax)
     {
-        if (!markdownHighlighter_ ||
-            styled == markdownHighlighter_->isEnabled()) {
+        if (!highlighter_ || syntax == highlighter_->syntax()) {
             return;
         }
 
-        markdownHighlighter_->setEnabled(styled);
+        highlighter_->setSyntax(syntax);
 
-        // Links come and go with the styling, so the pointer follows
+        // Links come and go with Markdown's styling, so the pointer follows
         refreshPointer_();
     }
 
     void setMarkdownLargeHeadings(bool large)
     {
-        if (markdownHighlighter_) {
-            markdownHighlighter_->setLargeHeadings(large);
+        if (highlighter_) {
+            highlighter_->setLargeHeadings(large);
         }
     }
 
-    void setMarkdownAccentColor(bool colored)
+    void setAccentColor(bool colored)
     {
-        if (markdownHighlighter_) {
-            markdownHighlighter_->setAccentColor(colored);
+        if (highlighter_) {
+            highlighter_->setAccentColor(colored);
         }
     }
 
@@ -323,7 +324,7 @@ public:
     [[nodiscard]] bool isSpellChecked(const QTextCursor& word) const
     {
         auto block = word.block();
-        const auto* markdown = MarkdownHighlighter::lineOf(block);
+        const auto* markdown = TextHighlighter::markdownLineOf(block);
 
         return !markdown || MarkdownSyntax::isSpellChecked(
                                 *markdown,
@@ -410,7 +411,7 @@ public:
         }
 
         auto block = character.block();
-        const auto* line = MarkdownHighlighter::lineOf(block);
+        const auto* line = TextHighlighter::markdownLineOf(block);
         if (!line) {
             return std::nullopt;
         }
@@ -435,7 +436,7 @@ public:
     {
         for (auto block = document()->begin(); block.isValid();
              block = block.next()) {
-            const auto* line = MarkdownHighlighter::lineOf(block);
+            const auto* line = TextHighlighter::markdownLineOf(block);
             if (!line || line->headingLevel == 0) {
                 continue;
             }
@@ -494,13 +495,13 @@ protected:
         if (event->type() == QEvent::FontChange) {
             updateViewportMargins_();
             updateTabStopDistance_();
-            updateMarkdownLook_();
+            updateHighlighterLook_();
         } else if (event->type() == QEvent::PaletteChange) {
             if (lineHighlight_) {
                 updateExtraSelections_();
             }
 
-            updateMarkdownLook_();
+            updateHighlighterLook_();
         }
     }
 
@@ -716,7 +717,7 @@ private:
     int caretBlock_ = 0;
     bool doubleClickWhitespace_ = false;
     // Made by buildDocument and owned by the document
-    MarkdownHighlighter* markdownHighlighter_ = nullptr;
+    TextHighlighter* highlighter_ = nullptr;
     SelectionHandles selectionHandles_{ this };
     TypingHelpers typingHelpers_{ this };
     // Whether this editor has the link hand up (setHand_)
@@ -974,7 +975,7 @@ private:
             return Panel_::None;
         }
 
-        const auto* line = MarkdownHighlighter::lineOf(block);
+        const auto* line = TextHighlighter::markdownLineOf(block);
         return line ? panelOf_(*line) : Panel_::None;
     }
 
@@ -989,7 +990,7 @@ private:
     // past the view's edge, so the view never shows it rounded there
     void paintMarkdownPanels_()
     {
-        if (!styleMarkdown()) {
+        if (syntax() != TextHighlighter::Syntax::Markdown) {
             return;
         }
 
@@ -1024,7 +1025,7 @@ private:
             }
 
             const auto* line = block.isVisible()
-                                   ? MarkdownHighlighter::lineOf(block)
+                                   ? TextHighlighter::markdownLineOf(block)
                                    : nullptr;
             auto panel = line ? panelOf_(*line) : Panel_::None;
 
@@ -1108,11 +1109,11 @@ private:
             MARKDOWN_PANEL_RADIUS);
     }
 
-    // The Markdown formats are built from the editor's font and palette
-    void updateMarkdownLook_()
+    // The highlighter's formats are built from the editor's font and palette
+    void updateHighlighterLook_()
     {
-        if (markdownHighlighter_) {
-            markdownHighlighter_->setLook(font(), palette());
+        if (highlighter_) {
+            highlighter_->setLook(font(), palette());
         }
     }
 
@@ -1274,7 +1275,7 @@ private:
 
             auto text = block.text();
             auto caret_in_block = caret - block.position();
-            const auto* markdown = MarkdownHighlighter::lineOf(block);
+            const auto* markdown = TextHighlighter::markdownLineOf(block);
             const auto* layout = block.layout();
 
             for (const auto& word : SpellWords::find(text)) {
