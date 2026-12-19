@@ -115,6 +115,13 @@ inline constexpr ExtensionEntry_ EXTENSIONS_[] = {
            ext.compare(u".markdown"_s, Qt::CaseInsensitive) == 0;
 }
 
+// Whether a file is Fountain, a screenplay, by its extension: `.fountain`,
+// Text in the table
+[[nodiscard]] inline bool isFountain(const Coco::Path& path)
+{
+    return path.extQString().compare(u".fountain"_s, Qt::CaseInsensitive) == 0;
+}
+
 // The name a text file takes when converted between plain text and Markdown:
 // a `.txt` file's becomes `.md`, and a Markdown file's becomes `.txt`. Empty
 // for any other file, which has no conversion

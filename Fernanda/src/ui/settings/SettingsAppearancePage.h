@@ -35,12 +35,13 @@ namespace Fernanda::Ui {
 // page talks to its Vault, are SettingsPage's.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
-// font's family, then Markdown's (a switch to use the text font for Markdown
-// too, and a family box that applies while it's off), Bold and Italic, then the
-// size. Bold, Italic, and the size apply to both families. Obsidian has one
-// font for everything it shows, and no bold or italic for it; Fernanda keeps
-// them because a plain-text file has no styling to carry emphasis. Obsidian's
-// size slider has a reset button beside it; this one doesn't.
+// font's family, then Markdown's and Fountain's (each a switch to use the text
+// font for that type too, and a family box that applies while it's off,
+// addOwnFont_), Bold and Italic, then the size. Bold, Italic, and the size
+// apply to every family. Obsidian has one font for everything it shows, and no
+// bold or italic for it; Fernanda keeps them because a plain-text file has no
+// styling to carry emphasis. Obsidian's size slider has a reset button beside
+// it; this one doesn't.
 //
 // The Interface section, after Font as in Obsidian, has Obsidian's "Show tab
 // title bar": the header over each pane's pages (TabHeader). Then, on Windows
@@ -87,38 +88,27 @@ private:
             tr("The font used for text in the editor."),
             family);
 
-        auto uses_text_font = addSwitch(
+        addOwnFont_(
             tr("Use the text font for Markdown"),
             tr("Show Markdown files in the text font rather than a font of "
                "their own."),
             config.markdownUsesTextFont(),
-            &VaultConfig::setMarkdownUsesTextFont);
-
-        auto* markdown_family =
-            new FontFamilyBox(config.markdownFontFamily(), content());
-        connect(
-            markdown_family,
-            &QComboBox::currentIndexChanged,
-            this,
-            [this, markdown_family] {
-                vault()->setConfig(
-                    &VaultConfig::setMarkdownFontFamily,
-                    markdown_family->family());
-            });
-        auto* markdown_row = addRow(
+            &VaultConfig::setMarkdownUsesTextFont,
             tr("Markdown font"),
             tr("The font used for Markdown files in the editor."),
-            markdown_family);
+            config.markdownFontFamily(),
+            &VaultConfig::setMarkdownFontFamily);
 
-        // Applies only while Markdown has a font of its own
-        markdown_row->setEnabled(!uses_text_font.toggle->isChecked());
-        connect(
-            uses_text_font.toggle,
-            &QAbstractButton::toggled,
-            markdown_row,
-            [markdown_row](bool checked) {
-                markdown_row->setEnabled(!checked);
-            });
+        addOwnFont_(
+            tr("Use the text font for Fountain"),
+            tr("Show Fountain screenplays in the text font rather than a font "
+               "of their own."),
+            config.fountainUsesTextFont(),
+            &VaultConfig::setFountainUsesTextFont,
+            tr("Fountain font"),
+            tr("The font used for Fountain files in the editor."),
+            config.fountainFontFamily(),
+            &VaultConfig::setFountainFontFamily);
 
         auto* bold = new ToggleSwitch(content());
         bold->setChecked(config.textFontBold());
@@ -151,6 +141,40 @@ private:
         connect(vault(), &Vault::configChanged, size, [this, size] {
             size->setValue(vault()->config().textFontSize());
         });
+    }
+
+    // A file type's own font: a switch to use the text font for the type, then
+    // the type's family box, which applies only while the switch is off. Read
+    // through family(), as the text font's box is
+    void addOwnFont_(
+        const QString& usesName,
+        const QString& usesDescription,
+        bool uses,
+        bool (VaultConfig::*usesSetter)(bool),
+        const QString& familyName,
+        const QString& familyDescription,
+        const QString& family,
+        bool (VaultConfig::*familySetter)(const QString&))
+    {
+        auto uses_text_font =
+            addSwitch(usesName, usesDescription, uses, usesSetter);
+
+        auto* box = new FontFamilyBox(family, content());
+        connect(
+            box,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this, box, familySetter] {
+                vault()->setConfig(familySetter, box->family());
+            });
+        auto* row = addRow(familyName, familyDescription, box);
+
+        row->setEnabled(!uses_text_font.toggle->isChecked());
+        connect(
+            uses_text_font.toggle,
+            &QAbstractButton::toggled,
+            row,
+            [row](bool checked) { row->setEnabled(!checked); });
     }
 
     void setupInterfaceSection_()

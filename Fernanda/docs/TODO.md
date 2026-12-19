@@ -12,7 +12,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] Settings toggle for default new tab file type (TXT or MD). **Settings → Editor → New files**
 - [x] Make the MD links followable (browser or within document itself). See "Links" in [Features.md](Features.md)
 - [x] Background for code blocks / lines. Painted panels behind code blocks, quotes, and inline code
-- [x] Different default font for MD vs TXT? Lato for Markdown beside Literata. Fountain's is an open question in [Future.md](Future.md)
+- [x] Different default font for MD vs TXT? Lato for Markdown beside Literata, and Courier Prime for Fountain
 - [x] Potentially swap no-TXT indicator to no-MD indicator when switching new file type. The tree leaves the new-file type unlabeled
 - [x] A link inside another link's text (`[a [b](c) d](e)`) was styled, and followed, as the outer link, to `e`, with `[b](c)` as its text. CommonMark lets no link contain another: the inner `[b](c)` is the link, and the outer brackets and `(e)` are plain text. Links are now found as CommonMark finds them, with a stack of open brackets, so the innermost link wins. An image can still sit in a link's text (`[![alt](img.png)](page)`), and a link in an image's
 - [ ] Maybe bold and dim all MD tokens (like even asterisks on italics and > on quotes and ` on code etc), and then also flip them when the editor is in bold (even the headings, which don't flip right now)
@@ -285,6 +285,29 @@ Run it once on each platform: on Windows signing in through Git Credential Manag
 - [ ] Two tests decide whether a palette is dark: `Style` reads the window color, `TextEditor` the page color. Settle one rule with themes, which need it too. `views/` can't include `ui/Style.h`, so a shared one needs a home both can reach
 - [ ] CI has no Windows job. Qt 6.11 installs on Windows only through the official installer, which needs a Qt account (see `release.yml`). Add the job once the open-source installer handles it
 - [x] miniz converts each entry's time with `localtime` on macOS and Linux, which isn't safe from two threads at once, and two vaults' snapshots can run together (the Common Vault's and a project vault's first, 30 seconds after launch). ThreadSanitizer showed the race, and about one entry in 50,000 took another vault's file time under constant load. `Zip` now adds entries one at a time across archives. Windows uses `localtime_s`
+
+## fountain.h
+
+The C Fountain parser in `fairybow/fountain.h`, for the preview and printing in [Future.md](Future.md). Fernanda's styling doesn't use it. Each bug below was found by running the parser on a small input. 300,000 random inputs under AddressSanitizer and UndefinedBehaviorSanitizer found no memory errors.
+
+- [ ] An action line ending in `*/` is taken for a boneyard's close, and dropped, with no boneyard open
+- [ ] Text before `*/` on a boneyard's closing line is dropped: its end is worked out and never used
+- [ ] A script that opens with `FADE IN:` loses that line. Any `word:` line starts a title page, and a key with no value prints nothing
+- [ ] An unindented line in the title page that isn't `key: value` vanishes: the first pass accepts it and the second skips it
+- [ ] Lines in a boneyard that start with `~`, `!`, or `@` come out as lyrics, action, and characters: those checks run before the one for being inside a boneyard
+- [ ] `BOB (cont'd)` isn't a character: the whole line is checked for lowercase before the `(cont'd)` exception is reached, so the exception is dead code. Lowercase extensions such as `HANS (on the radio)` fail too, though Fountain 1.1 allows them
+- [ ] A line of digits (`1984`) followed by text is a character. A name needs at least one letter
+- [ ] `^` on a forced character (`@Hans ^`) makes no dual dialogue: the forced branch skips the check and flushes the group before it
+- [ ] Scene headings and transitions don't need a blank line after them, as the spec says they do (a TODO in the code)
+- [ ] Overlapping emphasis (`*a **b* c**`) is reported as crossed spans, so the HTML renderer writes crossed tags
+- [ ] No backslash escapes: `\*not italic\*` comes out italic, backslashes kept
+- [ ] `[[notes]]` across lines aren't found
+- [ ] Multi-line action comes out as one block per line, though a comment says it's joined
+- [ ] Dead code that `-Wall` reports: `fn_char_presence_`, `fn_valid_content_`, and the `invalid` variable in `fn_scan_marker_`
+- [ ] A comment mentions "the C++ parser"; the README says it's translated from the Objective-C one
+- [ ] Use the `.clang-format` Fernanda and Coco share
+- [ ] Remove the `old/` folder
+- [ ] A `tests/` folder whose tests assert results and can fail. `test_fountain.c` prints a parse and checks nothing
 
 ## Untested
 

@@ -41,6 +41,7 @@
 #include <QtMinMax>
 
 #include <Coco/Debug.h>
+#include <Coco/Path.h>
 #include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
@@ -129,11 +130,11 @@ public:
     }
 
     // The fonts from the hosting vault's config (see
-    // AbstractFileView::applyConfig): the text font, and Markdown's, which
-    // differs from it only in family. Which one the view shows, and whether
-    // it's styled, is chosen by the file's extension (applyFontAndStyle_). The
-    // styling's own switches come first, so turning it on styles the document
-    // once, with them.
+    // AbstractFileView::applyConfig): the text font, and Markdown's and
+    // Fountain's, which differ from it only in family. Which one the view
+    // shows, and whether it's styled, is chosen by the file's extension
+    // (applyFontAndStyle_). The styling's own switches come first, so turning
+    // it on styles the document once, with them.
     //
     // Then the editor's own settings, each of which returns early when
     // unchanged. The tab width follows the font, so it is set after it
@@ -146,6 +147,11 @@ public:
         markdownFont_ = textFont_;
         if (!config.markdownUsesTextFont()) {
             markdownFont_.setFamily(config.markdownFontFamily());
+        }
+
+        fountainFont_ = textFont_;
+        if (!config.fountainUsesTextFont()) {
+            fountainFont_.setFamily(config.fountainFontFamily());
         }
 
         editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
@@ -336,10 +342,11 @@ private:
     TextEditor* editor_ = nullptr;
     FindBar* findBar_ = nullptr;
 
-    // The vault's text and Markdown fonts, kept to choose between again when
-    // the file is renamed (applyFontAndStyle_)
+    // The vault's text, Markdown, and Fountain fonts, kept to choose between
+    // again when the file is renamed (applyFontAndStyle_)
     QFont textFont_{};
     QFont markdownFont_{};
+    QFont fountainFont_{};
 
     // The vault's Style Markdown switch, kept to weigh against the file's
     // extension again when the file is renamed. Off until applyConfig gives
@@ -391,11 +398,25 @@ private:
         editor_->setTextCursor(cursor);
     }
 
+    // The vault's font for a file of this extension
+    [[nodiscard]] const QFont& fontFor_(const Coco::Path& path) const
+    {
+        if (FileTypes::isMarkdown(path)) {
+            return markdownFont_;
+        }
+
+        if (FileTypes::isFountain(path)) {
+            return fountainFont_;
+        }
+
+        return textFont_;
+    }
+
     // A Markdown file is shown in Markdown's font, whether or not it's styled,
-    // and styled while the vault's switch is on; every other text file is shown
-    // plain, in the text font. Styling goes off before the font changes and
-    // comes on after it, so the document is styled at most once, in the font
-    // it's shown in.
+    // and styled while the vault's switch is on. A Fountain file is shown in
+    // Fountain's font. Every other text file is shown plain, in the text font.
+    // Styling goes off before the font changes and comes on after it, so the
+    // document is styled at most once, in the font it's shown in.
     //
     // The font is set on the editor widget rather than the document:
     // QPlainTextEdit copies its widget font into its document's default font on
@@ -411,7 +432,7 @@ private:
             editor_->setStyleMarkdown(false);
         }
 
-        editor_->setFont(markdown ? markdownFont_ : textFont_);
+        editor_->setFont(fontFor_(model_->key().path()));
         editor_->setStyleMarkdown(styled);
     }
 

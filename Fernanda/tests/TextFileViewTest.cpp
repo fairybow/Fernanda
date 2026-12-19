@@ -41,8 +41,9 @@ using Fernanda::VaultConfig;
 // and only while the vault's Style Markdown switch is on. A view styles
 // nothing until it has the vault's config, as the window gives it straight
 // after making it. Its font is chosen the same way: Markdown's for a Markdown
-// file, styled or not, and the text font otherwise. A followed link to a file
-// goes to the window, decoded, and so does zoom, as a change to the font size.
+// file, styled or not, Fountain's for a Fountain file, and the text font
+// otherwise. A followed link to a file goes to the window, decoded, and so does
+// zoom, as a change to the font size.
 //
 // Qt Test runs every private slot as a test
 class TextFileViewTest : public QObject
@@ -169,6 +170,41 @@ private slots:
 
         QVERIFY(config.setMarkdownUsesTextFont(true));
         view.applyConfig(config);
+        QCOMPARE(font_(view).family(), config.textFontFamily());
+    }
+
+    // Fountain's family, with the text font's size, bold, and italic, through
+    // a rename to and from the extension
+    void aFountainFileHasItsOwnFont()
+    {
+        TextFileModel model(key_("a.txt"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setTextFontSize(20));
+        QVERIFY(config.setTextFontBold(true));
+        view.applyConfig(config);
+        QCOMPARE(font_(view).family(), config.textFontFamily());
+
+        model.renameTo(key_("a.fountain"));
+        QCOMPARE(font_(view).family(), config.fountainFontFamily());
+        QCOMPARE(font_(view).pointSize(), 20);
+        QVERIFY(font_(view).bold());
+        QVERIFY(!isStyled_(view));
+
+        model.renameTo(key_("a.txt"));
+        QCOMPARE(font_(view).family(), config.textFontFamily());
+    }
+
+    void fountainCanUseTheTextFont()
+    {
+        TextFileModel model(key_("a.fountain"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setFountainUsesTextFont(true));
+        view.applyConfig(config);
+
         QCOMPARE(font_(view).family(), config.textFontFamily());
     }
 

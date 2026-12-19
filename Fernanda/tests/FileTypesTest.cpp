@@ -133,6 +133,29 @@ private slots:
         QCOMPARE(Fernanda::FileTypes::isMarkdown(Coco::Path(path)), expected);
     }
 
+    void isFountain_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<bool>("expected");
+
+        QTest::newRow("fountain") << u"a.fountain"_s << true;
+        QTest::newRow("uppercase") << u"A.FOUNTAIN"_s << true;
+        QTest::newRow("in a folder") << u"scripts/a.fountain"_s << true;
+        QTest::newRow("md") << u"a.md"_s << false;
+        QTest::newRow("txt") << u"a.txt"_s << false;
+        QTest::newRow("fountain inside the name")
+            << u"a.fountain.txt"_s << false;
+        QTest::newRow("no extension") << u"fountain"_s << false;
+    }
+
+    void isFountain()
+    {
+        QFETCH(QString, path);
+        QFETCH(bool, expected);
+
+        QCOMPARE(Fernanda::FileTypes::isFountain(Coco::Path(path)), expected);
+    }
+
     void convertedName_data()
     {
         QTest::addColumn<QString>("path");

@@ -34,7 +34,7 @@ namespace Fernanda::Ui {
 // A font family picker. The list runs, separated into groups:
 //
 //   [missing]  the current family, when this machine doesn't have it
-//   default    the default text and Markdown fonts (VaultConfig), bundled
+//   default    each file type's default font (VaultConfig), all bundled
 //   bundled    the other fonts Fernanda ships (BundledFonts)
 //   system     every other family the font database knows
 //
@@ -90,7 +90,8 @@ private:
     {
         QStringList defaults{
             QString::fromLatin1(VaultConfig::DEFAULT_TEXT_FONT_FAMILY),
-            QString::fromLatin1(VaultConfig::DEFAULT_MARKDOWN_FONT_FAMILY)
+            QString::fromLatin1(VaultConfig::DEFAULT_MARKDOWN_FONT_FAMILY),
+            QString::fromLatin1(VaultConfig::DEFAULT_FOUNTAIN_FONT_FAMILY)
         };
 
         auto bundled = BundledFonts::families();

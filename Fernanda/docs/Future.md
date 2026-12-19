@@ -43,6 +43,7 @@ Nothing here is a promise or a schedule.
 ### Appearance
 
 - Themes, for the window and for the editor, saved in `.fernanda/appearance.json`
+- **Choosing the accent color,** or following the system's, as themes will choose system, light, dark, or a custom theme, for the window and the editor apart or together. Every accent today reads the palette's Accent role through a role constant (`UiConstants.h`, `ViewConstants.h`): switches, checkboxes, checked buttons, the focus timer's ring, the update notice, and Markdown's styling, with Fountain's to join them. A chosen accent would only need to set the role, and anything new that's accented should read it the same way
 - A reset button beside the font size slider
 - Font previews in the font list
 - Separate interface and monospace font settings
@@ -222,4 +223,3 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Sort order with hidden extensions.** Files sort by full name, so `a b.md` comes before `a.md` and the tree reads "a b", then "a". Whether to sort by the name shown is undecided
 - **Folder links in the file tree.** The tree shows and expands symlinked folders; Go to File skips them. One of the two should change
 - **Markdown's own size, bold, and italic.** Markdown files have a font family of their own and take the text font's size, bold, and italic. Whether Markdown should have its own of those too, or whether Bold and Italic should reach Markdown at all, is undecided
-- **A font of its own for Fountain,** as Markdown has, once Fountain is styled

@@ -37,8 +37,8 @@ using Fernanda::VaultConfig;
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
 // kept, how the snapshot settings are kept and bounded, and how the Markdown
-// font, the Markdown switches, and the new-file type are kept, in a vault's
-// files in a temporary folder.
+// and Fountain fonts, the Markdown switches, and the new-file type are kept, in
+// a vault's files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -248,6 +248,40 @@ private slots:
         loaded.load(root);
         QCOMPARE(loaded.markdownFontFamily(), u"Courier Prime"_s);
         QVERIFY(loaded.markdownUsesTextFont());
+    }
+
+    // Courier Prime, used, until set, and kept in appearance.json. An empty
+    // family is refused
+    void theFountainFontIsItsOwnUntilSetAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QCOMPARE(config.fountainFontFamily(), u"Courier Prime"_s);
+        QVERIFY(!config.fountainUsesTextFont());
+        QVERIFY(!config.setFountainFontFamily(u"Courier Prime"_s));
+        QVERIFY(!config.setFountainFontFamily(QString{}));
+        QVERIFY(config.setFountainFontFamily(u"mononoki"_s));
+        QVERIFY(!config.setFountainUsesTextFont(false));
+        QVERIFY(config.setFountainUsesTextFont(true));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(
+            appearance.value(u"fountainFontFamily"_s).toString(),
+            u"mononoki"_s);
+        QCOMPARE(
+            appearance.value(u"fountainUsesTextFont"_s).toBool(false),
+            true);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.fountainFontFamily(), u"mononoki"_s);
+        QVERIFY(loaded.fountainUsesTextFont());
     }
 
     // All three on until switched off, and kept in settings.json

@@ -242,7 +242,7 @@ Plain text. Markdown files are styled as you write, with their marks left in vie
   - **Auto-pair brackets and quotes.** Typing `(`, `[`, `{`, a quote, or a backtick adds its closer, when what follows is a space, the end of the line, or another closer; before a word it types just the opener. Straight quotes don't pair after a letter or digit, so `don't` and `5'` are left alone. Curly quotes and guillemets (`“”`, `‘’`, `«»`, `‹›`) pair with their own closers. Typing a closer that was added this way steps over it, Backspace between an empty pair deletes both, and typing an opener with text selected wraps the text
   - **Step past closing punctuation.** A second space typed just before a closing bracket or quote moves past it: `(word |)` becomes `(word) |`. Enter does the same when only closers are left on the line. A comma, period, question mark, exclamation mark, semicolon, or colon typed straight after goes before the space: `(word), `. That space is the one you'd type next, so a space typed there adds nothing, and Enter drops it
   - Each change undoes in one step
-- Font family, size, bold, and italic for the text, and a family of its own for Markdown files, unless **Use the text font for Markdown** is on. Size, bold, and italic apply to both. Literata (the text default), Lato (the Markdown default), Courier Prime, mononoki, and OpenDyslexic are bundled
+- Font family, size, bold, and italic for the text, and a family of their own for Markdown files and for Fountain screenplays, unless **Use the text font for Markdown** or **Use the text font for Fountain** is on. Size, bold, and italic apply to all three. Literata (the text default), Lato (the Markdown default), Courier Prime (the Fountain default), mononoki, and OpenDyslexic are bundled
 - Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the font size a point at a time, between 8 and 48. The size is the vault's, so every text view follows, and Settings shows it. Ctrl+0 sets it back to 12
 
 ## Markdown
@@ -466,7 +466,7 @@ Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and a
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
 - **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
-- **Appearance**: text font, Markdown font (or use the text font), bold, italic, font size, show tab title bar, show menu bar (not on macOS)
+- **Appearance**: text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS)
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
 - **Git**: whether the Git page shows in the sidebar, for a vault in a repository
@@ -565,7 +565,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **Backups on request.** Obsidian has none built in; its help says File Recovery isn't a complete backup, and recommends backing up separately
 - **A dropped file opens.** A file dragged onto an editor opens there; in Obsidian it inserts a link
 - **Bold and italic font settings** for the text as a whole, since a plain-text file has no emphasis of its own. In an italic font, Markdown's emphasis is upright
-- **A font of its own for Markdown,** Lato beside the text's Literata, unless the vault turns it off. Obsidian has one text font
+- **A font of its own for Markdown,** Lato beside the text's Literata, and for Fountain, Courier Prime, unless the vault turns either off. Obsidian has one text font
 - **Ctrl+wheel always changes the font size.** Obsidian's "Quick font size adjustment" is a setting, off by default, and only works with Ctrl held before the scroll starts. Ctrl+= and Ctrl+- change the font size in a text view; in Obsidian they zoom the whole window
 - **A margin setting** in place of "Readable line length", and a switch to turn wrapping off
 - **Find has Match case and Whole word.** Obsidian's search in a file has neither. Fernanda's highlights also stay while you edit, until the bar is closed

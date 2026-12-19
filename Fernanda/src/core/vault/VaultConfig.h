@@ -44,10 +44,10 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the text and Markdown fonts, whether tabs
-// show their header, as Obsidian's does, and whether the window shows its menu
-// bar; settings.json (Obsidian's app.json) holds the rest. load and save handle
-// both.
+// Two files: appearance.json holds the text, Markdown, and Fountain fonts,
+// whether tabs show their header, as Obsidian's does, and whether the window
+// shows its menu bar; settings.json (Obsidian's app.json) holds the rest. load
+// and save handle both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -80,6 +80,12 @@ public:
     // text font's either way
     static constexpr auto DEFAULT_MARKDOWN_FONT_FAMILY = "Lato";
     static constexpr bool DEFAULT_MARKDOWN_USES_TEXT_FONT = false;
+
+    // Fountain files (.fountain), screenplays, are shown in Courier Prime, the
+    // bundled screenplay face, unless the vault uses the text font for them
+    // too. Size, bold, and italic are the text font's either way
+    static constexpr auto DEFAULT_FOUNTAIN_FONT_FAMILY = "Courier Prime";
+    static constexpr bool DEFAULT_FOUNTAIN_USES_TEXT_FONT = false;
 
     static constexpr int MIN_TEXT_FONT_SIZE = 8;
     static constexpr int MAX_TEXT_FONT_SIZE = 48;
@@ -254,6 +260,18 @@ public:
     [[nodiscard]] bool markdownUsesTextFont() const
     {
         return markdownUsesTextFont_.value_or(DEFAULT_MARKDOWN_USES_TEXT_FONT);
+    }
+
+    [[nodiscard]] QString fountainFontFamily() const
+    {
+        return fountainFontFamily_.isEmpty()
+                   ? QString::fromLatin1(DEFAULT_FOUNTAIN_FONT_FAMILY)
+                   : fountainFontFamily_;
+    }
+
+    [[nodiscard]] bool fountainUsesTextFont() const
+    {
+        return fountainUsesTextFont_.value_or(DEFAULT_FOUNTAIN_USES_TEXT_FONT);
     }
 
     [[nodiscard]] bool tabHeader() const
@@ -496,6 +514,21 @@ public:
     [[nodiscard]] bool setMarkdownUsesTextFont(bool uses)
     {
         return setBool_(markdownUsesTextFont_, markdownUsesTextFont(), uses);
+    }
+
+    [[nodiscard]] bool setFountainFontFamily(const QString& family)
+    {
+        if (family.isEmpty() || family == fountainFontFamily()) {
+            return false;
+        }
+
+        fountainFontFamily_ = family;
+        return true;
+    }
+
+    [[nodiscard]] bool setFountainUsesTextFont(bool uses)
+    {
+        return setBool_(fountainUsesTextFont_, fountainUsesTextFont(), uses);
     }
 
     [[nodiscard]] bool setTabHeader(bool shown)
@@ -771,6 +804,16 @@ public:
             appearance,
             MARKDOWN_USES_TEXT_FONT_KEY_,
             markdownUsesTextFont_);
+
+        if (auto value = appearance.value(FOUNTAIN_FONT_FAMILY_KEY_);
+            value.isString() && !value.toString().isEmpty()) {
+            fountainFontFamily_ = value.toString();
+        }
+
+        readBool_(
+            appearance,
+            FOUNTAIN_USES_TEXT_FONT_KEY_,
+            fountainUsesTextFont_);
         readBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         readBool_(appearance, MENU_BAR_KEY_, menuBar_);
 
@@ -906,6 +949,15 @@ public:
             appearance,
             MARKDOWN_USES_TEXT_FONT_KEY_,
             markdownUsesTextFont_);
+
+        if (!fountainFontFamily_.isEmpty()) {
+            appearance[FOUNTAIN_FONT_FAMILY_KEY_] = fountainFontFamily_;
+        }
+
+        writeBool_(
+            appearance,
+            FOUNTAIN_USES_TEXT_FONT_KEY_,
+            fountainUsesTextFont_);
         writeBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         writeBool_(appearance, MENU_BAR_KEY_, menuBar_);
 
@@ -1008,6 +1060,10 @@ private:
         u"markdownFontFamily"_s;
     static inline const QString MARKDOWN_USES_TEXT_FONT_KEY_ =
         u"markdownUsesTextFont"_s;
+    static inline const QString FOUNTAIN_FONT_FAMILY_KEY_ =
+        u"fountainFontFamily"_s;
+    static inline const QString FOUNTAIN_USES_TEXT_FONT_KEY_ =
+        u"fountainUsesTextFont"_s;
     static inline const QString TAB_HEADER_KEY_ = u"showViewHeader"_s;
     static inline const QString MENU_BAR_KEY_ = u"showMenuBar"_s;
 
@@ -1068,6 +1124,8 @@ private:
     std::optional<bool> textFontItalic_{};
     QString markdownFontFamily_{};
     std::optional<bool> markdownUsesTextFont_{};
+    QString fountainFontFamily_{};
+    std::optional<bool> fountainUsesTextFont_{};
     std::optional<bool> tabHeader_{};
     std::optional<bool> menuBar_{};
 
