@@ -37,8 +37,8 @@ using Fernanda::VaultConfig;
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
 // kept, how the snapshot settings are kept and bounded, and how the Markdown
-// and Fountain fonts, the Markdown switches, and the new-file type are kept, in
-// a vault's files in a temporary folder.
+// and Fountain fonts, the Markdown and Fountain switches, and the new-file type
+// are kept, in a vault's files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -282,6 +282,36 @@ private slots:
         loaded.load(root);
         QCOMPARE(loaded.fountainFontFamily(), u"mononoki"_s);
         QVERIFY(loaded.fountainUsesTextFont());
+    }
+
+    // Both on until switched off, and kept in settings.json
+    void fountainSwitchesAreOnUntilSwitchedOffAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QVERIFY(defaults.styleFountain());
+        QVERIFY(defaults.fountainAccentColor());
+
+        VaultConfig config{};
+        QVERIFY(!config.setStyleFountain(true));
+        QVERIFY(config.setStyleFountain(false));
+        QVERIFY(config.setFountainAccentColor(false));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto settings = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(settings.value(u"styleFountain"_s).toBool(true), false);
+        QCOMPARE(settings.value(u"fountainAccentColor"_s).toBool(true), false);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.styleFountain());
+        QVERIFY(!loaded.fountainAccentColor());
+        QVERIFY(loaded.styleMarkdown());
     }
 
     // All three on until switched off, and kept in settings.json

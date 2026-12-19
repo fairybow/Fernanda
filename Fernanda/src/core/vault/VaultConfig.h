@@ -139,6 +139,11 @@ public:
     static constexpr bool DEFAULT_MARKDOWN_LARGE_HEADINGS = true;
     static constexpr bool DEFAULT_MARKDOWN_ACCENT_COLOR = true;
 
+    // Fountain styled in place, the same way: a switch for it, and one for the
+    // accent color, which keeps its value while the switch is off. Both on
+    static constexpr bool DEFAULT_STYLE_FOUNTAIN = true;
+    static constexpr bool DEFAULT_FOUNTAIN_ACCENT_COLOR = true;
+
     // The extension a new file is given (Vault::createUntitledFile, the file
     // switcher): .txt or .md. Plain text, as new files have always been
     static inline const QString DEFAULT_NEW_FILE_EXTENSION = u".txt"_s;
@@ -380,6 +385,16 @@ public:
     [[nodiscard]] bool markdownAccentColor() const
     {
         return markdownAccentColor_.value_or(DEFAULT_MARKDOWN_ACCENT_COLOR);
+    }
+
+    [[nodiscard]] bool styleFountain() const
+    {
+        return styleFountain_.value_or(DEFAULT_STYLE_FOUNTAIN);
+    }
+
+    [[nodiscard]] bool fountainAccentColor() const
+    {
+        return fountainAccentColor_.value_or(DEFAULT_FOUNTAIN_ACCENT_COLOR);
     }
 
     [[nodiscard]] bool typingHelpers() const
@@ -652,6 +667,16 @@ public:
         return setBool_(markdownAccentColor_, markdownAccentColor(), colored);
     }
 
+    [[nodiscard]] bool setStyleFountain(bool styled)
+    {
+        return setBool_(styleFountain_, styleFountain(), styled);
+    }
+
+    [[nodiscard]] bool setFountainAccentColor(bool colored)
+    {
+        return setBool_(fountainAccentColor_, fountainAccentColor(), colored);
+    }
+
     [[nodiscard]] bool setTypingHelpers(bool enabled)
     {
         return setBool_(typingHelpers_, typingHelpers(), enabled);
@@ -860,6 +885,8 @@ public:
             MARKDOWN_LARGE_HEADINGS_KEY_,
             markdownLargeHeadings_);
         readBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
+        readBool_(settings, STYLE_FOUNTAIN_KEY_, styleFountain_);
+        readBool_(settings, FOUNTAIN_ACCENT_COLOR_KEY_, fountainAccentColor_);
         if (auto value = settings.value(NEW_FILE_EXTENSION_KEY_);
             value.isString() && isNewFileExtension_(value.toString())) {
             newFileExtension_ = value.toString();
@@ -1000,6 +1027,8 @@ public:
             MARKDOWN_LARGE_HEADINGS_KEY_,
             markdownLargeHeadings_);
         writeBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
+        writeBool_(settings, STYLE_FOUNTAIN_KEY_, styleFountain_);
+        writeBool_(settings, FOUNTAIN_ACCENT_COLOR_KEY_, fountainAccentColor_);
 
         if (!newFileExtension_.isEmpty()) {
             settings[NEW_FILE_EXTENSION_KEY_] = newFileExtension_;
@@ -1097,6 +1126,9 @@ private:
         u"markdownLargeHeadings"_s;
     static inline const QString MARKDOWN_ACCENT_COLOR_KEY_ =
         u"markdownAccentColor"_s;
+    static inline const QString STYLE_FOUNTAIN_KEY_ = u"styleFountain"_s;
+    static inline const QString FOUNTAIN_ACCENT_COLOR_KEY_ =
+        u"fountainAccentColor"_s;
     static inline const QString NEW_FILE_EXTENSION_KEY_ = u"newFileExtension"_s;
     static inline const QString TYPING_HELPERS_KEY_ = u"typingHelpers"_s;
     static inline const QString AUTO_PAIRS_KEY_ = u"autoPairs"_s;
@@ -1150,6 +1182,8 @@ private:
     std::optional<bool> styleMarkdown_{};
     std::optional<bool> markdownLargeHeadings_{};
     std::optional<bool> markdownAccentColor_{};
+    std::optional<bool> styleFountain_{};
+    std::optional<bool> fountainAccentColor_{};
     QString newFileExtension_{};
     std::optional<bool> typingHelpers_{};
     std::optional<bool> autoPairs_{};

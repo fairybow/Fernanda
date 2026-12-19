@@ -155,8 +155,10 @@ public:
         }
 
         editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
-        editor_->setAccentColor(config.markdownAccentColor());
         styleMarkdown_ = config.styleMarkdown();
+        markdownAccentColor_ = config.markdownAccentColor();
+        styleFountain_ = config.styleFountain();
+        fountainAccentColor_ = config.fountainAccentColor();
         applyFontAndStyle_();
 
         editor_->setLineNumbers(config.lineNumbers());
@@ -348,11 +350,15 @@ private:
     QFont markdownFont_{};
     QFont fountainFont_{};
 
-    // The vault's Style Markdown switch, kept to weigh against the file's
-    // extension again when the file is renamed. Off until applyConfig gives
-    // the vault's, so the file is styled once, in the vault's font, rather
-    // than first in the editor's default font and again in the vault's
+    // The vault's Style Markdown and Style Fountain switches and each one's
+    // accent color, kept to weigh against the file's extension again when the
+    // file is renamed (syntaxFor_). Off until applyConfig gives the vault's, so
+    // the file is styled once, in the vault's font, rather than first in the
+    // editor's default font and again in the vault's
     bool styleMarkdown_ = false;
+    bool markdownAccentColor_ = false;
+    bool styleFountain_ = false;
+    bool fountainAccentColor_ = false;
 
     // What the find bar's term matches in this view's document, in order.
     // Empty while the bar is closed. "Closed" is isHidden, the bar's own
@@ -412,11 +418,29 @@ private:
         return textFont_;
     }
 
-    // A Markdown file is shown in Markdown's font, whether or not it's styled,
-    // and styled while the vault's switch is on. A Fountain file is shown in
-    // Fountain's font. Every other text file is shown plain, in the text font.
-    // Styling goes off before the font changes and comes on after it, so the
-    // document is styled at most once, in the font it's shown in.
+    // How a file of this extension is styled: Markdown and Fountain files as
+    // their syntax while the vault's switch for it is on, and anything else
+    // plain
+    [[nodiscard]] TextHighlighter::Syntax
+    syntaxFor_(const Coco::Path& path) const
+    {
+        if (styleMarkdown_ && FileTypes::isMarkdown(path)) {
+            return TextHighlighter::Syntax::Markdown;
+        }
+
+        if (styleFountain_ && FileTypes::isFountain(path)) {
+            return TextHighlighter::Syntax::Fountain;
+        }
+
+        return TextHighlighter::Syntax::Plain;
+    }
+
+    // The file's font and styling, by its extension (fontFor_, syntaxFor_). A
+    // Markdown or Fountain file is shown in its type's font whether or not it's
+    // styled. When the syntax changes, styling goes off first, then the accent
+    // color and the font change, then the new syntax comes on, so the document
+    // is styled at most once, in the font it's shown in. A syntax that stays
+    // restyles only for what changed.
     //
     // The font is set on the editor widget rather than the document:
     // QPlainTextEdit copies its widget font into its document's default font on
@@ -425,17 +449,18 @@ private:
     // costs nothing here
     void applyFontAndStyle_()
     {
-        auto markdown = FileTypes::isMarkdown(model_->key().path());
-        auto styled = styleMarkdown_ && markdown;
+        auto path = model_->key().path();
+        auto syntax = syntaxFor_(path);
 
-        if (!styled) {
+        if (syntax != editor_->syntax()) {
             editor_->setSyntax(TextHighlighter::Syntax::Plain);
         }
 
-        editor_->setFont(fontFor_(model_->key().path()));
-        editor_->setSyntax(
-            styled ? TextHighlighter::Syntax::Markdown
-                   : TextHighlighter::Syntax::Plain);
+        editor_->setAccentColor(
+            syntax == TextHighlighter::Syntax::Fountain ? fountainAccentColor_
+                                                        : markdownAccentColor_);
+        editor_->setFont(fontFor_(path));
+        editor_->setSyntax(syntax);
     }
 
     void setup_()

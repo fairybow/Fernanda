@@ -42,17 +42,17 @@ class TextEditorTest : public QObject
     Q_OBJECT
 
 private:
-    // An editor showing text, as a view sets one up, styled as Markdown or
-    // not. The owner holds it for the test
+    using Syntax_ = Fernanda::TextHighlighter::Syntax;
+
+    // An editor showing text, as a view sets one up, styled as a syntax. The
+    // owner holds it for the test
     [[nodiscard]] static TextEditor*
-    editorWith_(QWidget& owner, const QString& text, bool styled)
+    editorWith_(QWidget& owner, const QString& text, Syntax_ syntax)
     {
         auto* editor = new TextEditor(&owner);
         editor->setDocument(editor->buildDocument());
         editor->document()->setPlainText(text);
-        editor->setSyntax(
-            styled ? Fernanda::TextHighlighter::Syntax::Markdown
-                   : Fernanda::TextHighlighter::Syntax::Plain);
+        editor->setSyntax(syntax);
         return editor;
     }
 
@@ -92,7 +92,8 @@ private slots:
     void codeAndDestinationsAreNotCheckedInStyledMarkdown()
     {
         QWidget owner{};
-        auto* editor = editorWith_(owner, QString(MARKDOWN_), true);
+        auto* editor =
+            editorWith_(owner, QString(MARKDOWN_), Syntax_::Markdown);
 
         QVERIFY(!checks_(*editor, u"cdoe"_s));
         QVERIFY(checks_(*editor, u"lnik"_s));
@@ -103,10 +104,29 @@ private slots:
         QVERIFY(checks_(*editor, u"aftr"_s));
     }
 
+    // A heading's prefix, a scene number, and a cue are names and
+    // abbreviations; the rest of a screenplay is prose
+    void cuesAndPrefixesAreNotCheckedInAStyledScreenplay()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(
+            owner,
+            u"INT. KICTHEN - NIGHT #12#\n\nHANS (on the rado)\nWhre are "
+            u"you?\n\nA detctive arrives."_s,
+            Syntax_::Fountain);
+
+        QVERIFY(!checks_(*editor, u"INT"_s));
+        QVERIFY(checks_(*editor, u"KICTHEN"_s));
+        QVERIFY(!checks_(*editor, u"HANS"_s));
+        QVERIFY(!checks_(*editor, u"rado"_s));
+        QVERIFY(checks_(*editor, u"Whre"_s));
+        QVERIFY(checks_(*editor, u"detctive"_s));
+    }
+
     void everyWordIsCheckedUnstyled()
     {
         QWidget owner{};
-        auto* editor = editorWith_(owner, QString(MARKDOWN_), false);
+        auto* editor = editorWith_(owner, QString(MARKDOWN_), Syntax_::Plain);
 
         for (const auto& word :
              { u"cdoe"_s, u"exmple"_s, u"anothr"_s, u"mian"_s, u"aftr"_s }) {
@@ -117,7 +137,8 @@ private slots:
     void aBareAddressIsNotChecked()
     {
         QWidget owner{};
-        auto* editor = editorWith_(owner, u"see www.exmple.com"_s, true);
+        auto* editor =
+            editorWith_(owner, u"see www.exmple.com"_s, Syntax_::Markdown);
 
         QVERIFY(!checks_(*editor, u"exmple"_s));
     }
@@ -128,7 +149,7 @@ private slots:
     {
         QWidget owner{};
         auto text = u"intro\n## My Heading\nbody\n# My Heading"_s;
-        auto* editor = editorWith_(owner, text, true);
+        auto* editor = editorWith_(owner, text, Syntax_::Markdown);
 
         QVERIFY(editor->goToHeading(u"my-heading"_s));
         QCOMPARE(editor->textCursor().blockNumber(), 1);
@@ -137,7 +158,7 @@ private slots:
         QVERIFY(!editor->goToHeading(u"intro"_s));
         QCOMPARE(editor->textCursor().blockNumber(), 1);
 
-        auto* plain = editorWith_(owner, text, false);
+        auto* plain = editorWith_(owner, text, Syntax_::Plain);
         auto before = plain->textCursor().position();
         QVERIFY(!plain->goToHeading(u"my-heading"_s));
         QCOMPARE(plain->textCursor().position(), before);
@@ -147,7 +168,8 @@ private slots:
     void typingAFenceStopsCheckingTheLinesBelow()
     {
         QWidget owner{};
-        auto* editor = editorWith_(owner, u"one\nint mian"_s, true);
+        auto* editor =
+            editorWith_(owner, u"one\nint mian"_s, Syntax_::Markdown);
 
         QVERIFY(checks_(*editor, u"mian"_s));
 
@@ -162,7 +184,7 @@ private slots:
     void ctrlWheelStepsTheFontSizePerNotch()
     {
         QWidget owner{};
-        auto* editor = editorWith_(owner, u"text"_s, false);
+        auto* editor = editorWith_(owner, u"text"_s, Syntax_::Plain);
         QSignalSpy spy(editor, &TextEditor::fontSizeStepped);
 
         turnWheel_(*editor, 120, true);

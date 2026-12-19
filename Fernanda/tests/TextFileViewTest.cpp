@@ -19,6 +19,10 @@
 #include <QSignalSpy>
 #include <QString>
 #include <QTest>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextFormat>
+#include <QTextLayout>
 
 #include <Coco/Path.h>
 
@@ -27,6 +31,7 @@
 #include "models/text/TextFileModel.h"
 #include "views/text/TextEditor.h"
 #include "views/text/TextFileView.h"
+#include "views/text/TextHighlighter.h"
 
 using namespace Qt::StringLiterals;
 using Fernanda::PathKey;
@@ -61,6 +66,35 @@ private:
     {
         return view.findChild<TextEditor*>()->syntax() ==
                Fernanda::TextHighlighter::Syntax::Markdown;
+    }
+
+    [[nodiscard]] static Fernanda::TextHighlighter::Syntax
+    syntaxOf_(const TextFileView& view)
+    {
+        return view.findChild<TextEditor*>()->syntax();
+    }
+
+    // Typed into the view's document, through to its buffer
+    static void type_(TextFileView& view, const QString& text)
+    {
+        QTextCursor cursor(view.findChild<TextEditor*>()->document());
+        cursor.insertText(text);
+    }
+
+    // Whether the first line's character at position has a color of its own
+    [[nodiscard]] static bool
+    isColoredAt_(const TextFileView& view, int position)
+    {
+        auto block = view.findChild<TextEditor*>()->document()->firstBlock();
+
+        for (const auto& range : block.layout()->formats()) {
+            if (position >= range.start &&
+                position < range.start + range.length) {
+                return range.format.hasProperty(QTextFormat::ForegroundBrush);
+            }
+        }
+
+        return false;
     }
 
     [[nodiscard]] static QFont font_(const TextFileView& view)
@@ -207,6 +241,53 @@ private slots:
         view.applyConfig(config);
 
         QCOMPARE(font_(view).family(), config.textFontFamily());
+    }
+
+    // Styled as Fountain while the vault's switch is on, and through renames
+    // to and from Markdown
+    void aFountainFileIsStyledWhileItsSwitchIsOn()
+    {
+        using Syntax = Fernanda::TextHighlighter::Syntax;
+
+        TextFileModel model(key_("a.fountain"), nullptr);
+        TextFileView view(&model);
+        applyDefaults_(view);
+        QCOMPARE(syntaxOf_(view), Syntax::Fountain);
+
+        model.renameTo(key_("a.md"));
+        QCOMPARE(syntaxOf_(view), Syntax::Markdown);
+
+        model.renameTo(key_("a.fountain"));
+        QCOMPARE(syntaxOf_(view), Syntax::Fountain);
+
+        VaultConfig config{};
+        QVERIFY(config.setStyleFountain(false));
+        view.applyConfig(config);
+        QCOMPARE(syntaxOf_(view), Syntax::Plain);
+    }
+
+    // Each syntax takes its own Accent color switch, through a rename
+    void eachSyntaxTakesItsOwnAccentColor()
+    {
+        TextFileModel model(key_("a.fountain"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setMarkdownAccentColor(false));
+        view.applyConfig(config);
+        type_(view, u"# A heading"_s);
+        QVERIFY(isColoredAt_(view, 3));
+
+        model.renameTo(key_("a.md"));
+        QVERIFY(!isColoredAt_(view, 3));
+
+        QVERIFY(config.setMarkdownAccentColor(true));
+        QVERIFY(config.setFountainAccentColor(false));
+        view.applyConfig(config);
+        QVERIFY(isColoredAt_(view, 3));
+
+        model.renameTo(key_("a.fountain"));
+        QVERIFY(!isColoredAt_(view, 3));
     }
 
     // The path freed of its title and percent-encoding, with whether a new

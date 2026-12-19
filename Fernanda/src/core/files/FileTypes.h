@@ -106,7 +106,8 @@ inline constexpr ExtensionEntry_ EXTENSIONS_[] = {
 }
 
 // Whether a file is Markdown, by its extension: `.md` or `.markdown`, both
-// Text in the table. The editor styles these; other text files are plain
+// Text in the table. The editor styles these and Fountain files; other text
+// files are plain
 [[nodiscard]] inline bool isMarkdown(const Coco::Path& path)
 {
     auto ext = path.extQString();

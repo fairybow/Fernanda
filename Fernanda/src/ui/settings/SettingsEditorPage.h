@@ -44,8 +44,8 @@ using namespace Qt::StringLiterals;
 // text editor behaves and what it shows besides the text. The column, and how
 // a page talks to its Vault, are SettingsPage's.
 //
-// The typing helpers' rows and the Markdown rows hang on their switches:
-// disabled while a switch is off, each keeping its own value.
+// The typing helpers' rows, the Markdown rows, and the Fountain row hang on
+// their switches: disabled while a switch is off, each keeping its own value.
 //
 // The language list offers the dictionaries in the dictionaries folder
 // (SpellCheckers), read again each time the page is shown, so one added while
@@ -136,6 +136,7 @@ private:
             &VaultConfig::setSelectionHandles);
 
         setupMarkdown_();
+        setupFountain_();
     }
 
     void setupMarkdown_()
@@ -164,6 +165,27 @@ private:
             &VaultConfig::setMarkdownAccentColor);
 
         hangOn_(style.toggle, large.row);
+        hangOn_(style.toggle, accent.row);
+    }
+
+    void setupFountain_()
+    {
+        const auto& config = vault()->config();
+
+        auto style = addSwitch(
+            tr("Style Fountain"),
+            tr("In Fountain screenplays, show scene headings, characters, "
+               "transitions, and emphasis styled, with their marks dimmed. "
+               "The text itself is unchanged."),
+            config.styleFountain(),
+            &VaultConfig::setStyleFountain);
+
+        auto accent = addSwitch(
+            tr("Accent color"),
+            tr("Show scene headings and sections in the accent color."),
+            config.fountainAccentColor(),
+            &VaultConfig::setFountainAccentColor);
+
         hangOn_(style.toggle, accent.row);
     }
 

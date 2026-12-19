@@ -125,9 +125,10 @@ private:
 // row. A double-click on whitespace selects the run under the mouse.
 // Misspelled words in view get a wavy underline (paintMisspellings_), looked up
 // at each paint, with nothing stored. In styled Markdown, words in code and in
-// a link's destination aren't checked (isSpellChecked). SelectionHandles are
-// painted after the text and offered each mouse event first; TypingHelpers get
-// each key press first, and hear when the caret moves.
+// a link's destination aren't checked, nor, in a styled screenplay, a scene
+// heading's prefix, a scene number, or a cue (isSpellChecked). SelectionHandles
+// are painted after the text and offered each mouse event first; TypingHelpers
+// get each key press first, and hear when the caret moves.
 //
 // In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
 // destination (linkActivated), and the pointer is a hand over a link while
@@ -319,17 +320,15 @@ public:
                Misspelling::isMisspelled(*spellChecker_, acceptedWords_, word);
     }
 
-    // Whether the word a cursor selects is checked at all. In styled Markdown,
-    // code and a link's destination aren't prose, so their words aren't
+    // Whether the word a cursor selects is checked at all (isSpellCheckedIn_)
     [[nodiscard]] bool isSpellChecked(const QTextCursor& word) const
     {
         auto block = word.block();
-        const auto* markdown = TextHighlighter::markdownLineOf(block);
 
-        return !markdown || MarkdownSyntax::isSpellChecked(
-                                *markdown,
-                                word.selectionStart() - block.position(),
-                                word.selectionEnd() - word.selectionStart());
+        return isSpellCheckedIn_(
+            block,
+            word.selectionStart() - block.position(),
+            word.selectionEnd() - word.selectionStart());
     }
 
     // A cursor selecting the word (SpellWords::find) at a viewport position,
@@ -979,6 +978,26 @@ private:
         return line ? panelOf_(*line) : Panel_::None;
     }
 
+    // Whether a word in a block is checked, by the rules of the syntax the
+    // block is styled as: in Markdown, words in code or a link's destination
+    // aren't prose; in a screenplay, nor are a scene heading's prefix, a scene
+    // number, or a cue. A plain block's words are all checked
+    [[nodiscard]] static bool isSpellCheckedIn_(
+        const QTextBlock& block,
+        qsizetype start,
+        qsizetype length)
+    {
+        if (const auto* markdown = TextHighlighter::markdownLineOf(block)) {
+            return MarkdownSyntax::isSpellChecked(*markdown, start, length);
+        }
+
+        if (const auto* fountain = TextHighlighter::fountainLineOf(block)) {
+            return FountainSyntax::isSpellChecked(*fountain, start, length);
+        }
+
+        return true;
+    }
+
     // A faint rounded panel behind each fenced code block, each quote, and
     // each stretch of inline code, while styling is on. Lines in a row on the
     // same kind of block panel share one. Inline code's panel covers it and
@@ -1275,17 +1294,13 @@ private:
 
             auto text = block.text();
             auto caret_in_block = caret - block.position();
-            const auto* markdown = TextHighlighter::markdownLineOf(block);
             const auto* layout = block.layout();
 
             for (const auto& word : SpellWords::find(text)) {
                 auto end = word.start + word.length;
 
                 if (end == caret_in_block ||
-                    (markdown && !MarkdownSyntax::isSpellChecked(
-                                     *markdown,
-                                     word.start,
-                                     word.length)) ||
+                    !isSpellCheckedIn_(block, word.start, word.length) ||
                     !isMisspelled(text.mid(word.start, word.length))) {
                     continue;
                 }

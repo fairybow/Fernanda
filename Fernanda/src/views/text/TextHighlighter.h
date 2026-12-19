@@ -173,7 +173,10 @@ public:
         }
 
         largeHeadings_ = large;
-        restyle_();
+
+        if (syntax_ == Syntax::Markdown) {
+            rehighlight();
+        }
     }
 
     // What the syntax accents, in the accent color: in Markdown, list markers,
