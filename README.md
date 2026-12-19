@@ -61,7 +61,7 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **A word counter**, bundled fonts for prose, and settings kept per vault
 - **English and Spanish,** with Spanish still a draft
 
-Fernanda edits plain text. Markdown files are styled as you write, with their marks left in view and their links followed with Ctrl+click, and Fountain files open as the text they are. There are no wikilinks, backlinks, tags, or metadata.
+Fernanda edits plain text. Markdown files are styled as you write, with their marks left in view and their links followed with Ctrl+click. Fountain screenplays are styled the same way, in Courier Prime. There are no wikilinks, backlinks, tags, or metadata.
 
 The full list is in [Features.md](Fernanda/docs/Features.md), and what's planned is in [Future.md](Fernanda/docs/Future.md).
 
@@ -75,6 +75,7 @@ Fernanda works the way Obsidian does wherever it can, so vaults, tabs, splits, G
 - **A save that fails stops the window from closing,** so nothing is lost silently. Obsidian shows a notice and closes
 - **Bold and italic for the text font,** since a plain-text file has no emphasis of its own, and **a margin setting** in place of "Readable line length," with a switch to turn wrapping off
 - **Markdown's marks stay in view,** dimmed, as in Obsidian's Source mode, and styling can be switched off. Converting a file between plain text and Markdown is built in
+- **Fountain screenplays are styled** as you write, with a font of their own. Obsidian needs a community plugin to open them
 - **Find has Match case and Whole word,** and its highlights stay while you edit
 - **Go to File lists every file** with nothing typed, the recent ones first
 - **Git is built in,** working as GitHub Desktop does: what's changed and its diffs in the sidebar and tabs, commits, branches, and syncing. In Obsidian, Git takes the community plugin Obsidian Git

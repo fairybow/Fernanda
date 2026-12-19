@@ -43,7 +43,7 @@ Nothing here is a promise or a schedule.
 ### Appearance
 
 - Themes, for the window and for the editor, saved in `.fernanda/appearance.json`
-- **Choosing the accent color,** or following the system's, as themes will choose system, light, dark, or a custom theme, for the window and the editor apart or together. Every accent today reads the palette's Accent role through a role constant (`UiConstants.h`, `ViewConstants.h`): switches, checkboxes, checked buttons, the focus timer's ring, the update notice, and Markdown's styling, with Fountain's to join them. A chosen accent would only need to set the role, and anything new that's accented should read it the same way
+- **Choosing the accent color,** or following the system's, as themes will choose system, light, dark, or a custom theme, for the window and the editor apart or together. Every accent today reads the palette's Accent role through a role constant (`UiConstants.h`, `ViewConstants.h`): switches, checkboxes, checked buttons, the focus timer's ring, the update notice, and Markdown's and Fountain's styling. A chosen accent would only need to set the role, and anything new that's accented should read it the same way
 - A reset button beside the font size slider
 - Font previews in the font list
 - Separate interface and monospace font settings
@@ -58,7 +58,6 @@ Nothing here is a promise or a schedule.
 
 ### Markdown and Fountain
 
-- **Fountain styled and converted as Markdown is:** scene headings, character names, dialogue, and the rest styled in place, with Style Fountain and its own switches in Settings, and conversions between Fountain and the other text types. Parsing would come from the `fountain.h` library, once it's cleaned up
 - **Printing and a preview** for Markdown and Fountain: a read-only, formatted view of the file, and printing or exporting it to PDF as formatted. For Fountain, `fountain.h` would format the screenplay
 
 ### PDFs and images
@@ -173,6 +172,7 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Two tools from the original Fernanda:** keeping a window on top of other programs, and keeping the computer awake while writing. Staying awake needs code for each platform
 - **Importing as Markdown.** A per-vault setting for how a type that can become Markdown (a Word document, today) is imported: as plain text, as now, or as Markdown with its italics, bold, headings, and lists kept, styled as any Markdown file is. Worth building if emphasis lost on import proves a real cost
 - **Markdown across lines.** Styling works a line at a time, so emphasis, code, and links that run across a line break are left as typed, as are headings underlined with `===` or `---`. Styling a paragraph as one would mean restyling every line of it on each keystroke, and an underline restyles the line above it, which a line-at-a-time pass can't reach. Worth building if Markdown written with hard line breaks proves common
+- **Converting to and from Fountain,** as Convert to Markdown does for plain text. A screenplay and prose are laid out differently, so a converted file's text would still need rewriting, and renaming it does the same job. Worth building if moving drafts between prose and screenplay proves common
 - **Hiding Markdown's marks away from the cursor,** as Obsidian's Live Preview does. Qt's text editor gives every character room on the line and can't skip some. Shrinking the marks to nothing is fragile across fonts and scaling, and an editor of Fernanda's own is months of work. Worth a throwaway prototype first, if dimmed marks prove too busy
 - **More of Markdown styled:** tables, footnotes, reference links, task boxes that tick with a click, YAML front matter (styled now as a rule, text, and a rule), and a mark at a line that ends in two spaces, Markdown's hard line break. Worth building as each proves wanted
 - **Following a link to a heading in another file** (`[Scene](Notes.md#scene-two)`). The file opens at its top. Worth building if links into other files' headings prove common
@@ -211,6 +211,8 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Right-to-left layouts**
 - **Fetching on a timer.** GitHub Desktop fetches every hour. Fernanda's Git page contacts the repository's remote only when its sync button is clicked, so opening a vault never reaches the network on its own. The sync button's tooltip says when the repository last fetched, so a stale page is visible
 - **Committing or discarding a folder that holds its own repository.** Git lists one as a single entry without looking inside. Committing it records only a pointer to that repository's commit, so a clone gets an empty folder, and discarding it would trash the repository whole, its history included. The Git page leaves it out
+- **Fountain as a new-file type.** The New files setting is for the type a vault is mostly written in. A screenplay is one file among a vault's notes and drafts, made by naming it `.fountain`
+- **Fountain styled through `fountain.h`.** The library hands its caller the parsed text without the marks, and says nothing of where in the line each part was, which styling in place needs. Fernanda's own parser (`FountainSyntax.h`) works a line at a time, as the highlighter does. `fountain.h` stays the plan for a preview and printing
 - **Diffs in a monospace font.** A diff is in the vault's text font, so prose reads as it does in the editor
 - **Telling files apart by following symlinks.** A file is named by the path it was reached by, so a folder linked into a vault stays part of that vault. Following links would name it by its target, outside the vault, and break it there. A file reachable two ways through a link is two documents; Obsidian asks for link targets to be kept apart in the same way. Only a vault's own folder is followed through a link, so one folder opened two ways is one vault
 - **A mark of Fernanda's own for hidden folders** (a name starting with `+`, say), so that `.rescue-copies` could be shown by file managers on macOS and Linux while still hidden from a vault's tree. No other program follows such a mark, and a dot does the job: the folder is reached through Show Folder, and the docs say where it is
@@ -222,4 +224,4 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Autosave timing.** One second after typing stops and three seconds at most are working defaults, not settled numbers
 - **Sort order with hidden extensions.** Files sort by full name, so `a b.md` comes before `a.md` and the tree reads "a b", then "a". Whether to sort by the name shown is undecided
 - **Folder links in the file tree.** The tree shows and expands symlinked folders; Go to File skips them. One of the two should change
-- **Markdown's own size, bold, and italic.** Markdown files have a font family of their own and take the text font's size, bold, and italic. Whether Markdown should have its own of those too, or whether Bold and Italic should reach Markdown at all, is undecided
+- **Markdown's and Fountain's own size, bold, and italic.** Markdown and Fountain files have a font family of their own and take the text font's size, bold, and italic. Whether they should have their own of those too, or whether Bold and Italic should reach them at all, is undecided

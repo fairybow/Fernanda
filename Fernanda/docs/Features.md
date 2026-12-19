@@ -225,7 +225,7 @@ Ctrl+O, or "Go to file" on a new tab. A search field over every file in the vaul
 
 ## Editor
 
-Plain text. Markdown files are styled as you write, with their marks left in view (see [Markdown](#markdown)). Fountain files are edited as the text they are.
+Plain text. Markdown files and Fountain screenplays are styled as you write, with their marks left in view (see [Markdown](#markdown) and [Fountain](#fountain)).
 
 - Undo and redo
 - Cut, copy, paste, delete, and select all, from the keyboard, the Edit menu, or the right-click menu. In the Edit menu they act on whatever text has the keyboard focus, so they work in the find field too
@@ -274,6 +274,24 @@ Links are followed in styled Markdown.
 - A file link's path starting with `/` is from the vault's root. Any other is looked for beside the linking file, then from the vault's root. Spaces can be written as `%20`, or the path put in `<...>`
 - A link without an extension opens the file of that name, as Obsidian does: `[Notes](Notes)` opens `Notes.md`, and if there are several, the first by name, the same one each time. Other Markdown apps, GitHub's included, need the extension
 - A link to a heading in another file (`Notes.md#scene-two`) opens the file at its top. A link to a file that isn't there, or outside the window's vaults, goes nowhere
+
+## Fountain
+
+`.fountain` files are styled in place by Fountain 1.1's rules (fountain.io), as Markdown files are: the marks stay where you typed them, dimmed, and the file is written back exactly as it was.
+
+- Scene headings are bold and in the accent color: a line starting with `INT`, `EXT`, `EST`, `INT./EXT`, `INT/EXT`, or `I/E`, in any case, with a blank line before and after, or any line forced with a leading `.` (`.FLASHBACK`). A scene number at the end (`#12A#`) is dimmed
+- Sections (`#`, `##`, and so on) are bold and in the accent color too, with their `#`s dimmed. Synopses (`= ...`) are dimmed
+- A character cue is bold: a line in capitals, with at least one letter, after a blank line and with text right below it, or any line forced with `@` (`@McCLANE`). Its extension (`(V.O.)`, `(cont'd)`) and a dual dialogue `^` are dimmed
+- Dialogue runs from a cue to the next blank line. Parentheticals in it are dimmed, and lyrics (`~`) are italic, in dialogue or out
+- Transitions are bold and dimmed: a line in capitals ending in `TO:`, with a blank line before and after, or any line forced with `>`. `>Centered<` text has its marks dimmed, as do page breaks (`===`) and forced action (`!`)
+- `*italic*`, `**bold**`, `***bold italic***`, and `_underline_` are styled within a line, as the spec has it. A backslash escapes a mark. In an italic font, italic is upright, as in print
+- Notes (`[[...]]`) and boneyard (`/* ... */`) are dimmed, and can run across lines. A blank line ends a note left open; a boneyard runs until it's closed
+- The title page is the `Key: value` lines at the very start, up to the first blank line, with their keys dimmed. As the spec says, any key counts, so a script whose first line is `FADE IN:` opens with a title page, even after blank lines. A script without a title page starts with a line that has no colon
+- Spelling isn't checked in a scene heading's prefix, a scene number, or a cue's name and extension
+- **Settings → Editor → Style Fountain** turns styling off for the vault, leaving Fountain files plain. **Accent color** turns off the color of scene headings and sections
+- Fountain files are shown in their own font, Courier Prime by default (see [Editor](#editor)), styled or not
+- Whether a line is a scene heading, a transition, or a cue depends on the lines around it, so typing on the line below, or clearing it, can restyle the line above
+- Fountain files aren't offered as a new-file type, and there's no conversion to or from them. Name a file `.fountain` to make one, or rename one to change it
 
 ## Find and replace
 
@@ -465,7 +483,7 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and apply as you change them, apart from General's, which belong to Fernanda as a whole.
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
-- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
+- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
 - **Appearance**: text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS)
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
@@ -555,6 +573,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **Markdown's marks are always in view.** Obsidian's Live Preview hides them away from the cursor; Fernanda styles Markdown as Obsidian's Source mode does, with the marks dimmed. There is no reading view
 - **Markdown styling can be turned off,** and its larger headings and accent color each have a switch. Obsidian always styles Markdown, even in Source mode, and takes sizes and colors from its theme
 - **Converting between plain text and Markdown is built in.** Obsidian opens Markdown only; its community plugin Plain Text Editor adds the same conversion
+- **Fountain screenplays are styled.** Obsidian doesn't open `.fountain` files; community plugins such as Fountain add them
 - **Markdown is styled a line at a time.** Emphasis and links don't run across a line break, as CommonMark lets them within a paragraph, and only `#` headings are styled
 - **A Common Vault shared by every vault** (see [The Common Vault](#the-common-vault)). Obsidian has no way to share files between vaults; its help advises against the symlinks people use for it
 - **Vaults inside vaults are supported.** A file inside two open vaults is one document in every window, and the vaults' file operations keep every window in step. Obsidian's help has recommended against nesting vaults

@@ -141,6 +141,14 @@ git push origin v0.0.0-beta.0
 - **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it
 - Each line is styled on its own, so emphasis or a link that runs across a line break is left as typed, and only `#` headings are styled
 
+**Fountain, styled as you write.** `.fountain` screenplays are styled in place the same way, by Fountain 1.1's rules, and shown in Courier Prime.
+
+- Scene headings and sections are bold and in the accent color, character cues and transitions bold, and lyrics italic. Scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed with the marks
+- `*italic*`, `**bold**`, and `_underline_` are styled within a line
+- Spelling isn't checked in a scene heading's prefix, a scene number, or a character's name
+- **Settings → Editor** has a **Style Fountain** switch for each vault, with **Accent color** beneath it, and **Settings → Appearance** a Fountain font, or **Use the text font for Fountain**
+- As the spec has it, `Key: value` lines at the very start are a title page, so a script that opens with `FADE IN:` starts with one
+
 **Following links.** Ctrl+click a link in a Markdown file to follow it (Cmd+click on macOS), with Shift for a new tab, or right-click it for **Open link** and **Copy link address**. Web addresses open in your browser, `#heading` links move to the heading, and links to files open them in the same tab, so the back arrow returns you to the link. A link without an extension finds the file of that name, as Obsidian does.
 
 **Markdown as the type for new files.** **Settings → Editor → New files** makes a vault's new files Markdown instead of plain text, from the file tree, Ctrl+N, and Go to File. The file tree then leaves `.md` files unlabeled and labels `.txt` files instead.
@@ -151,7 +159,7 @@ git push origin v0.0.0-beta.0
 
 **Converting between plain text and Markdown.** Right-click a `.txt` file in a file tree for **Convert to Markdown**, or a Markdown file for **Convert to plain text**. The file is renamed to the other extension and its text is untouched: open tabs stay open, restyle, and keep their undo. If a file of the new name is already there, the conversion is refused.
 
-See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown) for the details.
+See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown) and [Fountain](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#fountain) for the details.
 
 ---
 
