@@ -126,7 +126,7 @@ git push origin v0.0.0-beta.0
 
 <a id="releases"></a>
 
-# 0.31.0-beta.0 (Markdown Styling) - tag v0.31.0-beta.0
+# 0.31.0-beta.0 (Markdown/Fountain Styling) - tag v0.31.0-beta.0
 
 ## What's New?
 
