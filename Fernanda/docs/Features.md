@@ -269,8 +269,8 @@ Links are followed in styled Markdown.
 
 - **Ctrl+click a link** (Cmd+click on macOS) to follow it, with Shift for a new tab. While Ctrl is held, the pointer is a hand over a link. Right-click a link for **Open link** and **Copy link address**
 - A web address (`http`, `https`, or `mailto`) opens in the system's browser. Other schemes go nowhere
-- A heading link (`[Scenes](#scenes)`) moves to the heading in the same file. Headings are matched GitHub's way, so case, punctuation, and spaces against hyphens don't matter: `#my-heading` finds `## My Heading!`. A link that matches no heading does nothing
-- A link to a file opens it in the link's own tab, so the tab's back arrow returns to the link. In a pinned tab, or with Shift, it opens in a new tab. A link to the file it's in does nothing
+- A heading link (`[Scenes](#scenes)`) moves to the heading in the same file. Headings are matched GitHub's way, so case, punctuation, and spaces against hyphens don't matter: `#my-heading` finds `## My Heading!`. A link in a heading counts by the text it shows: `## See [the notes](notes.md)` is found by `#see-the-notes`. A link that matches no heading does nothing
+- A link to a file opens it in the link's own tab, so the tab's back arrow returns to the link. In a pinned tab, or with Shift, it opens in a new tab. A link to the file it's in does nothing in its own tab, and in a new tab opens the file again, as Obsidian does
 - A file link's path starting with `/` is from the vault's root. Any other is looked for beside the linking file, then from the vault's root. Spaces can be written as `%20`, or the path put in `<...>`
 - A link without an extension opens the file of that name, as Obsidian does: `[Notes](Notes)` opens `Notes.md`, and if there are several, the first by name, the same one each time. Other Markdown apps, GitHub's included, need the extension
 - A link to a heading in another file (`Notes.md#scene-two`) opens the file at its top. A link to a file that isn't there, or outside the window's vaults, goes nowhere

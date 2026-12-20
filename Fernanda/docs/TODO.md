@@ -41,6 +41,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 ## Bugs
 
 - [x] On Windows, the pointing hand over a Markdown link stayed on screen after following the link, and after going back with the mouse's back button, Ctrl no longer brought the hand up until the mouse moved, or the I-beam stayed instead. Both replace the view under the pointer during a mouse press, after which Qt stopped sending the new view Enter and Leave and kept showing the old widget's pointer. The link hand is now the application's override pointer, and the editor asks where the pointer is rather than waiting for Enter (see "Windows and views" in [Architecture.md](Architecture.md))
+- [x] A heading holding a link (`## See [the notes](notes.md)`) wasn't found by the link GitHub would write for it (`#see-the-notes`): the heading was matched with its link's destination in its text. It's now matched by what it shows (`MarkdownLinks::headingText`)
+- [x] Turning off selection handles in Settings while a handle had the open hand left that hand on the text until the mouse moved over it. The editor now sets the viewport's own pointer from the handles whenever it looks again, wherever the mouse is
 
 - [x] A vault on a drive's root had no name of its own, and each place filled it in differently: blank in Manage Vaults and the vault menus, "Vault" in the vault switcher and archive names, "Common Vault" in the drawer, its path in Settings and Writing History, and nothing in rescue copies, which went straight into the rescue folder. Every place now asks `vaultName` (see "Identity" in [Architecture.md](Architecture.md)). Manage Vaults offered Rename for it, which could only fail; it's now disabled
 - [x] On macOS and Linux, a file or folder with a `\` in its name, or a vault folder named like `a:b`, failed `Zip::isEntryName`, so every snapshot and backup of that vault failed, and a debug build stopped at the assertion 30 seconds after the vault opened. Such files are now left out and named on the settings pages, and such a vault's archives have `Vault` as their top folder
@@ -345,6 +347,7 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] `Zip`'s entry mutex. Times aren't part of what `Zip` lists, so no test can see the race it closes. Checked with ThreadSanitizer on Linux
 - [ ] A vault on a drive's root: its name from the drive's label or letter, and Rename disabled for it in Manage Vaults. Choosing the name is tested (`VaultNameTest`); a drive's root can't be made in a test
 - [ ] Snapshot scheduling past the first: the interval after a try, a lowered interval, and a clock set back. The timed tests cover the first snapshot, the switch, and a backup waiting for a snapshot
+- [ ] The link hand on Wayland. Without a mouse event to go by (Ctrl pressed with the mouse still, a view shown, focus back), the editor asks where the pointer is on screen and which widget is there (`QCursor::pos`, `QApplication::widgetAt`), which Wayland doesn't tell an app reliably. At worst the hand shows a mouse move late
 
 ## Audits
 
