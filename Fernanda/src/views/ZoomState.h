@@ -69,8 +69,8 @@ public:
     // anything changed.
     //
     // The image view passes its fit scale while in Fit, so leaving Fit starts
-    // from what's on screen. PdfFileView passes factor() even in Fit, since
-    // QPdfView won't report its fit scale: an accepted jump
+    // from what's on screen. PdfFileView passes factor() even in Fit: an
+    // accepted jump
     bool step(Direction direction, qreal fromScale)
     {
         // Work in whole steps so the grid is exact; the epsilon keeps a

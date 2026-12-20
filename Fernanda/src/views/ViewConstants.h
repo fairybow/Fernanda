@@ -23,8 +23,9 @@
 namespace Fernanda {
 
 // Values tuned by hand for the parts the views are built from: the text editor
-// (TextEditor), its selection handles (SelectionHandles), and the zoom control
-// (ZoomControl). The views' counterpart of ui/UiConstants.h
+// (TextEditor), its selection handles (SelectionHandles), the zoom control
+// (ZoomControl), and the PDF page view (PdfPageView). The views' counterpart of
+// ui/UiConstants.h
 
 // The floating zoom overlay on scaled document views (ZoomControl), bottom-
 // right over the content. ICON_COLOR tints the - and + glyphs and
@@ -41,6 +42,16 @@ inline constexpr int ZOOM_CONTROL_ICON_EXTENT = 14;
 inline constexpr int ZOOM_CONTROL_READOUT_WIDTH = 48;
 inline constexpr int ZOOM_CONTROL_MARGIN = 16;
 inline constexpr int ZOOM_CONTROL_RADIUS = 6;
+
+// The PDF page view (PdfPageView). SURROUND_ROLE fills around and between the
+// pages. DOCUMENT_MARGIN is the space around all the pages and PAGE_SPACING the
+// gap between two; changing either moves every PDF tab's saved scroll position
+// a little. SCROLL_STEP is how far one step of a scroll bar's arrow or a wheel
+// line moves
+inline constexpr auto PDF_SURROUND_ROLE = QPalette::Dark;
+inline constexpr int PDF_DOCUMENT_MARGIN = 6;
+inline constexpr int PDF_PAGE_SPACING = 3;
+inline constexpr int PDF_SCROLL_STEP = 20;
 
 // The editor's line-number gutter (TextEditor). ROLE is the pen the numbers are
 // drawn with, muted like the status bar's text. The gutter is never narrower

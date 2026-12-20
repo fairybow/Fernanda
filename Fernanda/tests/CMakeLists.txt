@@ -41,7 +41,7 @@ function(app_configure_test_target name)
         miniz
         Qt6::Core
         Qt6::Gui
-        Qt6::PdfWidgets
+        Qt6::Pdf
         Qt6::Svg
         Qt6::Widgets
         Qt6::Test
@@ -87,6 +87,7 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/views/AbstractFileView.h
     ${PROJECT_SOURCE_DIR}/src/views/ImageFileView.h
     ${PROJECT_SOURCE_DIR}/src/views/PdfFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/PdfPageView.h
     ${PROJECT_SOURCE_DIR}/src/views/ZoomControl.h
     ${PROJECT_SOURCE_DIR}/src/views/text/FindBar.h
     ${PROJECT_SOURCE_DIR}/src/views/text/TextEditor.h

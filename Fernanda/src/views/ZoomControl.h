@@ -191,7 +191,7 @@ class ZoomControl : public QWidget
     Q_OBJECT
 
 public:
-    // Always the scaled view it floats over (a QPdfView or an image view's
+    // Always the scaled view it floats over (a PdfPageView or an image view's
     // QGraphicsView) — hence the parent's name. It overlays that view and hides
     // with it in a load-failure state
     explicit ZoomControl(QWidget* parentView)

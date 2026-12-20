@@ -28,6 +28,7 @@
 
 #include "core/files/FileTypes.h"
 #include "core/files/PathKey.h"
+#include "views/WebLinks.h"
 #include "views/text/MarkdownSyntax.h"
 
 using namespace Qt::StringLiterals;
@@ -38,8 +39,8 @@ using namespace Qt::StringLiterals;
 // linkedFile reads the disk. QtCore-only.
 //
 // A destination is a web address, a heading in the same file, or a path to a
-// file. Only http, https, and mailto addresses are web addresses; any other
-// scheme goes nowhere, as the system could hand it to a program
+// file. Only the schemes WebLinks::opensInBrowser allows are web addresses;
+// any other scheme goes nowhere
 namespace Fernanda::MarkdownLinks {
 
 struct Target
@@ -121,7 +122,7 @@ namespace Internal {
     }
 
     if (auto scheme = Internal::schemeOf_(destination); !scheme.isEmpty()) {
-        if (scheme == u"http" || scheme == u"https" || scheme == u"mailto") {
+        if (WebLinks::opensInBrowser(scheme)) {
             return { Kind::Web, destination.toString() };
         }
 
