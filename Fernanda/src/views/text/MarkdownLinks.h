@@ -18,9 +18,11 @@
 #include <algorithm>
 
 #include <QChar>
+#include <QList>
 #include <QString>
 #include <QStringView>
 #include <QUrl>
+#include <QtMinMax>
 
 #include <Coco/Path.h>
 
@@ -168,6 +170,45 @@ namespace Internal {
     }
 
     return slug.sliced(start, end - start);
+}
+
+// A heading line's text as a heading link names it, for headingSlug: the
+// line from its markers on, less each link's destination and title, which a
+// rendered heading doesn't show. So "## See [the notes](notes.md)" reads
+// "## See [the notes]()", which slugs to GitHub's "see-the-notes". Empty for a
+// line that isn't a heading
+[[nodiscard]] inline QString
+headingText(QStringView text, const MarkdownSyntax::Line& line)
+{
+    using MarkdownSyntax::Kind;
+
+    if (line.headingLevel == 0) {
+        return {};
+    }
+
+    auto start = text.size();
+    QList<bool> hidden(text.size(), false);
+
+    for (const auto& span : line.spans) {
+        if (span.kind == Kind::Heading) {
+            start = qMin(start, span.start);
+        } else if (span.kind == Kind::LinkUrl) {
+            for (auto i = span.start; i < span.start + span.length; ++i) {
+                hidden[i] = true;
+            }
+        }
+    }
+
+    QString result{};
+    result.reserve(text.size() - start);
+
+    for (auto i = start; i < text.size(); ++i) {
+        if (!hidden[i]) {
+            result += text[i];
+        }
+    }
+
+    return result;
 }
 
 // Where a file link's path may lead, in the order to look: from the vault's

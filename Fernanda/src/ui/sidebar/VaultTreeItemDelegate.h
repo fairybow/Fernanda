@@ -80,6 +80,11 @@ public:
 
     // The extension, with its dot, whose files go without a badge. The view
     // repaints after setting it
+    [[nodiscard]] const QString& unlabeledExtension() const noexcept
+    {
+        return unlabeledExtension_;
+    }
+
     void setUnlabeledExtension(const QString& extension)
     {
         unlabeledExtension_ = extension;

@@ -676,14 +676,6 @@ private slots:
         QCOMPARE(describe_(text, line), spans);
     }
 
-    void aSectionsDepthIsItsCountOfHashes()
-    {
-        QCOMPARE(
-            parseBodyLine_(u"### Scene"_s, true, false, true).sectionDepth,
-            3);
-        QCOMPARE(parseBodyLine_(u"# Act"_s, true, false, true).sectionDepth, 1);
-    }
-
     void aScriptWithoutATitlePage()
     {
         auto lines = parseScript_(

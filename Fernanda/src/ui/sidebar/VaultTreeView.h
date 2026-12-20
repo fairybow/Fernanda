@@ -95,9 +95,14 @@ public:
     ~VaultTreeView() override { TRACER; }
 
     // The file type that goes without a badge (VaultTreeItemDelegate), drawn
-    // at once
+    // at once. The sidebar sets it on every config change, so one that leaves
+    // it as it was costs nothing
     void setUnlabeledExtension(const QString& extension)
     {
+        if (extension == itemDelegate_->unlabeledExtension()) {
+            return;
+        }
+
         itemDelegate_->setUnlabeledExtension(extension);
         viewport()->update();
     }

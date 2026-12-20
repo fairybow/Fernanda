@@ -151,17 +151,30 @@ private slots:
         auto text = u"intro\n## My Heading\nbody\n# My Heading"_s;
         auto* editor = editorWith_(owner, text, Syntax_::Markdown);
 
-        QVERIFY(editor->goToHeading(u"my-heading"_s));
+        editor->goToHeading(u"my-heading"_s);
         QCOMPARE(editor->textCursor().blockNumber(), 1);
         QCOMPARE(editor->textCursor().positionInBlock(), 0);
 
-        QVERIFY(!editor->goToHeading(u"intro"_s));
+        editor->goToHeading(u"intro"_s);
         QCOMPARE(editor->textCursor().blockNumber(), 1);
 
         auto* plain = editorWith_(owner, text, Syntax_::Plain);
         auto before = plain->textCursor().position();
-        QVERIFY(!plain->goToHeading(u"my-heading"_s));
+        plain->goToHeading(u"my-heading"_s);
         QCOMPARE(plain->textCursor().position(), before);
+    }
+
+    // A link in a heading is matched by what it shows, as GitHub matches it
+    void goToHeadingMatchesAHeadingWithALink()
+    {
+        QWidget owner{};
+        auto* editor = editorWith_(
+            owner,
+            u"intro\n## See [the notes](notes.md \"Notes\")"_s,
+            Syntax_::Markdown);
+
+        editor->goToHeading(u"see-the-notes"_s);
+        QCOMPARE(editor->textCursor().blockNumber(), 1);
     }
 
     // Typing a fence makes the lines below it code at once

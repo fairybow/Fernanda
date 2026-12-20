@@ -436,9 +436,9 @@ public:
     }
 
     // Put the caret at the first heading whose text matches slug
-    // (MarkdownLinks::headingSlug) and bring it into view. False, moving
-    // nothing, when none does or styling is off
-    bool goToHeading(const QString& slug)
+    // (MarkdownLinks::headingSlug, headingText) and bring it into view.
+    // Nothing moves when none does or styling is off
+    void goToHeading(const QString& slug)
     {
         for (auto block = document()->begin(); block.isValid();
              block = block.next()) {
@@ -447,21 +447,13 @@ public:
                 continue;
             }
 
-            auto text = block.text();
-
-            for (const auto& span : line->spans) {
-                if (span.kind == MarkdownSyntax::Kind::Heading &&
-                    MarkdownLinks::headingSlug(
-                        QStringView(text).sliced(span.start, span.length)) ==
-                        slug) {
-                    setTextCursor(QTextCursor(block));
-                    centerCursor();
-                    return true;
-                }
+            if (MarkdownLinks::headingSlug(
+                    MarkdownLinks::headingText(block.text(), *line)) == slug) {
+                setTextCursor(QTextCursor(block));
+                centerCursor();
+                return;
             }
         }
-
-        return false;
     }
 
 signals:
@@ -880,23 +872,28 @@ private:
     // The one place the pointer over the text is decided: a closed hand
     // dragging a selection handle, an open hand over one, a pointing hand over
     // a link while Ctrl is held, and the text area's I-beam otherwise. The
-    // handles' hands and the I-beam are the viewport's own pointer, compared
-    // with the one set, not a remembered one. The link hand is the
-    // application's override pointer (setHand_). The link is only looked for
-    // while Ctrl is held
+    // link hand is the application's override pointer (setHand_), and the
+    // rest the viewport's own (updateViewportPointer_). The link is only
+    // looked for while Ctrl is held
     void updatePointer_(const QPoint& viewportPosition, bool ctrlHeld)
     {
-        auto dragging = selectionHandles_.isDragging();
-        auto hovering = selectionHandles_.isHovering();
-
         setHand_(
-            ctrlHeld && !dragging && !hovering &&
+            ctrlHeld && !selectionHandles_.isDragging() &&
+            !selectionHandles_.isHovering() &&
             viewport()->rect().contains(viewportPosition) &&
             linkDestinationAt(viewportPosition).has_value());
 
-        auto shape = dragging   ? Qt::ClosedHandCursor
-                     : hovering ? Qt::OpenHandCursor
-                                : Qt::IBeamCursor;
+        updateViewportPointer_();
+    }
+
+    // The viewport's own pointer, from the selection handles' state: a closed
+    // hand dragging, an open hand hovering, and the I-beam otherwise. Compared
+    // with the one set, not a remembered one
+    void updateViewportPointer_()
+    {
+        auto shape = selectionHandles_.isDragging()   ? Qt::ClosedHandCursor
+                     : selectionHandles_.isHovering() ? Qt::OpenHandCursor
+                                                      : Qt::IBeamCursor;
 
         if (viewport()->cursor().shape() != shape) {
             viewport()->setCursor(shape);
@@ -936,14 +933,16 @@ private:
 
     // From where the pointer is now, when no mouse event on this editor says.
     // Over this editor's text means this viewport is the widget at that spot
-    // on screen, which a window or pane above it would be instead; elsewhere,
-    // the link hand comes down and the rest is left alone
+    // on screen, which a window or pane above it would be instead. Elsewhere,
+    // the link hand comes down, and the viewport's own pointer is set for when
+    // the mouse returns, so a hand left from handles since turned off is gone
     void refreshPointer_(bool ctrlHeld)
     {
         auto position = QCursor::pos();
 
         if (QApplication::widgetAt(position) != viewport()) {
             setHand_(false);
+            updateViewportPointer_();
             return;
         }
 

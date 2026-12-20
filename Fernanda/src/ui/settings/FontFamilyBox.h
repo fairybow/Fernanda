@@ -102,6 +102,9 @@ private:
             listed_bundled << family;
         }
 
+        // A listed bundled family is checked for apart from the registered
+        // ones: if its file failed to load, a system font of the same name
+        // would otherwise be listed again under system
         QStringList system{};
         for (const auto& family : QFontDatabase::families()) {
             auto name = familyOf_(family);

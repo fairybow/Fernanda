@@ -162,6 +162,44 @@ private slots:
         QCOMPARE(MarkdownLinks::headingSlug(text), expected);
     }
 
+    void headingText_data()
+    {
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+
+        QTest::newRow("plain heading")
+            << u"## My Heading"_s << u"## My Heading"_s;
+        QTest::newRow("a link's destination left out")
+            << u"## See [the notes](notes.md)"_s << u"## See [the notes]()"_s;
+        QTest::newRow("its title too")
+            << u"# [A](a.md \"Title\") b"_s << u"# [A]() b"_s;
+        QTest::newRow("after a list marker") << u"- # Head"_s << u"# Head"_s;
+        QTest::newRow("not a heading") << u"See [x](y)"_s << QString{};
+    }
+
+    // What a heading reads as, for headingSlug: a link's destination and
+    // title aren't shown, so they don't count
+    void headingText()
+    {
+        QFETCH(QString, line);
+        QFETCH(QString, expected);
+
+        auto parsed = Fernanda::MarkdownSyntax::parseLine(line, {});
+        QCOMPARE(MarkdownLinks::headingText(line, parsed), expected);
+    }
+
+    // GitHub's slug of a heading with a link is that of what it shows
+    void aHeadingWithALinkSlugsAsItReads()
+    {
+        auto line = u"## See [the notes](notes.md)"_s;
+        auto parsed = Fernanda::MarkdownSyntax::parseLine(line, {});
+
+        QCOMPARE(
+            MarkdownLinks::headingSlug(
+                MarkdownLinks::headingText(line, parsed)),
+            u"see-the-notes"_s);
+    }
+
     // Beside the linking file first, then from the vault's root
     void aRelativeFileLinkIsLookedForBesideThenFromTheRoot()
     {

@@ -47,7 +47,10 @@
 // - A character cue's line holds no notes, boneyard, or emphasis
 namespace Fernanda::FountainSyntax {
 
-// What a line is, as a whole
+// What a line is, as a whole. Fernanda never reads it, since the styling
+// works from the spans, and the preview and printing are planned on
+// fountain.h. It's kept for the tests, which check a script line by line
+// against it
 enum class Element
 {
     Blank,
@@ -125,10 +128,9 @@ struct State
 // What one line holds
 struct Line
 {
-    Element element = Element::Blank;
-    int sectionDepth = 0; // a section's count of `#`, or 0
-    QList<Span> spans{};  // in no particular order
-    State after{};        // what this line leaves for the next
+    Element element = Element::Blank; // for the tests (Element)
+    QList<Span> spans{};              // in no particular order
+    State after{};                    // what this line leaves for the next
 };
 
 // Whether a line is blank: empty, or nothing but whitespace. Exactly two
@@ -734,7 +736,6 @@ parseLine(QStringView line, const State& before, bool blankAfter)
         }
 
         result.element = Element::Section;
-        result.sectionDepth = static_cast<int>(hashes - start);
         add_(result.spans, start, hashes - start, Kind::Marker);
         add_(result.spans, start, end - start, Kind::Section);
         inline_from(hashes, size);
@@ -807,7 +808,8 @@ parseLine(QStringView line, const State& before, bool blankAfter)
     }
 
     // A transition: uppercase, ending in `TO:` with nothing after it, and
-    // blank lines on both sides
+    // blank lines on both sides. A space after the colon makes the line
+    // action, as the spec offers for a line that only looks like one
     if (before.blank && blankAfter && line.endsWith(u"TO:") &&
         Internal::isUppercase_(line, start, size)) {
         result.element = Element::Transition;

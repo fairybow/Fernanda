@@ -46,6 +46,7 @@ using namespace Qt::StringLiterals;
 //
 // The typing helpers' rows, the Markdown rows, and the Fountain row hang on
 // their switches: disabled while a switch is off, each keeping its own value.
+// Markup opacity, shared by both syntaxes, is disabled while both are off.
 //
 // The language list offers the dictionaries in the dictionaries folder
 // (SpellCheckers), read again each time the page is shown, so one added while
@@ -135,8 +136,8 @@ private:
             config.selectionHandles(),
             &VaultConfig::setSelectionHandles);
 
-        setupMarkdown_();
-        setupFountain_();
+        auto* style_markdown = setupMarkdown_();
+        auto* style_fountain = setupFountain_();
 
         auto* opacity = new DisplaySlider(
             VaultConfig::MIN_MARKUP_OPACITY,
@@ -146,14 +147,17 @@ private:
         connect(opacity, &DisplaySlider::valueChanged, this, [this](int value) {
             vault()->setConfig(&VaultConfig::setMarkupOpacity, value);
         });
-        addRow(
+        auto* opacity_row = addRow(
             tr("Markup opacity"),
             tr("How strongly Markdown's and Fountain's marks show, as a "
                "percentage."),
             opacity);
+
+        hangOnEither_(style_markdown, style_fountain, opacity_row);
     }
 
-    void setupMarkdown_()
+    // The Markdown rows, returning the Style Markdown switch
+    ToggleSwitch* setupMarkdown_()
     {
         const auto& config = vault()->config();
 
@@ -180,9 +184,12 @@ private:
 
         hangOn_(style.toggle, large.row);
         hangOn_(style.toggle, accent.row);
+
+        return style.toggle;
     }
 
-    void setupFountain_()
+    // The Fountain rows, returning the Style Fountain switch
+    ToggleSwitch* setupFountain_()
     {
         const auto& config = vault()->config();
 
@@ -201,6 +208,8 @@ private:
             &VaultConfig::setFountainAccentColor);
 
         hangOn_(style.toggle, accent.row);
+
+        return style.toggle;
     }
 
     void setupBehaviorSection_()
@@ -305,6 +314,19 @@ private:
     {
         row->setEnabled(toggle->isChecked());
         connect(toggle, &QAbstractButton::toggled, row, &QWidget::setEnabled);
+    }
+
+    // A row enabled while either of two switches is on
+    void
+    hangOnEither_(ToggleSwitch* first, ToggleSwitch* second, SettingRow* row)
+    {
+        auto update = [first, second, row] {
+            row->setEnabled(first->isChecked() || second->isChecked());
+        };
+
+        update();
+        connect(first, &QAbstractButton::toggled, row, update);
+        connect(second, &QAbstractButton::toggled, row, update);
     }
 
     void setupSpellingSection_()
