@@ -21,30 +21,18 @@
 #include <QtTypes>
 
 // Which element of a Fountain screenplay a line is, and which stretches of it
-// are which part of its syntax, for styling it in place. Free functions, so the
-// rules are in one place and can be tested without an editor. QtCore-only.
+// are which part of its syntax, for styling it in place by Fountain 1.1's rules
+// (fountain.io/syntax). Free functions, so the rules can be tested without an
+// editor. QtCore-only.
 //
-// The rules are Fountain 1.1's (fountain.io/syntax). One line at a time, as a
-// syntax highlighter works, given two things from outside the line: what the
-// lines before it left (State), which the highlighter keeps as the block's
-// state, and whether the line after it is blank. A scene heading needs a blank
-// line on both sides, a transition too, and a character cue a blank line
-// before and text after, so the line after decides those three.
+// One line at a time, given what the lines before it left (State, the
+// highlighter's block state) and whether the line after it is blank, since a
+// scene heading, a transition, and a cue each depend on the line after.
+// Boneyard and notes run across lines through State, and a blank line ends an
+// open note but not a boneyard. Emphasis is found within one line, and a cue's
+// line holds no notes, boneyard, or emphasis.
 //
-// Following from that:
-//
-// - The title page is `key: value` lines at the very start, up to the first
-//   blank line. Any key counts, as the spec says, so a script that opens with
-//   `FADE IN:` opens with a title page
-// - A boneyard (`/* */`) runs across any number of lines. A note (`[[ ]]`) runs
-//   across lines too, but a blank line ends one left open, as the spec has
-//   syntax stop at a double line break. A line held wholly in either is passed
-//   over: what came before it carries on after it
-// - Emphasis is found within one line, as the spec has it: `*italic*`,
-//   `**bold**`, `***bold italic***`, and `_underline_`. A mark opens before a
-//   character that isn't whitespace and closes after one, and `_` doesn't open
-//   or close inside a word. A backslash escapes `*`, `_`, or itself
-// - A character cue's line holds no notes, boneyard, or emphasis
+// What's styled and how: see docs/Features.md, "Fountain".
 namespace Fernanda::FountainSyntax {
 
 // What a line is, as a whole. Fernanda never reads it, since the styling
@@ -151,9 +139,10 @@ struct Line
     return true;
 }
 
-// The state as a block's int and back. The default state is 0, and a block with
-// no state yet (-1) reads as the default. A part no state is written with reads
-// as the body
+// The state as a block's int and back: the part in the low two bits, then a bit
+// for each flag. The default state is 0, and a block with no state yet (-1)
+// reads as the default. A part of 3, which no state is written with, reads as
+// the body
 [[nodiscard]] inline int toBlockState(const State& state)
 {
     return static_cast<int>(state.part) | (state.blank ? 0 : 4) |

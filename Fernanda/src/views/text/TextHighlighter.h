@@ -59,43 +59,20 @@ public:
 } // namespace Internal
 
 // Styles a text view's document in place, as Markdown or as a Fountain
-// screenplay: marks muted, headings and the like set apart by weight, size, and
-// color, emphasis italic or bold. The text is never touched: the styling is
-// each block's layout formats, not the document's character formats, so none
-// of it is an edit.
+// screenplay, from the spans MarkdownSyntax and FountainSyntax find. A
+// character in several spans takes every kind it's in: a Markdown heading's
+// marker is large and muted. What a line leaves for the next (an open fence, or
+// where a screenplay is) is the block's state, and its parsed line is kept on
+// the block (markdownLineOf, fountainLineOf) for the editor's panels, links,
+// and spelling.
 //
-// One per view's document, owned by it so it goes only with the document, and
-// never detached, since Qt reports a detach as a change to all of the text. Its
-// syntax is switched instead (setSyntax), which runs over the whole document.
-// Plain styles nothing, and running it clears what was styled.
+// The formats come from the editor's font and palette (setLook), the accent
+// switch, and the markup opacity. Colors are the palette's Active group, so the
+// window's activation doesn't restyle the document.
 //
-// What each part of a line is comes from MarkdownSyntax or FountainSyntax.
-// Where their spans overlap, a character takes every kind it is in: a Markdown
-// heading's marker is large and muted. What a line leaves for the next (an
-// open fence, or where a screenplay is) passes along as the block's state.
-//
-// A Fountain line is also decided by whether the line after it is blank, which
-// Qt doesn't restyle for: it restyles the lines an edit touches and those below
-// whose state changes. So after each edit, the line above it is styled again
-// if the line below that one turned blank or not (restyleLineAbove_). Typing
-// dialogue under a name makes the name a cue, as the spec has it.
-//
-// The formats are built from the editor's font and palette (setLook), which the
-// editor passes on whenever either changes. Marks are in the accent color, or
-// the text's color with the accent off, faded to the markup opacity
-// (setMarkupOpacity); a Markdown link's destination is its color faded, and
-// what Fountain mutes is the text's color faded. Markdown's larger headings and
-// the accent color can each be turned off. Colors come from the palette's
-// Active group: following the window's activation would mean styling the whole
-// document again each time it changed.
-//
-// Each block's parsed line is kept on the block (markdownLineOf,
-// fountainLineOf), as Qt Creator's editors keep their per-line syntax, so the
-// editor's paint, link lookups, and spelling read it there rather than parsing
-// again. Qt highlights every block an edit reaches, so the kept line is never
-// older than the text.
-//
-// See docs/Architecture.md, "The prime document".
+// Why styling is never an edit, why each document has one highlighter for its
+// whole life, and why a Fountain line is restyled from the line below it
+// (restyleLineAbove_): see docs/Architecture.md, "The prime document".
 class TextHighlighter : public QSyntaxHighlighter
 {
 public:

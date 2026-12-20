@@ -439,17 +439,14 @@ private:
     }
 
     // The file's font and styling, by its extension (fontFor_, syntaxFor_). A
-    // Markdown or Fountain file is shown in its type's font whether or not it's
-    // styled. When the syntax changes, styling goes off first, then the accent
-    // color, the markup opacity, and the font change, then the new syntax comes
-    // on, so the document is styled at most once, in the font it's shown in. A
-    // syntax that stays restyles only for what changed.
+    // Markdown or Fountain file has its type's font whether or not it's styled.
+    // A changing syntax goes plain first, then the accent, opacity, and font
+    // are set, then the new syntax, so the document is styled once, in its
+    // font. A syntax that stays restyles only for what changed.
     //
-    // The font is set on the editor widget rather than the document:
-    // QPlainTextEdit copies its widget font into its document's default font on
-    // every FontChange, so this one call restyles the whole view. A font equal
-    // to the current one raises no FontChange, so an unrelated config change
-    // costs nothing here
+    // The font goes on the editor widget, which copies it into its document's
+    // default font on each FontChange. An unchanged font raises none, so an
+    // unrelated config change costs nothing here
     void applyFontAndStyle_()
     {
         auto path = model_->key().path();

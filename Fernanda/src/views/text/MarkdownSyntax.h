@@ -24,37 +24,22 @@
 #include <QtTypes>
 
 // Which stretches of a line of Markdown are which part of its syntax, for
-// styling it in place. Free functions, so the rules are in one place and can be
-// tested without an editor. QtCore-only.
+// styling it in place. Free functions, so the rules can be tested without an
+// editor. QtCore-only.
 //
-// One line at a time, as a syntax highlighter works. The only thing carried
-// from one line to the next is whether a fenced code block is open (Fence),
-// which the highlighter keeps as the block's state. Following from that:
+// One line at a time, as a syntax highlighter works: only an open fence (Fence)
+// carries to the next line, as the block's state. So emphasis, code, and links
+// don't run across a line break, headings are `#` headings only (an underline
+// would restyle the line above), and a fence opens only at the left edge. A
+// line can't show the list item it's nested in, so quote markers, list markers,
+// and task boxes are found after any indent.
 //
-// - Emphasis, code, and links are found within one line. CommonMark lets them
-//   run across a line break inside a paragraph; here they don't
-// - Headings are `#` headings only. A heading made by underlining a line with
-//   `===` or `---` restyles the line above it, which a line-by-line pass can't
-//   do; a `---` line is styled as a rule
-// - A fence opens and closes only at the left edge (up to three spaces in), not
-//   inside a quote or a list item
-// - A line can't show the list item it's nested in, so quote markers, list
-// markers, and task boxes are found after any indent, by spaces or tabs. A line
-// of indented code that starts with `- ` shows a list marker
+// Within a line, as CommonMark has it: code spans, escapes, and `<...>` links
+// first, then links and images, then bare web addresses, then emphasis by its
+// delimiter rules. What one step claims is never syntax to the next, so `_` in
+// an address stays as typed.
 //
-// Within a line, emphasis follows CommonMark's delimiter rules: whether a run
-// of `*` or `_` can open or close depends on what's either side of it, `_`
-// never opens or closes inside a word, and the rule of three applies. Code
-// spans and backslash escapes come first, and nothing inside them is syntax.
-// A link's destination is never emphasis, so `_` in a URL stays as typed.
-//
-// Also styled: `~~strikethrough~~` (GitHub's) and `==highlight==` (Obsidian's),
-// each with exactly two marks a side; quotes, list markers, and task boxes;
-// rules; inline links and images, `<https://...>` links, and bare web
-// addresses (GitHub's), which are found before emphasis as well.
-//
-// Not styled: reference links, tables, HTML, footnotes, math, and indented code
-// blocks
+// What's styled and what isn't: see docs/Features.md, "Markdown".
 namespace Fernanda::MarkdownSyntax {
 
 enum class Kind
@@ -643,18 +628,15 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
         ++i;
     }
 
-    // Links and images: [text](destination), with ! before for an image, found
-    // as CommonMark's "look for link or image" finds them. Each `[` or `![`
-    // goes on a stack. A `]` takes the nearest, and makes a link or an image of
-    // it if a destination in parentheses follows; otherwise both are text. A
-    // link can hold no other link, so once one is found, every `[` still open
-    // before it can no longer open one. An image doesn't do that, so a link can
-    // hold an image (a badge), and an image's text can hold a link.
+    // Links and images, found as CommonMark's "look for link or image" finds
+    // them: each `[` or `![` goes on a stack, and a `]` makes a link or an
+    // image of the nearest if a destination in parentheses follows. A link
+    // holds no other link, so finding one closes every `[` still open before
+    // it; an image doesn't, so a link can hold an image (a badge).
     //
-    // Each one's text is a segment of its own for emphasis, as CommonMark
-    // processes it before the text around it. They are applied in the order
-    // they start, so an inner segment takes its characters from the outer one,
-    // and an outer link comes before what's in its text in the line's list
+    // Each one's text is a segment of its own for emphasis, processed before
+    // the text around it. They're applied in the order they start, so an outer
+    // link comes before what's in its text in the line's list
     struct Opener_
     {
         qsizetype position = 0; // the `[`

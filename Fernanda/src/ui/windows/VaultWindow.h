@@ -1376,15 +1376,15 @@ private:
         }
     }
 
-    // A file link followed in view, path as the link spells it. The file it
-    // opens is MarkdownLinks::linkedFile's, looked for from the linking
-    // file's vault; the link goes nowhere if there's none, or if it isn't in
-    // one of this window's vaults, as a dropped file.
+    // A file link followed in view, path as the link spells it. The file is
+    // MarkdownLinks::linkedFile's, looked for from the linking file's vault,
+    // and the link goes nowhere if there's none or it isn't in one of this
+    // window's vaults.
     //
-    // The file takes the view's own tab, as in Obsidian's Source mode, so the
-    // tab's back arrow returns to the link. A link to the file the view
-    // already shows leaves it be. With newTab, or in a pinned tab, it opens in
-    // a new tab in the active leaf, which the click made the view's
+    // The file takes the view's own tab, so the tab's back arrow returns to the
+    // link, and a link to the file the tab already shows leaves it be. With
+    // newTab, or in a pinned tab, it opens in a new tab in the active leaf
+    // (which the click made the view's), even the same file, as Obsidian does
     void openFileLink_(AbstractFileView* view, const QString& path, bool newTab)
     {
         auto* tree = treeHosting_(view);

@@ -1004,15 +1004,14 @@ private:
         return true;
     }
 
-    // A faint rounded panel behind each fenced code block, each quote, and
-    // each stretch of inline code, while styling is on. Lines in a row on the
-    // same kind of block panel share one. Inline code's panel covers it and
-    // its backticks, one panel to a line where the code wraps.
+    // A faint rounded panel behind each fenced code block, quote, and stretch
+    // of inline code, while styling is on. A run of lines on the same kind of
+    // block panel shares one, and inline code's covers its backticks, one panel
+    // to each line the code wraps onto.
     //
-    // Every block in view is walked, not only those in the paint's rectangle:
-    // a panel drawn from part of the view would be rounded off at that part's
-    // edge. A block panel that goes on above or below the view is drawn on
-    // past the view's edge, so the view never shows it rounded there
+    // Every block in view is walked, not only those in the paint's rectangle,
+    // and a block panel that goes on past the view is drawn past its edge, so a
+    // panel is rounded only at its real ends
     void paintMarkdownPanels_()
     {
         if (syntax() != TextHighlighter::Syntax::Markdown) {
