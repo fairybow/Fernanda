@@ -37,8 +37,8 @@ using Fernanda::VaultConfig;
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
 // kept, how the snapshot settings are kept and bounded, and how the Markdown
-// and Fountain fonts, the Markdown and Fountain switches, and the new-file type
-// are kept, in a vault's files in a temporary folder.
+// and Fountain fonts, the Markdown and Fountain switches, the markup opacity,
+// and the new-file type are kept, in a vault's files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -185,6 +185,37 @@ private slots:
             bounded.snapshotInterval(),
             VaultConfig::MIN_SNAPSHOT_INTERVAL);
         QCOMPARE(bounded.snapshotsKept(), VaultConfig::MAX_SNAPSHOTS_KEPT);
+    }
+
+    // 40% until set, and kept in settings.json. A number outside the slider's
+    // range, set or hand-edited, is brought into it
+    void theMarkupOpacityIsKeptAndBounded()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QCOMPARE(defaults.markupOpacity(), 40);
+
+        VaultConfig config{};
+        QVERIFY(config.setMarkupOpacity(75));
+        QVERIFY(config.setMarkupOpacity(0));
+        QCOMPARE(config.markupOpacity(), VaultConfig::MIN_MARKUP_OPACITY);
+        QVERIFY(config.setMarkupOpacity(75));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.markupOpacity(), 75);
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({ "markupOpacity": 500 })");
+        file.close();
+
+        VaultConfig bounded{};
+        bounded.load(root);
+        QCOMPARE(bounded.markupOpacity(), VaultConfig::MAX_MARKUP_OPACITY);
     }
 
     // Plain text until set to Markdown, and kept in settings.json. Any other

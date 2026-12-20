@@ -38,6 +38,9 @@
 //   do; a `---` line is styled as a rule
 // - A fence opens and closes only at the left edge (up to three spaces in), not
 //   inside a quote or a list item
+// - A line can't show the list item it's nested in, so quote markers, list
+// markers, and task boxes are found after any indent, by spaces or tabs. A line
+// of indented code that starts with `- ` shows a list marker
 //
 // Within a line, emphasis follows CommonMark's delimiter rules: whether a run
 // of `*` or `_` can open or close depends on what's either side of it, `_`
@@ -65,10 +68,11 @@ enum class Kind
     Strong,
     Strikethrough,
     Highlight,
-    Code,     // a code span with its backticks, or a fenced block's line
-    LinkText, // what a link shows
-    LinkUrl,  // a link's destination and title
-    Url,      // a web address shown as itself: in angle brackets, or bare
+    Code,       // a code span with its backticks, or a fenced block's line
+    LinkMarker, // a link's brackets and parentheses, or an address's `<` `>`
+    LinkText,   // what a link shows
+    LinkUrl,    // a link's destination and title
+    Url,        // a web address shown as itself: in angle brackets, or bare
 };
 
 // A stretch of a line, in UTF-16 code units as QString indexes them. Spans can
@@ -626,9 +630,9 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
             }
 
             if (close < to && isAutolink_(line, i + 1, close)) {
-                add_(spans, i, 1, Kind::Marker);
+                add_(spans, i, 1, Kind::LinkMarker);
                 add_(spans, i + 1, close - i - 1, Kind::Url);
-                add_(spans, close, 1, Kind::Marker);
+                add_(spans, close, 1, Kind::LinkMarker);
                 result.links << Link{ i, close + 1 - i, i + 1, close - i - 1 };
                 set_literal(i, close + 1);
                 i = close + 1;
@@ -731,15 +735,15 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
             spans,
             link.frameStart,
             text_start - link.frameStart,
-            Kind::Marker);
+            Kind::LinkMarker);
         add_(spans, text_start, link.textEnd - text_start, Kind::LinkText);
-        add_(spans, link.textEnd, 2, Kind::Marker);
+        add_(spans, link.textEnd, 2, Kind::LinkMarker);
         add_(
             spans,
             link.textEnd + 2,
             link.destinationEnd - link.textEnd - 2,
             Kind::LinkUrl);
-        add_(spans, link.destinationEnd, 1, Kind::Marker);
+        add_(spans, link.destinationEnd, 1, Kind::LinkMarker);
 
         result.links << Link{ link.frameStart,
                               link.destinationEnd + 1 - link.frameStart,
@@ -931,19 +935,20 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
         return result;
     }
 
-    // Each block marker may be indented up to three spaces. Indented four or
-    // more, what follows is text
-    auto indent_end = [&](qsizetype at) {
-        auto spaces = Internal::spacesAt_(line, at);
-        return spaces > 3 ? -1 : at + spaces;
+    // Quote markers, list markers, and task boxes may follow any run of
+    // spaces and tabs, as a nested list's do, since a line alone can't show
+    // the item it's nested in. A rule or a heading may be indented up to three
+    // spaces; indented further, or with a tab, it is text
+    auto blanks_end = [&](qsizetype at) {
+        while (at < size && Internal::isSpaceOrTab_(line[at])) {
+            ++at;
+        }
+
+        return at;
     };
 
-    auto at = indent_end(0);
-
-    if (at < 0) {
-        Internal::parseInline_(line, 0, size, result);
-        return result;
-    }
+    qsizetype indent_start = 0;
+    auto at = blanks_end(0);
 
     // Quotes, nested to any depth, each `>` taking one space after it
     while (at < size && line[at] == u'>') {
@@ -955,30 +960,29 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
             ++at;
         }
 
-        auto next = indent_end(at);
-
-        if (next < 0) {
-            add_(result.spans, at, size - at, Kind::Quote);
-            Internal::parseInline_(line, at, size, result);
-            return result;
-        }
-
-        at = next;
+        indent_start = at;
+        at = blanks_end(at);
     }
 
     if (result.quote) {
-        add_(result.spans, at, size - at, Kind::Quote);
+        add_(result.spans, indent_start, size - indent_start, Kind::Quote);
     }
 
+    auto indent = at - indent_start;
+    auto block_marker =
+        indent <= 3 && Internal::spacesAt_(line, indent_start) == indent;
+
     // A rule before a list marker, since `- - -` and `* * *` are rules
-    if (Internal::isRule_(line, at)) {
+    if (block_marker && Internal::isRule_(line, at)) {
         add_(result.spans, at, size - at, Kind::Marker);
         return result;
     }
 
+    // A heading may follow a list marker
     if (auto length = Internal::listMarkerLength_(line, at); length > 0) {
         add_(result.spans, at, length, Kind::ListMarker);
         at += length;
+        block_marker = true;
 
         if (at < size && Internal::isSpaceOrTab_(line[at])) {
             ++at;
@@ -995,7 +999,7 @@ isSpellChecked(const Line& line, qsizetype start, qsizetype length)
 
     // A heading: one to six `#`, then a space, a tab, or the end of the line.
     // A closing run of `#`, after a space or alone, is a marker too
-    auto hashes = Internal::runLength_(line, at, size, u'#');
+    auto hashes = block_marker ? Internal::runLength_(line, at, size, u'#') : 0;
 
     if (hashes >= 1 && hashes <= 6 &&
         (at + hashes == size || Internal::isSpaceOrTab_(line[at + hashes]))) {

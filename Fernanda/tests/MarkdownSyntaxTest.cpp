@@ -69,6 +69,8 @@ private:
             return u"Highlight"_s;
         case Kind::Code:
             return u"Code"_s;
+        case Kind::LinkMarker:
+            return u"LinkMarker"_s;
         case Kind::LinkText:
             return u"LinkText"_s;
         case Kind::LinkUrl:
@@ -246,59 +248,59 @@ private slots:
         addRow_(
             "link",
             u"[text](https://a.b)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText text"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl https://a.b"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "image",
             u"![alt](p.png)"_s,
-            { u"Marker !["_s,
+            { u"LinkMarker !["_s,
               u"LinkText alt"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl p.png"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "image in link text",
             u"[![alt](src)](href)"_s,
-            { u"Marker ["_s,
-              u"Marker !["_s,
+            { u"LinkMarker ["_s,
+              u"LinkMarker !["_s,
               u"LinkText ![alt](src)"_s,
               u"LinkText alt"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl src"_s,
-              u"Marker )"_s,
-              u"Marker ]("_s,
+              u"LinkMarker )"_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl href"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "parentheses in a destination",
             u"[w](a_(b))"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText w"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl a_(b)"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "emphasis in link text",
             u"[*em* link](u)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"Marker *"_s,
               u"LinkText *em* link"_s,
               u"Emphasis em"_s,
               u"Marker *"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl u"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
@@ -306,22 +308,22 @@ private slots:
             u"*a [b](c_d_e) f*"_s,
             { u"Marker *"_s,
               u"Emphasis a [b](c_d_e) f"_s,
-              u"Marker ["_s,
+              u"LinkMarker ["_s,
               u"LinkText b"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl c_d_e"_s,
-              u"Marker )"_s,
+              u"LinkMarker )"_s,
               u"Marker *"_s },
             0);
 
         addRow_(
             "no emphasis across a link's frame",
             u"*a [b* c](d)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText b* c"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl d"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_("brackets alone", u"[not a link]"_s, {}, 0);
@@ -332,63 +334,65 @@ private slots:
         addRow_(
             "link in link text",
             u"[a [b](c) d](e)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText b"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl c"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "links nested three deep",
             u"[a [b [c](d)](e)](f)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText c"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl d"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "an unclosed bracket before a link",
             u"[a [b c](d)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText b c"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl d"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "brackets in link text",
             u"[a [b] c](d)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText a [b] c"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl d"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         // An image can hold a link in its text, and is still an image
         addRow_(
             "link in image text",
             u"![a [b](c)](d)"_s,
-            { u"Marker !["_s,
+            { u"LinkMarker !["_s,
               u"LinkText a [b](c)"_s,
-              u"Marker ["_s,
+              u"LinkMarker ["_s,
               u"LinkText b"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl c"_s,
-              u"Marker )"_s,
-              u"Marker ]("_s,
+              u"LinkMarker )"_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl d"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_(
             "angle-bracket link",
             u"see <https://x.y/a_b_c>"_s,
-            { u"Marker <"_s, u"Url https://x.y/a_b_c"_s, u"Marker >"_s },
+            { u"LinkMarker <"_s,
+              u"Url https://x.y/a_b_c"_s,
+              u"LinkMarker >"_s },
             0);
 
         addRow_("angle brackets in text", u"a < b > c"_s, {}, 0);
@@ -429,11 +433,11 @@ private slots:
         addRow_(
             "bare address as link text",
             u"[https://a.b](u)"_s,
-            { u"Marker ["_s,
+            { u"LinkMarker ["_s,
               u"LinkText https://a.b"_s,
-              u"Marker ]("_s,
+              u"LinkMarker ]("_s,
               u"LinkUrl u"_s,
-              u"Marker )"_s },
+              u"LinkMarker )"_s },
             0);
 
         addRow_("address inside a word", u"xhttps://a.b"_s, {}, 0);
@@ -569,6 +573,42 @@ private slots:
             { u"ListMarker -"_s, u"TaskBox [x]"_s },
             0);
 
+        // A nested item's marker follows its parent's indent, which a line
+        // alone can't show, so any run of spaces and tabs is taken
+        addRow_("item after a tab", u"\t* item"_s, { u"ListMarker *"_s }, 0);
+        addRow_(
+            "item after four spaces",
+            u"    * item"_s,
+            { u"ListMarker *"_s },
+            0);
+        addRow_(
+            "item after two tabs",
+            u"\t\t- item"_s,
+            { u"ListMarker -"_s },
+            0);
+        addRow_(
+            "nested task",
+            u"\t- [ ] task"_s,
+            { u"ListMarker -"_s, u"TaskBox [ ]"_s },
+            0);
+        addRow_(
+            "quote after four spaces",
+            u"    > quoted"_s,
+            { u"Marker >"_s, u"Quote quoted"_s },
+            0);
+        addRow_(
+            "item in a quote after four spaces",
+            u">     - item"_s,
+            { u"Marker >"_s, u"Quote     - item"_s, u"ListMarker -"_s },
+            0);
+        addRow_(
+            "heading in a nested item",
+            u"\t- # Head"_s,
+            { u"ListMarker -"_s, u"Marker #"_s, u"Heading # Head"_s },
+            1);
+        addRow_("heading after a tab", u"\t# Tab"_s, {}, 0);
+        addRow_("rule after four spaces", u"    ***"_s, {}, 0);
+
         addRow_("star rule", u"***"_s, { u"Marker ***"_s }, 0);
         addRow_("spaced dash rule", u"- - -"_s, { u"Marker - - -"_s }, 0);
         addRow_("underscore rule", u"___"_s, { u"Marker ___"_s }, 0);
@@ -645,14 +685,15 @@ private slots:
         QVERIFY(!MarkdownSyntax::parseLine(u"a `b` c"_s, Fence{}).codeBlock);
     }
 
-    // A quote marker alone makes a quoted line, and one indented four spaces
-    // or in a fence doesn't
+    // A quote marker alone makes a quoted line, indented by any spaces or
+    // tabs, and one after text or in a fence doesn't
     void aQuotedLineIsAQuote()
     {
         QVERIFY(MarkdownSyntax::parseLine(u"> a"_s, Fence{}).quote);
         QVERIFY(MarkdownSyntax::parseLine(u">"_s, Fence{}).quote);
         QVERIFY(MarkdownSyntax::parseLine(u"   > a"_s, Fence{}).quote);
-        QVERIFY(!MarkdownSyntax::parseLine(u"    > a"_s, Fence{}).quote);
+        QVERIFY(MarkdownSyntax::parseLine(u"    > a"_s, Fence{}).quote);
+        QVERIFY(MarkdownSyntax::parseLine(u"\t> a"_s, Fence{}).quote);
         QVERIFY(!MarkdownSyntax::parseLine(u"a > b"_s, Fence{}).quote);
         QVERIFY(!MarkdownSyntax::parseLine(u"> a"_s, BACKTICKS_3_).quote);
     }

@@ -74,7 +74,7 @@ Fernanda works the way Obsidian does wherever it can, so vaults, tabs, splits, G
 - **Your files come back exactly as they went in.** Line endings are kept as they were (Obsidian rewrites them to LF), along with byte order marks, no-break spaces, and other special characters
 - **A save that fails stops the window from closing,** so nothing is lost silently. Obsidian shows a notice and closes
 - **Bold and italic for the text font,** since a plain-text file has no emphasis of its own, and **a margin setting** in place of "Readable line length," with a switch to turn wrapping off
-- **Markdown's marks stay in view,** dimmed, as in Obsidian's Source mode, and styling can be switched off. Converting a file between plain text and Markdown is built in
+- **Markdown's marks stay in view,** faded, as in Obsidian's Source mode, and styling can be switched off. Converting a file between plain text and Markdown is built in
 - **Fountain screenplays are styled** as you write, with a font of their own. Obsidian needs a community plugin to open them
 - **Find has Match case and Whole word,** and its highlights stay while you edit
 - **Go to File lists every file** with nothing typed, the recent ones first

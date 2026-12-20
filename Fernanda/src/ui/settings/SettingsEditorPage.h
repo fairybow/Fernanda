@@ -137,6 +137,20 @@ private:
 
         setupMarkdown_();
         setupFountain_();
+
+        auto* opacity = new DisplaySlider(
+            VaultConfig::MIN_MARKUP_OPACITY,
+            VaultConfig::MAX_MARKUP_OPACITY,
+            config.markupOpacity(),
+            content());
+        connect(opacity, &DisplaySlider::valueChanged, this, [this](int value) {
+            vault()->setConfig(&VaultConfig::setMarkupOpacity, value);
+        });
+        addRow(
+            tr("Markup opacity"),
+            tr("How strongly Markdown's and Fountain's marks show, as a "
+               "percentage."),
+            opacity);
     }
 
     void setupMarkdown_()
@@ -159,8 +173,8 @@ private:
 
         auto accent = addSwitch(
             tr("Accent color"),
-            tr("Show headings, emphasis, quotes, code, and list markers in the "
-               "accent color."),
+            tr("Show headings, emphasis, quotes, code, list markers, and marks "
+               "in the accent color."),
             config.markdownAccentColor(),
             &VaultConfig::setMarkdownAccentColor);
 
@@ -182,7 +196,7 @@ private:
 
         auto accent = addSwitch(
             tr("Accent color"),
-            tr("Show scene headings and sections in the accent color."),
+            tr("Show scene headings, sections, and marks in the accent color."),
             config.fountainAccentColor(),
             &VaultConfig::setFountainAccentColor);
 

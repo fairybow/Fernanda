@@ -144,6 +144,13 @@ public:
     static constexpr bool DEFAULT_STYLE_FOUNTAIN = true;
     static constexpr bool DEFAULT_FOUNTAIN_ACCENT_COLOR = true;
 
+    // How strongly Markdown's and Fountain's marks show, as a percentage: faded
+    // to about what ghostwriter shows. The MIN/MAX bounds are the slider's
+    // range and clamp a hand-edited file on load
+    static constexpr int DEFAULT_MARKUP_OPACITY = 40;
+    static constexpr int MIN_MARKUP_OPACITY = 10;
+    static constexpr int MAX_MARKUP_OPACITY = 100;
+
     // The extension a new file is given (Vault::createUntitledFile, the file
     // switcher): .txt or .md. Plain text, as new files have always been
     static inline const QString DEFAULT_NEW_FILE_EXTENSION = u".txt"_s;
@@ -395,6 +402,12 @@ public:
     [[nodiscard]] bool fountainAccentColor() const
     {
         return fountainAccentColor_.value_or(DEFAULT_FOUNTAIN_ACCENT_COLOR);
+    }
+
+    // Percent
+    [[nodiscard]] int markupOpacity() const
+    {
+        return markupOpacity_.value_or(DEFAULT_MARKUP_OPACITY);
     }
 
     [[nodiscard]] bool typingHelpers() const
@@ -677,6 +690,16 @@ public:
         return setBool_(fountainAccentColor_, fountainAccentColor(), colored);
     }
 
+    [[nodiscard]] bool setMarkupOpacity(int percent)
+    {
+        return setInt_(
+            markupOpacity_,
+            markupOpacity(),
+            percent,
+            MIN_MARKUP_OPACITY,
+            MAX_MARKUP_OPACITY);
+    }
+
     [[nodiscard]] bool setTypingHelpers(bool enabled)
     {
         return setBool_(typingHelpers_, typingHelpers(), enabled);
@@ -887,6 +910,12 @@ public:
         readBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
         readBool_(settings, STYLE_FOUNTAIN_KEY_, styleFountain_);
         readBool_(settings, FOUNTAIN_ACCENT_COLOR_KEY_, fountainAccentColor_);
+        readInt_(
+            settings,
+            MARKUP_OPACITY_KEY_,
+            markupOpacity_,
+            MIN_MARKUP_OPACITY,
+            MAX_MARKUP_OPACITY);
         if (auto value = settings.value(NEW_FILE_EXTENSION_KEY_);
             value.isString() && isNewFileExtension_(value.toString())) {
             newFileExtension_ = value.toString();
@@ -1029,6 +1058,7 @@ public:
         writeBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
         writeBool_(settings, STYLE_FOUNTAIN_KEY_, styleFountain_);
         writeBool_(settings, FOUNTAIN_ACCENT_COLOR_KEY_, fountainAccentColor_);
+        writeInt_(settings, MARKUP_OPACITY_KEY_, markupOpacity_);
 
         if (!newFileExtension_.isEmpty()) {
             settings[NEW_FILE_EXTENSION_KEY_] = newFileExtension_;
@@ -1129,6 +1159,7 @@ private:
     static inline const QString STYLE_FOUNTAIN_KEY_ = u"styleFountain"_s;
     static inline const QString FOUNTAIN_ACCENT_COLOR_KEY_ =
         u"fountainAccentColor"_s;
+    static inline const QString MARKUP_OPACITY_KEY_ = u"markupOpacity"_s;
     static inline const QString NEW_FILE_EXTENSION_KEY_ = u"newFileExtension"_s;
     static inline const QString TYPING_HELPERS_KEY_ = u"typingHelpers"_s;
     static inline const QString AUTO_PAIRS_KEY_ = u"autoPairs"_s;
@@ -1184,6 +1215,7 @@ private:
     std::optional<bool> markdownAccentColor_{};
     std::optional<bool> styleFountain_{};
     std::optional<bool> fountainAccentColor_{};
+    std::optional<int> markupOpacity_{};
     QString newFileExtension_{};
     std::optional<bool> typingHelpers_{};
     std::optional<bool> autoPairs_{};

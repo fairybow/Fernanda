@@ -213,6 +213,13 @@ public:
         }
     }
 
+    void setMarkupOpacity(int percent)
+    {
+        if (highlighter_) {
+            highlighter_->setMarkupOpacity(percent);
+        }
+    }
+
     [[nodiscard]] bool lineNumbers() const noexcept { return lineNumbers_; }
 
     void setLineNumbers(bool shown)

@@ -67,11 +67,24 @@ private:
     [[nodiscard]] static QPalette palette_()
     {
         QPalette palette{};
-        palette.setColor(Fernanda::MARKUP_MARKER_ROLE, QColor(1, 2, 3));
+        palette.setColor(Fernanda::MARKUP_TEXT_ROLE, QColor(1, 2, 3));
         palette.setColor(Fernanda::MARKUP_ACCENT_ROLE, QColor(4, 5, 6));
         palette.setColor(Fernanda::MARKUP_LINK_ROLE, QColor(7, 8, 9));
         return palette;
     }
+
+    // The tests' markup opacity, and the colors it fades
+    static constexpr int OPACITY_ = 40;
+
+    [[nodiscard]] static QColor faded_(QColor color, int percent = OPACITY_)
+    {
+        color.setAlphaF(color.alphaF() * static_cast<float>(percent) / 100.0f);
+        return color;
+    }
+
+    [[nodiscard]] static QColor mark_() { return faded_(QColor(4, 5, 6)); }
+    [[nodiscard]] static QColor fadedText_() { return faded_(QColor(1, 2, 3)); }
+    [[nodiscard]] static QColor fadedLink_() { return faded_(QColor(7, 8, 9)); }
 
     static void setUpDocument_(QTextDocument& document, const QString& text)
     {
@@ -80,13 +93,15 @@ private:
     }
 
     // A highlighter on a document, owned by it as in the app, with the test's
-    // look, styling it as syntax. The pending first pass Qt schedules on
-    // attaching is let run, so what a test sees afterward is its own doing
+    // look and markup opacity, styling it as syntax. The pending first pass Qt
+    // schedules on attaching is let run, so what a test sees afterward is its
+    // own doing
     static TextHighlighter&
     attach_(QTextDocument& document, bool italic, Syntax_ syntax)
     {
         auto* highlighter = new TextHighlighter(&document);
         highlighter->setLook(font_(italic), palette_());
+        highlighter->setMarkupOpacity(OPACITY_);
         QCoreApplication::processEvents();
         highlighter->setSyntax(syntax);
 
@@ -189,7 +204,7 @@ private slots:
         QCOMPARE(
             marker.fontPointSize(),
             FONT_SIZE_ * Fernanda::MARKDOWN_HEADING_SCALES[1]);
-        QCOMPARE(marker.foreground().color(), QColor(1, 2, 3));
+        QCOMPARE(marker.foreground().color(), mark_());
     }
 
     void emphasisIsItalic()
@@ -202,9 +217,7 @@ private slots:
         QCOMPARE(
             formatAt_(document, 0, 4).foreground().color(),
             QColor(4, 5, 6));
-        QCOMPARE(
-            formatAt_(document, 0, 3).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 3).foreground().color(), mark_());
         QVERIFY(
             !formatAt_(document, 0, 0).hasProperty(QTextFormat::FontItalic));
     }
@@ -246,9 +259,7 @@ private slots:
         QCOMPARE(
             formatAt_(document, 0, 3).foreground().color(),
             QColor(4, 5, 6));
-        QCOMPARE(
-            formatAt_(document, 0, 2).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 2).foreground().color(), mark_());
     }
 
     // A fence's lines are muted, the code between them accented
@@ -258,15 +269,11 @@ private slots:
         setUpDocument_(document, u"```\nint\n```"_s);
         attach_(document, false, Syntax_::Markdown);
 
-        QCOMPARE(
-            formatAt_(document, 0, 0).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 0).foreground().color(), mark_());
         QCOMPARE(
             formatAt_(document, 1, 0).foreground().color(),
             QColor(4, 5, 6));
-        QCOMPARE(
-            formatAt_(document, 2, 0).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 2, 0).foreground().color(), mark_());
     }
 
     // Inline code's panel is painted by the editor, with rounded corners. A
@@ -292,9 +299,7 @@ private slots:
         QCOMPARE(
             formatAt_(document, 0, 2).foreground().color(),
             QColor(4, 5, 6));
-        QCOMPARE(
-            formatAt_(document, 0, 0).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 0).foreground().color(), mark_());
     }
 
     void aListMarkerIsBoldAndAccented()
@@ -323,7 +328,7 @@ private slots:
     }
 
     // A web address shown as itself is in the link color, bare or in angle
-    // brackets, and the brackets are muted. The accent doesn't change it
+    // brackets, its brackets too. The accent doesn't change it
     void aWebAddressIsInTheLinkColor()
     {
         QTextDocument document{};
@@ -338,9 +343,10 @@ private slots:
             QColor(7, 8, 9));
         QCOMPARE(
             formatAt_(document, 0, 14).foreground().color(),
-            QColor(1, 2, 3));
+            QColor(7, 8, 9));
     }
 
+    // A link's brackets and text in the link color, its destination faded
     void aLinksTextAndDestinationAreColoredApart()
     {
         QTextDocument document{};
@@ -348,11 +354,15 @@ private slots:
         attach_(document, false, Syntax_::Markdown);
 
         QCOMPARE(
+            formatAt_(document, 0, 0).foreground().color(),
+            QColor(7, 8, 9));
+        QCOMPARE(
             formatAt_(document, 0, 1).foreground().color(),
             QColor(7, 8, 9));
         QCOMPARE(
-            formatAt_(document, 0, 8).foreground().color(),
-            QColor(1, 2, 3));
+            formatAt_(document, 0, 5).foreground().color(),
+            QColor(7, 8, 9));
+        QCOMPARE(formatAt_(document, 0, 8).foreground().color(), fadedLink_());
     }
 
     void aFenceCarriesAcrossLines()
@@ -406,7 +416,7 @@ private slots:
     }
 
     // Without the accent, headings and emphasis take the text's color, and
-    // markers stay muted
+    // markers are the text's color, faded
     void withoutTheAccentOnlyMarkersAreColored()
     {
         QTextDocument document{};
@@ -419,13 +429,11 @@ private slots:
                      .hasProperty(QTextFormat::ForegroundBrush));
         QVERIFY(!formatAt_(document, 0, 9)
                      .hasProperty(QTextFormat::ForegroundBrush));
-        QCOMPARE(
-            formatAt_(document, 0, 0).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 0).foreground().color(), fadedText_());
     }
 
     // Without the accent, quotes and code take the text's color, and list
-    // markers and task boxes are muted like the other markers. List markers
+    // markers and task boxes are faded like the other markers. List markers
     // stay bold
     void withoutTheAccentListsAndTasksAreMuted()
     {
@@ -438,10 +446,8 @@ private slots:
         auto marker = formatAt_(document, 0, 0);
 
         QCOMPARE(marker.fontWeight(), int(QFont::Bold));
-        QCOMPARE(marker.foreground().color(), QColor(1, 2, 3));
-        QCOMPARE(
-            formatAt_(document, 0, 2).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(marker.foreground().color(), fadedText_());
+        QCOMPARE(formatAt_(document, 0, 2).foreground().color(), fadedText_());
         QVERIFY(!formatAt_(document, 1, 2)
                      .hasProperty(QTextFormat::ForegroundBrush));
         QVERIFY(!formatAt_(document, 1, 10)
@@ -561,6 +567,38 @@ private slots:
             FONT_SIZE_ * 2 * Fernanda::MARKDOWN_HEADING_SCALES[0]);
     }
 
+    // A new opacity restyles the marks, and leaves the rest as it was
+    void aNewOpacityRestylesTheMarks()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"# Title"_s);
+        auto& highlighter = attach_(document, false, Syntax_::Markdown);
+
+        highlighter.setMarkupOpacity(80);
+
+        QCOMPARE(
+            formatAt_(document, 0, 0).foreground().color(),
+            faded_(QColor(4, 5, 6), 80));
+        QCOMPARE(
+            formatAt_(document, 0, 2).foreground().color(),
+            QColor(4, 5, 6));
+    }
+
+    // A nested list's markers are styled, by tabs or by four spaces
+    void aNestedListsMarkersAreAccented()
+    {
+        QTextDocument document{};
+        setUpDocument_(document, u"- a\n\t- b\n        - c"_s);
+        attach_(document, false, Syntax_::Markdown);
+
+        QCOMPARE(
+            formatAt_(document, 1, 1).foreground().color(),
+            QColor(4, 5, 6));
+        QCOMPARE(
+            formatAt_(document, 2, 8).foreground().color(),
+            QColor(4, 5, 6));
+    }
+
     // --- Never an edit ------------------------------------------------------
 
     // Fountain
@@ -577,6 +615,7 @@ private slots:
         QCOMPARE(heading.foreground().color(), QColor(4, 5, 6));
     }
 
+    // Its marks the accent, faded, as Markdown's are
     void aSectionIsBoldAndAccentedAndItsMarksMuted()
     {
         QTextDocument document{};
@@ -587,9 +626,7 @@ private slots:
         QCOMPARE(
             formatAt_(document, 0, 3).foreground().color(),
             QColor(4, 5, 6));
-        QCOMPARE(
-            formatAt_(document, 0, 0).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 0).foreground().color(), mark_());
     }
 
     void aCueIsBoldAndItsExtensionMuted()
@@ -602,9 +639,7 @@ private slots:
 
         QCOMPARE(name.fontWeight(), int(QFont::Bold));
         QVERIFY(!name.hasProperty(QTextFormat::ForegroundBrush));
-        QCOMPARE(
-            formatAt_(document, 1, 5).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 1, 5).foreground().color(), fadedText_());
     }
 
     void aParentheticalIsMuted()
@@ -613,9 +648,7 @@ private slots:
         setUpDocument_(document, u"\nBOB\n(beat)\nHi."_s);
         attach_(document, false, Syntax_::Fountain);
 
-        QCOMPARE(
-            formatAt_(document, 2, 1).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 2, 1).foreground().color(), fadedText_());
         QVERIFY(formatAt_(document, 3, 0).isEmpty());
     }
 
@@ -629,7 +662,7 @@ private slots:
         auto transition = formatAt_(document, 2, 0);
 
         QCOMPARE(transition.fontWeight(), int(QFont::Bold));
-        QCOMPARE(transition.foreground().color(), QColor(1, 2, 3));
+        QCOMPARE(transition.foreground().color(), fadedText_());
     }
 
     // Lyrics flip the slant, as emphasis does
@@ -661,9 +694,7 @@ private slots:
         QVERIFY(formatAt_(document, 0, 13).fontUnderline());
         QVERIFY(!formatAt_(document, 0, 3)
                      .hasProperty(QTextFormat::ForegroundBrush));
-        QCOMPARE(
-            formatAt_(document, 0, 2).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 2).foreground().color(), mark_());
     }
 
     // Neither is printed
@@ -673,26 +704,24 @@ private slots:
         setUpDocument_(document, u"a [[n]] b /* c */"_s);
         attach_(document, false, Syntax_::Fountain);
 
-        QCOMPARE(
-            formatAt_(document, 0, 4).foreground().color(),
-            QColor(1, 2, 3));
-        QCOMPARE(
-            formatAt_(document, 0, 13).foreground().color(),
-            QColor(1, 2, 3));
+        QCOMPARE(formatAt_(document, 0, 4).foreground().color(), fadedText_());
+        QCOMPARE(formatAt_(document, 0, 13).foreground().color(), fadedText_());
         QVERIFY(formatAt_(document, 0, 8).isEmpty());
     }
 
+    // And its marks the text's color, faded
     void withoutTheAccentASceneHeadingIsOnlyBold()
     {
         QTextDocument document{};
-        setUpDocument_(document, u"INT. HOUSE - DAY"_s);
+        setUpDocument_(document, u".INT. HOUSE - DAY"_s);
         auto& highlighter = attach_(document, false, Syntax_::Fountain);
 
         highlighter.setAccentColor(false);
 
-        auto heading = formatAt_(document, 0, 5);
+        auto heading = formatAt_(document, 0, 6);
         QCOMPARE(heading.fontWeight(), int(QFont::Bold));
         QVERIFY(!heading.hasProperty(QTextFormat::ForegroundBrush));
+        QCOMPARE(formatAt_(document, 0, 0).foreground().color(), fadedText_());
     }
 
     // The line after a name decides whether it's a cue, and Qt restyles only

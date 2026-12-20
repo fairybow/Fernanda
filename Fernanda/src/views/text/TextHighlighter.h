@@ -81,10 +81,13 @@ public:
 // dialogue under a name makes the name a cue, as the spec has it.
 //
 // The formats are built from the editor's font and palette (setLook), which the
-// editor passes on whenever either changes. Markdown's larger headings and the
-// accent color can each be turned off; marks are muted either way. Colors come
-// from the palette's Active group: following the window's activation would mean
-// styling the whole document again each time it changed.
+// editor passes on whenever either changes. Marks are in the accent color, or
+// the text's color with the accent off, faded to the markup opacity
+// (setMarkupOpacity); a Markdown link's destination is its color faded, and
+// what Fountain mutes is the text's color faded. Markdown's larger headings and
+// the accent color can each be turned off. Colors come from the palette's
+// Active group: following the window's activation would mean styling the whole
+// document again each time it changed.
 //
 // Each block's parsed line is kept on the block (markdownLineOf,
 // fountainLineOf), as Qt Creator's editors keep their per-line syntax, so the
@@ -179,11 +182,11 @@ public:
         }
     }
 
-    // What the syntax accents, in the accent color: in Markdown, list markers,
-    // headings, quoted text, emphasized text, and code, with task boxes in the
-    // link color; in Fountain, scene headings and sections. Off, all of them
-    // in the text's own color, with Markdown's list markers and task boxes
-    // muted
+    // What the syntax accents, in the accent color: its marks, faded; in
+    // Markdown, list markers, headings, quoted text, emphasized text, and code,
+    // with task boxes in the link color; in Fountain, scene headings and
+    // sections. Off, all of them in the text's own color, with marks and
+    // Markdown's list markers and task boxes faded
     void setAccentColor(bool colored)
     {
         if (colored == accentColor_) {
@@ -191,6 +194,20 @@ public:
         }
 
         accentColor_ = colored;
+        restyle_();
+    }
+
+    // How strongly faded markup shows, as a percentage of its color's own
+    // opacity. Full until set
+    void setMarkupOpacity(int percent)
+    {
+        percent = qBound(0, percent, 100);
+
+        if (percent == markupOpacity_) {
+            return;
+        }
+
+        markupOpacity_ = percent;
         restyle_();
     }
 
@@ -217,6 +234,7 @@ private:
     Syntax syntax_ = Syntax::Plain;
     bool largeHeadings_ = true;
     bool accentColor_ = true;
+    int markupOpacity_ = 100;
     QFont font_{};
     QPalette palette_{};
 
@@ -228,10 +246,20 @@ private:
         }
     }
 
-    // The color of a syntax's marks, Markdown's and Fountain's alike
+    // A palette color faded to the markup opacity
+    [[nodiscard]] QColor faded_(QPalette::ColorRole role) const
+    {
+        auto color = palette_.color(QPalette::Active, role);
+        color.setAlphaF(
+            color.alphaF() * static_cast<float>(markupOpacity_) / 100.0f);
+        return color;
+    }
+
+    // The color of a syntax's marks, Markdown's and Fountain's alike: the
+    // accent, faded, or the text's color, faded, with the accent off
     [[nodiscard]] QColor markColor_() const
     {
-        return palette_.color(QPalette::Active, MARKUP_MARKER_ROLE);
+        return faded_(accentColor_ ? MARKUP_ACCENT_ROLE : MARKUP_TEXT_ROLE);
     }
 
     // Sets a format on each run of characters in the same kinds, given every
@@ -348,11 +376,11 @@ private:
 
     // A Markdown format for characters in every kind in kinds. Size, weight,
     // slant, and face add up from each kind. The color is one kind's, first
-    // match: muted for markers and a link's destination; the link color for a
-    // link's text, a web address, and a task box; the accent for the other
-    // accented kinds. With the accent off, list markers and task boxes are
-    // muted too. Emphasis flips the font's slant, so in an italic font it reads
-    // upright, as in print
+    // match: the mark color for marks, and with the accent off for list markers
+    // and task boxes too; the link color faded for a link's destination; the
+    // link color for a link's brackets and text, a web address, and a task box;
+    // the accent for the other accented kinds. Emphasis flips the font's slant,
+    // so in an italic font it reads upright, as in print
     [[nodiscard]] QTextCharFormat
     markdownFormatFor_(int kinds, int headingLevel) const
     {
@@ -410,14 +438,17 @@ private:
             accented = true;
         }
 
-        auto muted =
-            has(Kind::Marker) || has(Kind::LinkUrl) ||
+        auto marked =
+            has(Kind::Marker) ||
             (!accentColor_ && (has(Kind::ListMarker) || has(Kind::TaskBox)));
 
-        if (muted) {
+        if (marked) {
             format.setForeground(markColor_());
+        } else if (has(Kind::LinkUrl)) {
+            format.setForeground(faded_(MARKUP_LINK_ROLE));
         } else if (
-            has(Kind::LinkText) || has(Kind::Url) || has(Kind::TaskBox)) {
+            has(Kind::LinkMarker) || has(Kind::LinkText) || has(Kind::Url) ||
+            has(Kind::TaskBox)) {
             format.setForeground(
                 palette_.color(QPalette::Active, MARKUP_LINK_ROLE));
         } else if (accentColor_ && accented) {
@@ -430,10 +461,10 @@ private:
 
     // A Fountain format for characters in every kind in kinds. Scene headings
     // and sections are bold and accented, cues bold, transitions bold and
-    // muted. What isn't printed (notes, boneyard, synopses) is muted, as are
-    // marks, scene numbers, a cue's extension, parentheticals, and title page
-    // keys. Lyrics and emphasis each flip the font's slant, as Markdown's
-    // emphasis does
+    // muted. Marks are in the mark color. What isn't printed (notes, boneyard,
+    // synopses) is muted, the text's color faded, as are scene numbers, a cue's
+    // extension, parentheticals, and title page keys. Lyrics and emphasis each
+    // flip the font's slant, as Markdown's emphasis does
     [[nodiscard]] QTextCharFormat fountainFormatFor_(int kinds) const
     {
         using FountainSyntax::Kind;
@@ -458,14 +489,15 @@ private:
             format.setFontUnderline(true);
         }
 
-        auto muted = has(Kind::Marker) || has(Kind::SceneNumber) ||
-                     has(Kind::Extension) || has(Kind::Parenthetical) ||
-                     has(Kind::Transition) || has(Kind::Synopsis) ||
-                     has(Kind::TitleKey) || has(Kind::Note) ||
-                     has(Kind::Boneyard);
+        auto muted = has(Kind::SceneNumber) || has(Kind::Extension) ||
+                     has(Kind::Parenthetical) || has(Kind::Transition) ||
+                     has(Kind::Synopsis) || has(Kind::TitleKey) ||
+                     has(Kind::Note) || has(Kind::Boneyard);
 
-        if (muted) {
+        if (has(Kind::Marker)) {
             format.setForeground(markColor_());
+        } else if (muted) {
+            format.setForeground(faded_(MARKUP_TEXT_ROLE));
         } else if (
             accentColor_ && (has(Kind::SceneHeading) || has(Kind::Section))) {
             format.setForeground(

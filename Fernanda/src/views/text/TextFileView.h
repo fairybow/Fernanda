@@ -159,6 +159,7 @@ public:
         markdownAccentColor_ = config.markdownAccentColor();
         styleFountain_ = config.styleFountain();
         fountainAccentColor_ = config.fountainAccentColor();
+        markupOpacity_ = config.markupOpacity();
         applyFontAndStyle_();
 
         editor_->setLineNumbers(config.lineNumbers());
@@ -354,11 +355,13 @@ private:
     // accent color, kept to weigh against the file's extension again when the
     // file is renamed (syntaxFor_). Off until applyConfig gives the vault's, so
     // the file is styled once, in the vault's font, rather than first in the
-    // editor's default font and again in the vault's
+    // editor's default font and again in the vault's. The markup opacity is
+    // shared by both syntaxes
     bool styleMarkdown_ = false;
     bool markdownAccentColor_ = false;
     bool styleFountain_ = false;
     bool fountainAccentColor_ = false;
+    int markupOpacity_ = VaultConfig::DEFAULT_MARKUP_OPACITY;
 
     // What the find bar's term matches in this view's document, in order.
     // Empty while the bar is closed. "Closed" is isHidden, the bar's own
@@ -438,9 +441,9 @@ private:
     // The file's font and styling, by its extension (fontFor_, syntaxFor_). A
     // Markdown or Fountain file is shown in its type's font whether or not it's
     // styled. When the syntax changes, styling goes off first, then the accent
-    // color and the font change, then the new syntax comes on, so the document
-    // is styled at most once, in the font it's shown in. A syntax that stays
-    // restyles only for what changed.
+    // color, the markup opacity, and the font change, then the new syntax comes
+    // on, so the document is styled at most once, in the font it's shown in. A
+    // syntax that stays restyles only for what changed.
     //
     // The font is set on the editor widget rather than the document:
     // QPlainTextEdit copies its widget font into its document's default font on
@@ -459,6 +462,7 @@ private:
         editor_->setAccentColor(
             syntax == TextHighlighter::Syntax::Fountain ? fountainAccentColor_
                                                         : markdownAccentColor_);
+        editor_->setMarkupOpacity(markupOpacity_);
         editor_->setFont(fontFor_(path));
         editor_->setSyntax(syntax);
     }

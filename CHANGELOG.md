@@ -130,20 +130,21 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
-**Markdown, styled as you write.** `.md` and `.markdown` files now show their formatting in place, much as ghostwriter does. The marks stay where you typed them, dimmed, so nothing moves as the cursor passes, and the file is written back exactly as it was.
+**Markdown, styled as you write.** `.md` and `.markdown` files now show their formatting in place, much as ghostwriter does. The marks stay where you typed them, faded in the accent color, so nothing moves as the cursor passes, and the file is written back exactly as it was.
 
 - Headings are bold, larger by level, and in the accent color
 - Emphasis is italic and strong text bold, both in the accent color. In an italic font, emphasis is upright, as in print
 - Code, inline or in a fenced block, is in mononoki and the accent color, on a rounded panel, and nothing inside it is styled
 - Quotes are in the accent color on a panel of their own, list markers are bold and in the accent color, and task boxes are in the link color
-- Links show their text in the link color and their address dimmed, and bare web addresses are in the link color too. `~~strikethrough~~` and Obsidian's `==highlight==` are styled, and quote marks and rules are dimmed
+- Links show their brackets and text in the link color and their address faded, and bare web addresses are in the link color too. `~~strikethrough~~` and Obsidian's `==highlight==` are styled, and quote marks and rules are faded
+- Nested list items are styled, indented by tabs or spaces
 - Spelling isn't checked in code, in a link's address, or in a bare web address
-- **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it
+- **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it, and a **Markup opacity** slider for how strongly the marks show
 - Each line is styled on its own, so emphasis or a link that runs across a line break is left as typed, and only `#` headings are styled
 
 **Fountain, styled as you write.** `.fountain` screenplays are styled in place the same way, by Fountain 1.1's rules, and shown in Courier Prime.
 
-- Scene headings and sections are bold and in the accent color, character cues and transitions bold, and lyrics italic. Scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed with the marks
+- Scene headings and sections are bold and in the accent color, character cues and transitions bold, and lyrics italic. The marks are faded in the accent color, and scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed
 - `*italic*`, `**bold**`, and `_underline_` are styled within a line
 - Spelling isn't checked in a scene heading's prefix, a scene number, or a character's name
 - **Settings → Editor** has a **Style Fountain** switch for each vault, with **Accent color** beneath it, and **Settings → Appearance** a Fountain font, or **Use the text font for Fountain**

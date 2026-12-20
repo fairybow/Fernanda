@@ -89,19 +89,20 @@ inline constexpr qreal MISSPELLING_AMPLITUDE = 1.0;
 inline constexpr qreal MISSPELLING_HALF_PERIOD = 2.0;
 inline constexpr qreal MISSPELLING_GAP = 2.0;
 
-// Markdown and Fountain styled in place (TextHighlighter). MARKUP_MARKER_ROLE
-// mutes the syntax characters (`#`, `*`, a link's brackets and destination, a
-// Fountain cue's `@`), as the line numbers are muted. MARKUP_ACCENT_ROLE colors
-// what each syntax accents: in Markdown, list markers, headings, quoted text,
-// emphasized text, and code; in Fountain, scene headings and sections.
-// MARKUP_LINK_ROLE colors a Markdown link's text and a task's box.
+// Markdown and Fountain styled in place (TextHighlighter). MARKUP_ACCENT_ROLE
+// colors what each syntax accents (in Markdown, list markers, headings, quoted
+// text, emphasized text, and code; in Fountain, scene headings and sections)
+// and its marks (`#`, `*`, a Fountain cue's `@`), faded. MARKUP_TEXT_ROLE is
+// what's faded in its place with the accent off, and for what Fountain mutes.
+// MARKUP_LINK_ROLE colors a Markdown link's brackets and text and a task's box,
+// and its destination faded.
 //
 // The rest are Markdown's. HIGHLIGHT_COLOR is behind ==highlighted== text: a
 // fixed, translucent yellow, since no palette role means "marker pen" and this
 // reads on a light or a dark page. HEADING_SCALES sizes headings of levels 1 to
 // 6 against the text's font size. CODE_FONT_FAMILY is the face for code, one of
 // the bundled fonts (BundledFonts::families)
-inline constexpr auto MARKUP_MARKER_ROLE = QPalette::PlaceholderText;
+inline constexpr auto MARKUP_TEXT_ROLE = QPalette::Text;
 inline constexpr auto MARKUP_ACCENT_ROLE = QPalette::Accent;
 inline constexpr auto MARKUP_LINK_ROLE = QPalette::Link;
 inline constexpr auto MARKDOWN_HIGHLIGHT_COLOR = QColor(255, 200, 0, 80);

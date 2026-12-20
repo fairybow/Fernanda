@@ -247,21 +247,21 @@ Plain text. Markdown files and Fountain screenplays are styled as you write, wit
 
 ## Markdown
 
-`.md` and `.markdown` files are styled in place, as ghostwriter does, while you write. The marks stay where you typed them, dimmed, so nothing moves as the cursor goes by. The file stays plain text, and is written back exactly as it was.
+`.md` and `.markdown` files are styled in place, as ghostwriter does, while you write. The marks stay where you typed them, faded in the accent color, so nothing moves as the cursor goes by. The file stays plain text, and is written back exactly as it was.
 
-- Headings (`#` to `######`) are bold, larger by level, and in the accent color, with their `#`s dimmed
+- Headings (`#` to `######`) are bold, larger by level, and in the accent color, with their `#`s faded
 - `*emphasis*` and `_emphasis_` are italic, `**strong**` and `__strong__` bold, and both in the accent color. In an italic font, emphasis is upright, as in print
 - `~~strikethrough~~` is struck through, and `==highlight==` has a yellow marker behind it, as in Obsidian
 - Code, inline between backticks or in a fenced block (```` ``` ```` or `~~~`), is in mononoki and the accent color, on a rounded panel. Inline code's panel takes in its backticks. Nothing inside code is styled
-- A quote's text is in the accent color, and its lines share a rounded panel, as a fenced block's do. The `>` marks are dimmed
-- List markers (`-`, `*`, `+`, `1.`) are bold and in the accent color, and task boxes (`[ ]`, `[x]`) in the link color. Rules (`***`, `---`) are dimmed
-- A link or image's text is in the link color, and its address, in `(...)` or `<...>`, is dimmed like a mark. A bare web address (`https://…`, `www.…`) is in the link color too
+- A quote's text is in the accent color, and its lines share a rounded panel, as a fenced block's do. The `>` marks are faded
+- List markers (`-`, `*`, `+`, `1.`) are bold and in the accent color, and task boxes (`[ ]`, `[x]`) in the link color. A nested item's are styled after any indent, by tabs or spaces, as are quote marks. Rules (`***`, `---`) are faded
+- A link or image's brackets and text are in the link color, and its address, in `(...)`, is the link color faded. A web address in `<...>`, brackets included, or bare (`https://…`, `www.…`) is in the link color too
 - Emphasis follows CommonMark's rules: `snake_case` stays as typed, as do stars with spaces on both sides
 - Spelling isn't checked in code, in a link's address, or in a bare web address
-- **Settings → Editor → Style Markdown** turns styling off for the vault, leaving Markdown files plain. **Large headings** and **Accent color** turn off the larger sizes and the color; with the color off, list markers and task boxes are dimmed like the other marks
+- **Settings → Editor → Style Markdown** turns styling off for the vault, leaving Markdown files plain. **Large headings** and **Accent color** turn off the larger sizes and the color; with the color off, the marks are the text's color, faded, and list markers and task boxes are faded like them. **Markup opacity** sets how strongly the marks show, 40% unless changed, for Markdown and Fountain alike
 - Markdown files are shown in their own font (see [Editor](#editor)), styled or not
 - **Convert to Markdown** and **Convert to plain text**, in a file tree's right-click menu, change a file between `.txt` and `.md` (a `.markdown` file becomes `.txt`). The text is untouched, open tabs stay open and restyle, and undo is kept. A conversion is refused if a file of the new name is already there
-- Each line is styled on its own: emphasis, code, and links that run across a line break aren't styled, and neither are headings made by underlining a line with `===` or `---` (a `---` line is styled as a rule). Tables, footnotes, HTML, math, reference links, and indented code blocks are left as typed
+- Each line is styled on its own: emphasis, code, and links that run across a line break aren't styled, and neither are headings made by underlining a line with `===` or `---` (a `---` line is styled as a rule). Tables, footnotes, HTML, math, reference links, and indented code blocks are left as typed, though a line of indented code that starts with `- ` shows a list marker
 
 ### Links
 
@@ -277,18 +277,18 @@ Links are followed in styled Markdown.
 
 ## Fountain
 
-`.fountain` files are styled in place by Fountain 1.1's rules (fountain.io), as Markdown files are: the marks stay where you typed them, dimmed, and the file is written back exactly as it was.
+`.fountain` files are styled in place by Fountain 1.1's rules (fountain.io), as Markdown files are: the marks stay where you typed them, faded in the accent color, and the file is written back exactly as it was.
 
 - Scene headings are bold and in the accent color: a line starting with `INT`, `EXT`, `EST`, `INT./EXT`, `INT/EXT`, or `I/E`, in any case, with a blank line before and after, or any line forced with a leading `.` (`.FLASHBACK`). A scene number at the end (`#12A#`) is dimmed
-- Sections (`#`, `##`, and so on) are bold and in the accent color too, with their `#`s dimmed. Synopses (`= ...`) are dimmed
-- A character cue is bold: a line in capitals, with at least one letter, after a blank line and with text right below it, or any line forced with `@` (`@McCLANE`). Its extension (`(V.O.)`, `(cont'd)`) and a dual dialogue `^` are dimmed
+- Sections (`#`, `##`, and so on) are bold and in the accent color too, with their `#`s faded. Synopses (`= ...`) are dimmed
+- A character cue is bold: a line in capitals, with at least one letter, after a blank line and with text right below it, or any line forced with `@` (`@McCLANE`). Its extension (`(V.O.)`, `(cont'd)`) is dimmed, and a dual dialogue `^` faded
 - Dialogue runs from a cue to the next blank line. Parentheticals in it are dimmed, and lyrics (`~`) are italic, in dialogue or out
-- Transitions are bold and dimmed: a line in capitals ending in `TO:`, with a blank line before and after, or any line forced with `>`. `>Centered<` text has its marks dimmed, as do page breaks (`===`) and forced action (`!`)
+- Transitions are bold and dimmed: a line in capitals ending in `TO:`, with a blank line before and after, or any line forced with `>`. `>Centered<` text has its marks faded, as do page breaks (`===`) and forced action (`!`)
 - `*italic*`, `**bold**`, `***bold italic***`, and `_underline_` are styled within a line, as the spec has it. A backslash escapes a mark. In an italic font, italic is upright, as in print
 - Notes (`[[...]]`) and boneyard (`/* ... */`) are dimmed, and can run across lines. A blank line ends a note left open; a boneyard runs until it's closed
 - The title page is the `Key: value` lines at the very start, up to the first blank line, with their keys dimmed. As the spec says, any key counts, so a script whose first line is `FADE IN:` opens with a title page, even after blank lines. A script without a title page starts with a line that has no colon
 - Spelling isn't checked in a scene heading's prefix, a scene number, or a cue's name and extension
-- **Settings → Editor → Style Fountain** turns styling off for the vault, leaving Fountain files plain. **Accent color** turns off the color of scene headings and sections
+- **Settings → Editor → Style Fountain** turns styling off for the vault, leaving Fountain files plain. **Accent color** turns off the color of scene headings, sections, and marks, which are then the text's color, faded. What's dimmed is the text's color, faded to the same **Markup opacity** as the marks
 - Fountain files are shown in their own font, Courier Prime by default (see [Editor](#editor)), styled or not
 - Whether a line is a scene heading, a transition, or a cue depends on the lines around it, so typing on the line below, or clearing it, can restyle the line above
 - Fountain files aren't offered as a new-file type, and there's no conversion to or from them. Name a file `.fountain` to make one, or rename one to change it
@@ -483,7 +483,7 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and apply as you change them, apart from General's, which belong to Fernanda as a whole.
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
-- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
+- **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), markup opacity, new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
 - **Appearance**: text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS)
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
@@ -570,7 +570,7 @@ The menu bar is hidden until shown, and each vault remembers whether it shows. E
 Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it differs:
 
 - **Plain text first.** `.txt` is the default type (Obsidian doesn't open it), unless a vault makes new files Markdown. Markdown's own links are followed, but there are no wikilinks, backlinks, tags, or metadata, and renaming a file leaves links to it as written
-- **Markdown's marks are always in view.** Obsidian's Live Preview hides them away from the cursor; Fernanda styles Markdown as Obsidian's Source mode does, with the marks dimmed. There is no reading view
+- **Markdown's marks are always in view.** Obsidian's Live Preview hides them away from the cursor; Fernanda styles Markdown as Obsidian's Source mode does, with the marks faded. There is no reading view
 - **Markdown styling can be turned off,** and its larger headings and accent color each have a switch. Obsidian always styles Markdown, even in Source mode, and takes sizes and colors from its theme
 - **Converting between plain text and Markdown is built in.** Obsidian opens Markdown only; its community plugin Plain Text Editor adds the same conversion
 - **Fountain screenplays are styled.** Obsidian doesn't open `.fountain` files; community plugins such as Fountain add them

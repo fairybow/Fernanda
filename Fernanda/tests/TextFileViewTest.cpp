@@ -14,6 +14,7 @@
  */
 
 #include <QByteArray>
+#include <QColor>
 #include <QFont>
 #include <QObject>
 #include <QSignalSpy>
@@ -95,6 +96,22 @@ private:
         }
 
         return false;
+    }
+
+    // The first line's color at position, or an invalid one
+    [[nodiscard]] static QColor
+    foregroundAt_(const TextFileView& view, int position)
+    {
+        auto block = view.findChild<TextEditor*>()->document()->firstBlock();
+
+        for (const auto& range : block.layout()->formats()) {
+            if (position >= range.start &&
+                position < range.start + range.length) {
+                return range.format.foreground().color();
+            }
+        }
+
+        return {};
     }
 
     [[nodiscard]] static QFont font_(const TextFileView& view)
@@ -288,6 +305,21 @@ private slots:
 
         model.renameTo(key_("a.fountain"));
         QVERIFY(!isColoredAt_(view, 3));
+    }
+
+    // The vault's markup opacity fades the marks
+    void theMarkupOpacityReachesTheMarks()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
+        TextFileView view(&model);
+
+        VaultConfig config{};
+        QVERIFY(config.setMarkupOpacity(50));
+        view.applyConfig(config);
+        type_(view, u"# A heading"_s);
+
+        QCOMPARE(qRound(foregroundAt_(view, 0).alphaF() * 100), 50);
+        QCOMPARE(qRound(foregroundAt_(view, 3).alphaF() * 100), 100);
     }
 
     // The path freed of its title and percent-encoding, with whether a new
