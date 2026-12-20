@@ -5,6 +5,7 @@
         <file alias="licenses/en_US">dictionaries/en_US_LICENSE</file>
         <file alias="licenses/Fernanda">../../LICENSE</file>
         <file alias="licenses/Hunspell">../submodules/hunspell/license.hunspell</file>
+        <file alias="licenses/Lato">fonts/lato/LICENSE</file>
         <file alias="licenses/LGPL2.1">../submodules/hunspell/COPYING.LESSER</file>
         <file alias="licenses/Literata">fonts/literata/LICENSE</file>
         <file alias="licenses/Lucide">lucide/LICENSE</file>

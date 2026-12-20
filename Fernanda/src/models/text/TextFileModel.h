@@ -216,8 +216,9 @@ private:
 
     // The FIRST line break decides. A mixed-ending file is therefore saved
     // uniformly in its first break's style — a normalization confined to files
-    // already inconsistent. No break at all (every new file from createFile,
-    // which starts empty) means LF, matching Obsidian's default
+    // already inconsistent. No break at all (every new file from
+    // createUntitledFile, which starts empty) means LF, matching Obsidian's
+    // default
     static LineEnding_ detectLineEnding_(const QByteArray& data)
     {
         auto first_lf = data.indexOf('\n');

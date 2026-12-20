@@ -34,7 +34,7 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 - The Linux AppImage doesn't start on Ubuntu 22.04, Debian 12, Linux Mint 21, or other distros of that age. It runs on Ubuntu 24.04, Debian 13, Fedora 38 and later, and Arch
 - The Spanish translation is an unreviewed draft
 - On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
-- Web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked
+- Web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked. With **Style Markdown** on, a Markdown file's links, web addresses, and code aren't checked
 - Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Pop-out windows can reopen behind their vault window
 - Closing all windows at once from the Windows taskbar reopens only one vault on the next launch
@@ -126,11 +126,41 @@ git push origin v0.0.0-beta.0
 
 <a id="releases"></a>
 
-# 0.31.0-beta.0 (Title) - tag v0.31.0-beta.0
+# 0.31.0-beta.0 (Markdown/Fountain Styling) - tag v0.31.0-beta.0
 
 ## What's New?
 
-- ...
+**Markdown, styled as you write.** `.md` and `.markdown` files now show their formatting in place, much as ghostwriter does. The marks stay where you typed them, faded in the accent color, so nothing moves as the cursor passes, and the file is written back exactly as it was.
+
+- Headings are bold, larger by level, and in the accent color
+- Emphasis is italic and strong text bold, both in the accent color. In an italic font, emphasis is upright, as in print
+- Code, inline or in a fenced block, is in mononoki and the accent color, on a rounded panel, and nothing inside it is styled
+- Quotes are in the accent color on a panel of their own, list markers are bold and in the accent color, and task boxes are in the link color
+- Links show their brackets and text in the link color and their address faded, and bare web addresses are in the link color too. `~~strikethrough~~` and Obsidian's `==highlight==` are styled, and quote marks and rules are faded
+- Nested list items are styled, indented by tabs or spaces
+- Spelling isn't checked in code, in a link's address, or in a bare web address
+- **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it, and a **Markup opacity** slider for how strongly the marks show
+- Each line is styled on its own, so emphasis or a link that runs across a line break is left as typed, and only `#` headings are styled
+
+**Fountain, styled as you write.** `.fountain` screenplays are styled in place the same way, by Fountain 1.1's rules, and shown in Courier Prime.
+
+- Scene headings and sections are bold and in the accent color, character cues and transitions bold, and lyrics italic. The marks are faded in the accent color, and scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed
+- `*italic*`, `**bold**`, and `_underline_` are styled within a line
+- Spelling isn't checked in a scene heading's prefix, a scene number, or a character's name
+- **Settings → Editor** has a **Style Fountain** switch for each vault, with **Accent color** beneath it, and **Settings → Appearance** a Fountain font, or **Use the text font for Fountain**
+- As the spec has it, `Key: value` lines at the very start are a title page, so a script that opens with `FADE IN:` starts with one
+
+**Following links.** Ctrl+click a link in a Markdown file to follow it (Cmd+click on macOS), with Shift for a new tab, or right-click it for **Open link** and **Copy link address**. Web addresses open in your browser, `#heading` links move to the heading, and links to files open them in the same tab, so the back arrow returns you to the link. A link without an extension finds the file of that name, as Obsidian does.
+
+**Markdown as the type for new files.** **Settings → Editor → New files** makes a vault's new files Markdown instead of plain text, from the file tree, Ctrl+N, and Go to File. The file tree then leaves `.md` files unlabeled and labels `.txt` files instead.
+
+**A font for Markdown.** Markdown files now have a font of their own, Lato by default, set under **Settings → Appearance**, or turned off with **Use the text font for Markdown**. Literata stays the text font.
+
+**Font size from the mouse wheel.** Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the vault's font size a point at a time. Ctrl+0 sets it back to 12.
+
+**Converting between plain text and Markdown.** Right-click a `.txt` file in a file tree for **Convert to Markdown**, or a Markdown file for **Convert to plain text**. The file is renamed to the other extension and its text is untouched: open tabs stay open, restyle, and keep their undo. If a file of the new name is already there, the conversion is refused.
+
+See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown) and [Fountain](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#fountain) for the details.
 
 ---
 

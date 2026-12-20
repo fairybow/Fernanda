@@ -269,6 +269,13 @@ private:
               { u":/licenses/CourierPrime"_s } });
 
         entries.append(
+            { u"Lato"_s,
+              font,
+              ofl,
+              u"https://www.latofonts.com"_s,
+              { u":/licenses/Lato"_s } });
+
+        entries.append(
             { u"Literata"_s,
               font,
               ofl,

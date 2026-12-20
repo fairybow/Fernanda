@@ -40,27 +40,19 @@ namespace Fernanda::Ui {
 
 using namespace Qt::StringLiterals;
 
-// The settings dialog's Editor page, Obsidian's Editor tab: how the text
-// editor behaves and what it shows besides the text. The column, and how a
-// page talks to its Vault, are SettingsPage's.
+// The settings dialog's Editor page, after Obsidian's Editor tab: how the
+// text editor behaves and what it shows besides the text. The column, and how
+// a page talks to its Vault, are SettingsPage's.
 //
-// The first two sections are Obsidian's. Display is what the editor shows: line
-// numbers sit in it there too ("Show line numbers"), and the left/right margin
-// stands where Obsidian has "Readable line length". Behavior is how it
-// responds: the tab width is Obsidian's "Indent visual width", which it keeps
-// under Behavior as well, and auto-pairing is its "Auto pair brackets". The
-// rest — wrapping, the current-line highlight, selection handles, center on
-// scroll, double-click whitespace, the typing helpers' switch, stepping past
-// closing punctuation — are Fernanda's own, which Obsidian doesn't have.
+// The typing helpers' rows, the Markdown rows, and the Fountain row hang on
+// their switches: disabled while a switch is off, each keeping its own value.
+// Markup opacity, shared by both syntaxes, is disabled while both are off.
 //
-// The typing helpers' rows hang on their switch: disabled while it's off,
-// each keeping its own value.
+// The language list offers the dictionaries in the dictionaries folder
+// (SpellCheckers), read again each time the page is shown, so one added while
+// the dialog was closed is offered when it next opens.
 //
-// Spelling is a section of its own; Obsidian's Editor tab has a "Spellcheck"
-// switch too. Its language list offers the dictionaries in the dictionaries
-// folder (SpellCheckers), read again each time the page is shown, so one put
-// there while the dialog was closed is offered when it next opens. Obsidian
-// can check several languages at once; a vault here checks one.
+// See docs/Features.md, "Differences from Obsidian".
 class SettingsEditorPage : public SettingsPage
 {
     Q_OBJECT
@@ -143,6 +135,81 @@ private:
                "move that end."),
             config.selectionHandles(),
             &VaultConfig::setSelectionHandles);
+
+        auto* style_markdown = setupMarkdown_();
+        auto* style_fountain = setupFountain_();
+
+        auto* opacity = new DisplaySlider(
+            VaultConfig::MIN_MARKUP_OPACITY,
+            VaultConfig::MAX_MARKUP_OPACITY,
+            config.markupOpacity(),
+            content());
+        connect(opacity, &DisplaySlider::valueChanged, this, [this](int value) {
+            vault()->setConfig(&VaultConfig::setMarkupOpacity, value);
+        });
+        auto* opacity_row = addRow(
+            tr("Markup opacity"),
+            tr("How strongly Markdown's and Fountain's marks show, as a "
+               "percentage."),
+            opacity);
+
+        hangOnEither_(style_markdown, style_fountain, opacity_row);
+    }
+
+    // The Markdown rows, returning the Style Markdown switch
+    ToggleSwitch* setupMarkdown_()
+    {
+        const auto& config = vault()->config();
+
+        auto style = addSwitch(
+            tr("Style Markdown"),
+            tr("In Markdown files, show headings, emphasis, code, and links "
+               "styled, with their marks dimmed. The text itself is "
+               "unchanged."),
+            config.styleMarkdown(),
+            &VaultConfig::setStyleMarkdown);
+
+        auto large = addSwitch(
+            tr("Large headings"),
+            tr("Show each level of heading larger than the text."),
+            config.markdownLargeHeadings(),
+            &VaultConfig::setMarkdownLargeHeadings);
+
+        auto accent = addSwitch(
+            tr("Accent color"),
+            tr("Show headings, emphasis, quotes, code, list markers, and marks "
+               "in the accent color."),
+            config.markdownAccentColor(),
+            &VaultConfig::setMarkdownAccentColor);
+
+        hangOn_(style.toggle, large.row);
+        hangOn_(style.toggle, accent.row);
+
+        return style.toggle;
+    }
+
+    // The Fountain rows, returning the Style Fountain switch
+    ToggleSwitch* setupFountain_()
+    {
+        const auto& config = vault()->config();
+
+        auto style = addSwitch(
+            tr("Style Fountain"),
+            tr("In Fountain screenplays, show scene headings, characters, "
+               "transitions, and emphasis styled, with their marks dimmed. "
+               "The text itself is unchanged."),
+            config.styleFountain(),
+            &VaultConfig::setStyleFountain);
+
+        auto accent = addSwitch(
+            tr("Accent color"),
+            tr("Show scene headings, sections, and marks in the accent color."),
+            config.fountainAccentColor(),
+            &VaultConfig::setFountainAccentColor);
+
+        hangOn_(style.toggle, accent.row);
+
+        return style.toggle;
     }
 
     void setupBehaviorSection_()
@@ -150,6 +217,31 @@ private:
         const auto& config = vault()->config();
 
         addHeading(tr("Behavior"));
+
+        // activated is the user's choice only, so selecting the vault's
+        // extension here sets nothing
+        auto* new_file_type = new QComboBox(content());
+        new_file_type->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        new_file_type->addItem(tr("Plain text (.txt)"), u".txt"_s);
+        new_file_type->addItem(tr("Markdown (.md)"), u".md"_s);
+        new_file_type->setCurrentIndex(
+            new_file_type->findData(config.newFileExtension()));
+
+        connect(
+            new_file_type,
+            &QComboBox::activated,
+            new_file_type,
+            [this, new_file_type](int index) {
+                vault()->setConfig(
+                    &VaultConfig::setNewFileExtension,
+                    new_file_type->itemData(index).toString());
+            });
+
+        addRow(
+            tr("New files"),
+            tr("The type a new file is created as. Files imported from other "
+               "formats are always plain text."),
+            new_file_type);
 
         auto* tab_width = new DisplaySlider(
             VaultConfig::MIN_TAB_WIDTH,
@@ -222,6 +314,19 @@ private:
     {
         row->setEnabled(toggle->isChecked());
         connect(toggle, &QAbstractButton::toggled, row, &QWidget::setEnabled);
+    }
+
+    // A row enabled while either of two switches is on
+    void
+    hangOnEither_(ToggleSwitch* first, ToggleSwitch* second, SettingRow* row)
+    {
+        auto update = [first, second, row] {
+            row->setEnabled(first->isChecked() || second->isChecked());
+        };
+
+        update();
+        connect(first, &QAbstractButton::toggled, row, update);
+        connect(second, &QAbstractButton::toggled, row, update);
     }
 
     void setupSpellingSection_()

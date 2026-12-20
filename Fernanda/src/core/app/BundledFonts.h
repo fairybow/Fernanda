@@ -34,20 +34,43 @@
 // the system list), and it can't be derived from the files alone without
 // registering them first. registerFonts() checks the two agree and warns on
 // drift, so a stale entry shows up in the log instead of as a picker item that
-// silently renders in a fallback font
+// silently renders in a fallback font.
+//
+// A file can register a family other than its own: OpenDyslexic's italic
+// declares "OpenDyslexic Italic". registeredFamilies() holds every family the
+// files registered, so the picker can leave out the ones families() doesn't
+// list
 namespace Fernanda::BundledFonts {
 
 using namespace Qt::StringLiterals;
+
+namespace Internal {
+
+[[nodiscard]] inline QSet<QString>& registeredFamilies_()
+{
+    static QSet<QString> families_{};
+    return families_;
+}
+
+} // namespace Internal
 
 // Family names exactly as the font files declare them (what
 // QFontDatabase::applicationFontFamilies reports), in picker order
 [[nodiscard]] inline const QStringList& families()
 {
     static const QStringList families_ = { u"Courier Prime"_s,
+                                           u"Lato"_s,
                                            u"Literata"_s,
                                            u"mononoki"_s,
                                            u"OpenDyslexic"_s };
     return families_;
+}
+
+// Every family the bundled font files registered, listed or not. Empty until
+// registerFonts() has run
+[[nodiscard]] inline const QSet<QString>& registeredFamilies()
+{
+    return Internal::registeredFamilies_();
 }
 
 // Register every bundled font file with the application font database. Call
@@ -59,7 +82,7 @@ inline void registerFonts()
     auto files =
         Coco::allFilePaths(Coco::Path(":/fonts"), { u"*.ttf"_s, u"*.otf"_s });
 
-    QSet<QString> registered{};
+    auto& registered = Internal::registeredFamilies_();
 
     for (const auto& file : files) {
         auto id = QFontDatabase::addApplicationFont(file.toQString());

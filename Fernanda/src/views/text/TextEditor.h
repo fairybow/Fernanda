@@ -16,12 +16,19 @@
 #pragma once
 
 #include <algorithm>
+#include <optional>
 
+#include <QApplication>
 #include <QChar>
+#include <QCoreApplication>
+#include <QCursor>
 #include <QEvent>
+#include <QFocusEvent>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QFrame>
+#include <QGuiApplication>
+#include <QHideEvent>
 #include <QKeyEvent>
 #include <QList>
 #include <QMargins>
@@ -38,6 +45,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QResizeEvent>
+#include <QShowEvent>
 #include <QString>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -46,6 +54,7 @@
 #include <QTextFormat>
 #include <QTextLayout>
 #include <QTextLine>
+#include <QWheelEvent>
 #include <QWidget>
 #include <QtMath>
 #include <QtMinMax>
@@ -57,7 +66,10 @@
 #include "core/spell/SpellWords.h"
 #include "core/spell/WordList.h"
 #include "views/ViewConstants.h"
+#include "views/text/MarkdownLinks.h"
+#include "views/text/MarkdownSyntax.h"
 #include "views/text/SelectionHandles.h"
+#include "views/text/TextHighlighter.h"
 #include "views/text/TextSearch.h"
 #include "views/text/TypingHelpers.h"
 
@@ -105,12 +117,25 @@ private:
 // editor fills itself with the viewport's background, and a click there
 // doesn't reach the text.
 //
+// The text is styled in place, as Markdown or as Fountain, by a TextHighlighter
+// owned by the editor's document, its syntax switched but the highlighter never
+// removed (setSyntax).
+//
 // The current-line highlight is an extra selection over the caret's visual
 // row. A double-click on whitespace selects the run under the mouse.
 // Misspelled words in view get a wavy underline (paintMisspellings_), looked up
-// at each paint, with nothing stored. SelectionHandles are painted after the
-// text and offered each mouse event first; TypingHelpers get each key press
-// first, and hear when the caret moves
+// at each paint, with nothing stored. In styled Markdown, words in code and in
+// a link's destination aren't checked, nor, in a styled screenplay, a scene
+// heading's prefix, a scene number, or a cue (isSpellChecked). SelectionHandles
+// are painted after the text and offered each mouse event first; TypingHelpers
+// get each key press first, and hear when the caret moves.
+//
+// In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
+// destination (linkActivated), and the pointer is a hand over a link while
+// Ctrl is held, wherever focus is. What a destination leads to is the view's.
+// The editor alone sets the viewport's pointer (updatePointer_).
+//
+// See docs/Architecture.md, "Windows and views".
 class TextEditor : public QPlainTextEdit
 {
     Q_OBJECT
@@ -122,7 +147,12 @@ public:
         setup_();
     }
 
-    ~TextEditor() override { TRACER; }
+    // Lets go of the link hand (setHand_)
+    ~TextEditor() override
+    {
+        TRACER;
+        setHand_(false);
+    }
 
     // A document for this editor to show, with Qt's plain-text layout and the
     // margin the selection handles need (TEXT_DOCUMENT_MARGIN). Owned by the
@@ -131,14 +161,63 @@ public:
     // Its formatting is all set here, before the buffer shares it
     // (PrimeDocument::registerView). Qt reports a change to a document's
     // format, such as its margin, as a change to all its text, and a shared
-    // document's changes are edits to the file
+    // document's changes are edits to the file.
+    //
+    // The highlighter is made here too, owned by the document, since detaching
+    // it would be reported the same way (see TextHighlighter)
     [[nodiscard]] QTextDocument* buildDocument()
     {
         auto* document = new QTextDocument(this);
         document->setDocumentLayout(new QPlainTextDocumentLayout(document));
         document->setDocumentMargin(TEXT_DOCUMENT_MARGIN);
 
+        highlighter_ = new TextHighlighter(document);
+        highlighter_->setLook(font(), palette());
+
         return document;
+    }
+
+    // Plain until a document is built
+    [[nodiscard]] TextHighlighter::Syntax syntax() const noexcept
+    {
+        return highlighter_ ? highlighter_->syntax()
+                            : TextHighlighter::Syntax::Plain;
+    }
+
+    // Style the text as Markdown or Fountain, or show it plain. Returns early
+    // when unchanged, as the others do. This and the two setters after it do
+    // nothing before a document is built
+    void setSyntax(TextHighlighter::Syntax syntax)
+    {
+        if (!highlighter_ || syntax == highlighter_->syntax()) {
+            return;
+        }
+
+        highlighter_->setSyntax(syntax);
+
+        // Links come and go with Markdown's styling, so the pointer follows
+        refreshPointer_();
+    }
+
+    void setMarkdownLargeHeadings(bool large)
+    {
+        if (highlighter_) {
+            highlighter_->setLargeHeadings(large);
+        }
+    }
+
+    void setAccentColor(bool colored)
+    {
+        if (highlighter_) {
+            highlighter_->setAccentColor(colored);
+        }
+    }
+
+    void setMarkupOpacity(int percent)
+    {
+        if (highlighter_) {
+            highlighter_->setMarkupOpacity(percent);
+        }
     }
 
     [[nodiscard]] bool lineNumbers() const noexcept { return lineNumbers_; }
@@ -248,6 +327,17 @@ public:
                Misspelling::isMisspelled(*spellChecker_, acceptedWords_, word);
     }
 
+    // Whether the word a cursor selects is checked at all (isSpellCheckedIn_)
+    [[nodiscard]] bool isSpellChecked(const QTextCursor& word) const
+    {
+        auto block = word.block();
+
+        return isSpellCheckedIn_(
+            block,
+            word.selectionStart() - block.position(),
+            word.selectionEnd() - word.selectionStart());
+    }
+
     // A cursor selecting the word (SpellWords::find) at a viewport position,
     // or one with no selection when there is no word there. The position is
     // in the word when it is between two of its characters or at either end
@@ -290,7 +380,12 @@ public:
     // Returns early when unchanged, as the others do
     void setSelectionHandles(bool shown)
     {
+        if (shown == selectionHandles_.isEnabled()) {
+            return;
+        }
+
         selectionHandles_.setEnabled(shown);
+        refreshPointer_();
     }
 
     [[nodiscard]] bool autoPairs() const noexcept
@@ -308,6 +403,67 @@ public:
 
     // Returns early when unchanged, as the others do
     void setBarging(bool enabled) { typingHelpers_.setBarging(enabled); }
+
+    // The destination, as written, of the link under a point in the
+    // viewport, while styling is on. The character under the point must be
+    // in the link, so a point past a line's end is under none. An image in a
+    // link's text is under the link
+    [[nodiscard]] std::optional<QString>
+    linkDestinationAt(const QPoint& viewportPosition) const
+    {
+        auto character = characterAt_(viewportPosition);
+        if (character.isNull()) {
+            return std::nullopt;
+        }
+
+        auto block = character.block();
+        const auto* line = TextHighlighter::markdownLineOf(block);
+        if (!line) {
+            return std::nullopt;
+        }
+
+        auto at = character.positionInBlock();
+
+        for (const auto& link : line->links) {
+            if (at >= link.start && at < link.start + link.length) {
+                return block.text().mid(
+                    link.destinationStart,
+                    link.destinationLength);
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    // Put the caret at the first heading whose text matches slug
+    // (MarkdownLinks::headingSlug, headingText) and bring it into view.
+    // Nothing moves when none does or styling is off
+    void goToHeading(const QString& slug)
+    {
+        for (auto block = document()->begin(); block.isValid();
+             block = block.next()) {
+            const auto* line = TextHighlighter::markdownLineOf(block);
+            if (!line || line->headingLevel == 0) {
+                continue;
+            }
+
+            if (MarkdownLinks::headingSlug(
+                    MarkdownLinks::headingText(block.text(), *line)) == slug) {
+                setTextCursor(QTextCursor(block));
+                centerCursor();
+                return;
+            }
+        }
+    }
+
+signals:
+    // A link was Ctrl+clicked (Cmd+clicked on macOS), with Shift held for a
+    // new tab
+    void linkActivated(const QString& destination, bool newTab);
+
+    // The wheel turned with Ctrl held (Cmd on macOS): steps notches, positive
+    // away from the user, for the text to grow by
+    void fontSizeStepped(int steps);
 
 protected:
     // What a copy, a cut, or a drag of the selection carries: the selected
@@ -329,7 +485,7 @@ protected:
     // The base applies a new font to the document; the gutter's width and the
     // tab width are measured in that font, so they follow. The line
     // highlight's brush is read from the palette when it is built, so a new
-    // palette rebuilds it
+    // palette rebuilds it. The Markdown formats are built from both
     void changeEvent(QEvent* event) override
     {
         QPlainTextEdit::changeEvent(event);
@@ -337,17 +493,23 @@ protected:
         if (event->type() == QEvent::FontChange) {
             updateViewportMargins_();
             updateTabStopDistance_();
-        } else if (event->type() == QEvent::PaletteChange && lineHighlight_) {
-            updateExtraSelections_();
+            updateHighlighterLook_();
+        } else if (event->type() == QEvent::PaletteChange) {
+            if (lineHighlight_) {
+                updateExtraSelections_();
+            }
+
+            updateHighlighterLook_();
         }
     }
 
-    // The search tint, the spelling underlines, and the selection handles are
-    // drawn over the text, so after it. This is the viewport's paint event
-    // (QAbstractScrollArea hands those here), and the base's painter is
-    // finished by the time it returns
+    // The Markdown panels are drawn under the text, so before it, and the
+    // search tint, the spelling underlines, and the selection handles over it,
+    // so after. This is the viewport's paint event (QAbstractScrollArea hands
+    // those here). Each painter is finished before the next begins
     void paintEvent(QPaintEvent* event) override
     {
+        paintMarkdownPanels_();
         QPlainTextEdit::paintEvent(event);
         paintSearchMatches_(event);
         paintMisspellings_(event);
@@ -366,11 +528,63 @@ protected:
         QPlainTextEdit::keyPressEvent(event);
     }
 
-    // The selection handles get each mouse event first, and one they take
-    // goes no further: a press on a handle must not also place the caret
+    // With Ctrl held, the wheel steps the font size rather than scrolling, read
+    // or not: Qt's own zoom of read-only text would change one view's size
+    // until the vault's font is next applied. A notch is 120 units of the
+    // wheel's angle; a trackpad or free-spinning wheel sends smaller ones, so
+    // they're added up (wheelRemainder_) and one step is taken per notch's
+    // worth. A turn the other way starts the sum again
+    void wheelEvent(QWheelEvent* event) override
+    {
+        if (!event->modifiers().testFlag(Qt::ControlModifier)) {
+            wheelRemainder_ = 0;
+            QPlainTextEdit::wheelEvent(event);
+            return;
+        }
+
+        event->accept();
+
+        auto delta = event->angleDelta().y();
+        if ((delta > 0 && wheelRemainder_ < 0) ||
+            (delta < 0 && wheelRemainder_ > 0)) {
+            wheelRemainder_ = 0;
+        }
+
+        wheelRemainder_ += delta;
+        auto steps = wheelRemainder_ / WHEEL_NOTCH_;
+        wheelRemainder_ %= WHEEL_NOTCH_;
+
+        if (steps != 0) {
+            emit fontSizeStepped(steps);
+        }
+    }
+
+    // A Ctrl+click on a link is taken first, and placing the caret is left
+    // undone. Then the selection handles get each mouse event, and one they
+    // take goes no further: a press on a handle must not also place the
+    // caret. Every mouse event sets the pointer, after the handles have seen
+    // it
     void mousePressEvent(QMouseEvent* event) override
     {
-        if (selectionHandles_.mousePress(event)) {
+        if (event->button() == Qt::LeftButton &&
+            event->modifiers().testFlag(Qt::ControlModifier)) {
+            if (auto destination =
+                    linkDestinationAt(event->position().toPoint())) {
+                event->accept();
+                emit linkActivated(
+                    *destination,
+                    event->modifiers().testFlag(Qt::ShiftModifier));
+
+                // A heading link scrolls other text under the pointer
+                refreshPointer_();
+                return;
+            }
+        }
+
+        auto taken = selectionHandles_.mousePress(event);
+        updatePointer_(event);
+
+        if (taken) {
             event->accept();
             return;
         }
@@ -380,7 +594,10 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        if (selectionHandles_.mouseMove(event)) {
+        auto taken = selectionHandles_.mouseMove(event);
+        updatePointer_(event);
+
+        if (taken) {
             event->accept();
             return;
         }
@@ -390,12 +607,63 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
-        if (selectionHandles_.mouseRelease(event)) {
+        auto taken = selectionHandles_.mouseRelease(event);
+        updatePointer_(event);
+
+        if (taken) {
             event->accept();
             return;
         }
 
         QPlainTextEdit::mouseReleaseEvent(event);
+    }
+
+    // While shown, the editor watches the application's events (eventFilter):
+    // Ctrl changes the pointer over a link wherever focus is
+    void showEvent(QShowEvent* event) override
+    {
+        QPlainTextEdit::showEvent(event);
+        QCoreApplication::instance()->installEventFilter(this);
+        refreshPointer_();
+    }
+
+    // Lets go of the link hand (setHand_)
+    void hideEvent(QHideEvent* event) override
+    {
+        QCoreApplication::instance()->removeEventFilter(this);
+        setHand_(false);
+        QPlainTextEdit::hideEvent(event);
+    }
+
+    // Ctrl pressed or released anywhere, and, while the link hand is up, the
+    // mouse moving anywhere, which may take it off the link. Nothing is taken
+    bool eventFilter([[maybe_unused]] QObject* watched, QEvent* event) override
+    {
+        auto type = event->type();
+
+        if (type == QEvent::KeyPress || type == QEvent::KeyRelease) {
+            auto* key_event = static_cast<QKeyEvent*>(event);
+
+            if (key_event->key() == Qt::Key_Control &&
+                !key_event->isAutoRepeat()) {
+                refreshPointer_(type == QEvent::KeyPress);
+            }
+        } else if (type == QEvent::MouseMove && handUp_) {
+            refreshPointer_(
+                static_cast<QMouseEvent*>(event)->modifiers().testFlag(
+                    Qt::ControlModifier));
+        } else if (type == QEvent::ApplicationDeactivate) {
+            setHand_(false);
+        }
+
+        return false;
+    }
+
+    // Focus may come back with Ctrl held or released elsewhere
+    void focusInEvent(QFocusEvent* event) override
+    {
+        QPlainTextEdit::focusInEvent(event);
+        refreshPointer_();
     }
 
     // A double-click on a whitespace run selects it; anything else is Qt's
@@ -446,8 +714,17 @@ private:
     // The number of the block the caret was in when it last moved
     int caretBlock_ = 0;
     bool doubleClickWhitespace_ = false;
+    // Made by buildDocument and owned by the document
+    TextHighlighter* highlighter_ = nullptr;
     SelectionHandles selectionHandles_{ this };
     TypingHelpers typingHelpers_{ this };
+    // Whether this editor has the link hand up (setHand_)
+    bool handUp_ = false;
+
+    // The wheel's angle for one notch, in eighths of a degree (QWheelEvent)
+    static constexpr int WHEEL_NOTCH_ = 120;
+    // Ctrl+wheel angle not yet a whole notch (wheelEvent)
+    int wheelRemainder_ = 0;
 
     void setup_()
     {
@@ -462,6 +739,10 @@ private:
 
         lineNumberArea_ = new Internal::LineNumberArea_(this);
         lineNumberArea_->hide();
+
+        // Moves with no button held change the pointer over a selection
+        // handle and, with Ctrl, over a link
+        viewport()->setMouseTracking(true);
 
         // A tenth, hundredth, thousandth line needs another digit
         connect(
@@ -549,6 +830,315 @@ private:
         }
 
         layoutLineNumberArea_();
+    }
+
+    // The character under a point in the viewport, as a cursor just before
+    // it, or a null cursor if the point is past a line's end or off the text
+    [[nodiscard]] QTextCursor characterAt_(const QPoint& viewportPosition) const
+    {
+        auto block = cursorForPosition(viewportPosition).block();
+        if (!block.isValid()) {
+            return {};
+        }
+
+        auto geometry =
+            blockBoundingGeometry(block).translated(contentOffset());
+        auto local = QPointF(viewportPosition) - geometry.topLeft();
+        const auto* layout = block.layout();
+
+        for (auto i = 0; i < layout->lineCount(); ++i) {
+            auto text_line = layout->lineAt(i);
+
+            if (local.y() < text_line.y() ||
+                local.y() >= text_line.y() + text_line.height()) {
+                continue;
+            }
+
+            if (local.x() < text_line.x() ||
+                local.x() >= text_line.x() + text_line.naturalTextWidth()) {
+                return {};
+            }
+
+            QTextCursor cursor(block);
+            cursor.setPosition(
+                block.position() +
+                text_line.xToCursor(local.x(), QTextLine::CursorOnCharacter));
+            return cursor;
+        }
+
+        return {};
+    }
+
+    // The one place the pointer over the text is decided: a closed hand
+    // dragging a selection handle, an open hand over one, a pointing hand over
+    // a link while Ctrl is held, and the text area's I-beam otherwise. The
+    // link hand is the application's override pointer (setHand_), and the
+    // rest the viewport's own (updateViewportPointer_). The link is only
+    // looked for while Ctrl is held
+    void updatePointer_(const QPoint& viewportPosition, bool ctrlHeld)
+    {
+        setHand_(
+            ctrlHeld && !selectionHandles_.isDragging() &&
+            !selectionHandles_.isHovering() &&
+            viewport()->rect().contains(viewportPosition) &&
+            linkDestinationAt(viewportPosition).has_value());
+
+        updateViewportPointer_();
+    }
+
+    // The viewport's own pointer, from the selection handles' state: a closed
+    // hand dragging, an open hand hovering, and the I-beam otherwise. Compared
+    // with the one set, not a remembered one
+    void updateViewportPointer_()
+    {
+        auto shape = selectionHandles_.isDragging()   ? Qt::ClosedHandCursor
+                     : selectionHandles_.isHovering() ? Qt::OpenHandCursor
+                                                      : Qt::IBeamCursor;
+
+        if (viewport()->cursor().shape() != shape) {
+            viewport()->setCursor(shape);
+        }
+    }
+
+    // The link hand, as the application's override pointer, pushed once and
+    // popped once on any way out (hidden, destroyed, the app left).
+    //
+    // Override pointers are a stack, and a pop takes whichever is on top.
+    // Nothing else may push one while the hand can be up, or lowering the hand
+    // would remove that one instead
+    void setHand_(bool up)
+    {
+        if (up == handUp_) {
+            return;
+        }
+
+        handUp_ = up;
+
+        if (up) {
+            QGuiApplication::setOverrideCursor(Qt::PointingHandCursor);
+        } else {
+            QGuiApplication::restoreOverrideCursor();
+        }
+    }
+
+    // A mouse event carries the keys held, and a link only counts with no
+    // button held
+    void updatePointer_(const QMouseEvent* event)
+    {
+        updatePointer_(
+            event->position().toPoint(),
+            event->buttons() == Qt::NoButton &&
+                event->modifiers().testFlag(Qt::ControlModifier));
+    }
+
+    // From where the pointer is now, when no mouse event on this editor says.
+    // Over this editor's text means this viewport is the widget at that spot
+    // on screen, which a window or pane above it would be instead. Elsewhere,
+    // the link hand comes down, and the viewport's own pointer is set for when
+    // the mouse returns, so a hand left from handles since turned off is gone
+    void refreshPointer_(bool ctrlHeld)
+    {
+        auto position = QCursor::pos();
+
+        if (QApplication::widgetAt(position) != viewport()) {
+            setHand_(false);
+            updateViewportPointer_();
+            return;
+        }
+
+        updatePointer_(viewport()->mapFromGlobal(position), ctrlHeld);
+    }
+
+    // With the keys held now, asked of the system
+    void refreshPointer_()
+    {
+        refreshPointer_(
+            QGuiApplication::queryKeyboardModifiers().testFlag(
+                Qt::ControlModifier));
+    }
+
+    // Which panel a block sits on (paintMarkdownPanels_), if any
+    enum class Panel_
+    {
+        None,
+        Code,
+        Quote,
+    };
+
+    [[nodiscard]] static Panel_ panelOf_(const MarkdownSyntax::Line& line)
+    {
+        if (line.codeBlock) {
+            return Panel_::Code;
+        }
+
+        return line.quote ? Panel_::Quote : Panel_::None;
+    }
+
+    [[nodiscard]] Panel_ panelOf_(const QTextBlock& block) const
+    {
+        if (!block.isValid() || !block.isVisible()) {
+            return Panel_::None;
+        }
+
+        const auto* line = TextHighlighter::markdownLineOf(block);
+        return line ? panelOf_(*line) : Panel_::None;
+    }
+
+    // Whether a word in a block is checked, by the rules of the syntax the
+    // block is styled as: in Markdown, words in code or a link's destination
+    // aren't prose; in a screenplay, nor are a scene heading's prefix, a scene
+    // number, or a cue. A plain block's words are all checked
+    [[nodiscard]] static bool isSpellCheckedIn_(
+        const QTextBlock& block,
+        qsizetype start,
+        qsizetype length)
+    {
+        if (const auto* markdown = TextHighlighter::markdownLineOf(block)) {
+            return MarkdownSyntax::isSpellChecked(*markdown, start, length);
+        }
+
+        if (const auto* fountain = TextHighlighter::fountainLineOf(block)) {
+            return FountainSyntax::isSpellChecked(*fountain, start, length);
+        }
+
+        return true;
+    }
+
+    // A faint rounded panel behind each fenced code block, quote, and stretch
+    // of inline code, while styling is on. A run of lines on the same kind of
+    // block panel shares one, and inline code's covers its backticks, one panel
+    // to each line the code wraps onto.
+    //
+    // Every block in view is walked, not only those in the paint's rectangle,
+    // and a block panel that goes on past the view is drawn past its edge, so a
+    // panel is rounded only at its real ends
+    void paintMarkdownPanels_()
+    {
+        if (syntax() != TextHighlighter::Syntax::Markdown) {
+            return;
+        }
+
+        QPainter painter(viewport());
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+
+        auto color = palette().color(MARKDOWN_PANEL_ROLE);
+        color.setAlpha(MARKDOWN_PANEL_ALPHA);
+        painter.setBrush(color);
+
+        auto run = Panel_::None;
+        QRectF run_rect{};
+
+        auto finish_run = [&] {
+            if (run != Panel_::None) {
+                drawPanel_(painter, run_rect);
+            }
+
+            run = Panel_::None;
+        };
+
+        auto block = firstVisibleBlock();
+        auto offset = contentOffset();
+        qreal view_height = viewport()->height();
+        auto first = true;
+
+        while (block.isValid()) {
+            auto geometry = blockBoundingGeometry(block).translated(offset);
+            if (geometry.top() > view_height) {
+                break;
+            }
+
+            const auto* line = block.isVisible()
+                                   ? TextHighlighter::markdownLineOf(block)
+                                   : nullptr;
+            auto panel = line ? panelOf_(*line) : Panel_::None;
+
+            if (panel != run) {
+                finish_run();
+
+                if (panel != Panel_::None) {
+                    run = panel;
+                    run_rect = geometry;
+
+                    if (first && panelOf_(block.previous()) == panel) {
+                        run_rect.setTop(
+                            qMin(geometry.top(), 0.0) - MARKDOWN_PANEL_RADIUS);
+                    }
+                }
+            } else if (run != Panel_::None) {
+                run_rect.setBottom(geometry.bottom());
+            }
+
+            if (line && !line->codeBlock) {
+                paintInlineCodePanels_(painter, block, *line, geometry);
+            }
+
+            first = false;
+            block = block.next();
+        }
+
+        // Stopped below the view with a panel still going: what follows may
+        // carry it on
+        if (run != Panel_::None && block.isValid()) {
+            run_rect.setBottom(
+                qMax(run_rect.bottom(), view_height) + MARKDOWN_PANEL_RADIUS);
+        }
+
+        finish_run();
+    }
+
+    // One panel for each stretch of inline code in a block, on each line it
+    // reaches. geometry is the block's, in viewport coordinates
+    void paintInlineCodePanels_(
+        QPainter& painter,
+        const QTextBlock& block,
+        const MarkdownSyntax::Line& line,
+        const QRectF& geometry) const
+    {
+        const auto* layout = block.layout();
+
+        for (const auto& span : line.spans) {
+            if (span.kind != MarkdownSyntax::Kind::Code) {
+                continue;
+            }
+
+            auto start = static_cast<int>(span.start);
+            auto end = static_cast<int>(span.start + span.length);
+            auto text_line = layout->lineForTextPosition(start);
+
+            while (text_line.isValid() && text_line.textStart() < end) {
+                auto line_end = text_line.textStart() + text_line.textLength();
+                auto left =
+                    text_line.cursorToX(qMax(start, text_line.textStart()));
+                auto right = text_line.cursorToX(qMin(end, line_end));
+
+                drawPanel_(
+                    painter,
+                    QRectF(
+                        geometry.left() + left,
+                        geometry.top() + text_line.y(),
+                        right - left,
+                        text_line.height()));
+
+                text_line = layout->lineAt(text_line.lineNumber() + 1);
+            }
+        }
+    }
+
+    static void drawPanel_(QPainter& painter, const QRectF& rect)
+    {
+        painter.drawRoundedRect(
+            rect,
+            MARKDOWN_PANEL_RADIUS,
+            MARKDOWN_PANEL_RADIUS);
+    }
+
+    // The highlighter's formats are built from the editor's font and palette
+    void updateHighlighterLook_()
+    {
+        if (highlighter_) {
+            highlighter_->setLook(font(), palette());
+        }
     }
 
     // tabWidth_ spaces, measured in the editor's font
@@ -715,6 +1305,7 @@ private:
                 auto end = word.start + word.length;
 
                 if (end == caret_in_block ||
+                    !isSpellCheckedIn_(block, word.start, word.length) ||
                     !isMisspelled(text.mid(word.start, word.length))) {
                     continue;
                 }

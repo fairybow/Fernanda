@@ -110,6 +110,77 @@ private slots:
             expected != Type::Unsupported);
     }
 
+    void isMarkdown_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<bool>("expected");
+
+        QTest::newRow("md") << u"a.md"_s << true;
+        QTest::newRow("markdown") << u"a.markdown"_s << true;
+        QTest::newRow("uppercase") << u"A.MD"_s << true;
+        QTest::newRow("in a folder") << u"notes/a.md"_s << true;
+        QTest::newRow("txt") << u"a.txt"_s << false;
+        QTest::newRow("fountain") << u"a.fountain"_s << false;
+        QTest::newRow("md inside the name") << u"a.md.txt"_s << false;
+        QTest::newRow("no extension") << u"md"_s << false;
+    }
+
+    void isMarkdown()
+    {
+        QFETCH(QString, path);
+        QFETCH(bool, expected);
+
+        QCOMPARE(Fernanda::FileTypes::isMarkdown(Coco::Path(path)), expected);
+    }
+
+    void isFountain_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<bool>("expected");
+
+        QTest::newRow("fountain") << u"a.fountain"_s << true;
+        QTest::newRow("uppercase") << u"A.FOUNTAIN"_s << true;
+        QTest::newRow("in a folder") << u"scripts/a.fountain"_s << true;
+        QTest::newRow("md") << u"a.md"_s << false;
+        QTest::newRow("txt") << u"a.txt"_s << false;
+        QTest::newRow("fountain inside the name")
+            << u"a.fountain.txt"_s << false;
+        QTest::newRow("no extension") << u"fountain"_s << false;
+    }
+
+    void isFountain()
+    {
+        QFETCH(QString, path);
+        QFETCH(bool, expected);
+
+        QCOMPARE(Fernanda::FileTypes::isFountain(Coco::Path(path)), expected);
+    }
+
+    void convertedName_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<QString>("expected");
+
+        QTest::newRow("txt") << u"notes/a.txt"_s << u"a.md"_s;
+        QTest::newRow("uppercase txt") << u"A.TXT"_s << u"A.md"_s;
+        QTest::newRow("md") << u"a.md"_s << u"a.txt"_s;
+        QTest::newRow("markdown") << u"a.markdown"_s << u"a.txt"_s;
+        QTest::newRow("dots in the name") << u"v1.2.txt"_s << u"v1.2.md"_s;
+        QTest::newRow("fountain") << u"a.fountain"_s << QString{};
+        QTest::newRow("pdf") << u"a.pdf"_s << QString{};
+        QTest::newRow("no extension") << u"txt"_s << QString{};
+    }
+
+    void convertedName()
+    {
+        QFETCH(QString, path);
+        QFETCH(QString, expected);
+
+        QCOMPARE(
+            Fernanda::FileTypes::convertedName(Coco::Path(path)),
+            expected);
+    }
+
     void typesListsEachTypeOnceInTableOrder()
     {
         QCOMPARE(

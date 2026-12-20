@@ -19,8 +19,11 @@
 
 #include <QAction>
 #include <QChar>
+#include <QClipboard>
+#include <QDesktopServices>
 #include <QEvent>
 #include <QFont>
+#include <QGuiApplication>
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -32,14 +35,17 @@
 #include <QShowEvent>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QtMinMax>
 
 #include <Coco/Debug.h>
+#include <Coco/Path.h>
 #include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
+#include "core/files/FileTypes.h"
 #include "core/spell/Misspelling.h"
 #include "core/spell/SpellChecker.h"
 #include "core/spell/WordList.h"
@@ -49,6 +55,7 @@
 #include "views/AbstractFileView.h"
 #include "views/ViewConstants.h"
 #include "views/text/FindBar.h"
+#include "views/text/MarkdownLinks.h"
 #include "views/text/TextEditor.h"
 #include "views/text/TextSearch.h"
 
@@ -63,6 +70,11 @@ namespace Fernanda {
 // editor's selection; the rest are tinted by the editor. Replacing is done in
 // this view's document, so it reaches the buffer as typing does. Nothing of a
 // search is saved.
+//
+// Links in styled Markdown (TextEditor::linkActivated, and the context menu):
+// a web address opens in the system's browser, a heading link moves to the
+// heading in this file, and a file link goes to the window to open
+// (fileLinkActivated), since a view doesn't know its vault. Others go nowhere.
 //
 // See docs/Architecture.md, "The prime document".
 class TextFileView : public AbstractFileView
@@ -117,21 +129,38 @@ public:
         }
     }
 
-    // The text font: family, size, and bold/italic from the hosting vault's
-    // config (see AbstractFileView::applyConfig). Set on the editor widget
-    // rather than the document: QPlainTextEdit copies its widget font into its
-    // document's default font on every FontChange, so this one call restyles
-    // the whole view. A font equal to the current one raises no FontChange, so
-    // an unrelated config change costs nothing here.
+    // The fonts from the hosting vault's config (see
+    // AbstractFileView::applyConfig): the text font, and Markdown's and
+    // Fountain's, which differ from it only in family. Which one the view
+    // shows, and whether it's styled, is chosen by the file's extension
+    // (applyFontAndStyle_). The styling's own switches come first, so turning
+    // it on styles the document once, with them.
     //
-    // Then the editor's own settings, each of which also returns early when
+    // Then the editor's own settings, each of which returns early when
     // unchanged. The tab width follows the font, so it is set after it
     void applyConfig(const VaultConfig& config) override
     {
-        QFont font(config.textFontFamily(), config.textFontSize());
-        font.setBold(config.textFontBold());
-        font.setItalic(config.textFontItalic());
-        editor_->setFont(font);
+        textFont_ = QFont(config.textFontFamily(), config.textFontSize());
+        textFont_.setBold(config.textFontBold());
+        textFont_.setItalic(config.textFontItalic());
+
+        markdownFont_ = textFont_;
+        if (!config.markdownUsesTextFont()) {
+            markdownFont_.setFamily(config.markdownFontFamily());
+        }
+
+        fountainFont_ = textFont_;
+        if (!config.fountainUsesTextFont()) {
+            fountainFont_.setFamily(config.fountainFontFamily());
+        }
+
+        editor_->setMarkdownLargeHeadings(config.markdownLargeHeadings());
+        styleMarkdown_ = config.styleMarkdown();
+        markdownAccentColor_ = config.markdownAccentColor();
+        styleFountain_ = config.styleFountain();
+        fountainAccentColor_ = config.fountainAccentColor();
+        markupOpacity_ = config.markupOpacity();
+        applyFontAndStyle_();
 
         editor_->setLineNumbers(config.lineNumbers());
         editor_->setWrapLines(config.wrapLines());
@@ -164,6 +193,14 @@ public:
     // requester, which the edit then names as its source (userEdited)
     void undo() override { model_->undo(localDocument()); }
     void redo() override { model_->redo(localDocument()); }
+
+    // --- Zoom ----------------------------------------------------------------
+
+    // A text view's zoom is the vault's font size: a point at a time, or back
+    // to the default (fontSizeStepRequested, fontSizeResetRequested)
+    void zoomIn() override { emit fontSizeStepRequested(1); }
+    void zoomOut() override { emit fontSizeStepRequested(-1); }
+    void zoomReset() override { emit fontSizeResetRequested(); }
 
     // --- Search --------------------------------------------------------------
 
@@ -229,6 +266,18 @@ signals:
     // From the context menu, for the host to pass to the vault
     void addToDictionaryRequested(const QString& word);
     void ignoreWordRequested(const QString& word);
+
+    // A link to a file was followed: path is as the link spells it,
+    // percent-decoded, for the window to find and open, in a new tab if
+    // newTab. The window opens it once the click is done, as opening it in
+    // this view's own tab replaces this view
+    void fileLinkActivated(const QString& path, bool newTab);
+
+    // The text's size asked to change by steps points, or back to its
+    // default, by Ctrl+wheel or the window's zoom actions. The size is the
+    // vault's, so the window changes it there, and every text view follows
+    void fontSizeStepRequested(int steps);
+    void fontSizeResetRequested();
 
 protected:
     // Ctrl+Z and Ctrl+Y go to the window's document.undo and document.redo,
@@ -296,6 +345,24 @@ private:
     TextEditor* editor_ = nullptr;
     FindBar* findBar_ = nullptr;
 
+    // The vault's text, Markdown, and Fountain fonts, kept to choose between
+    // again when the file is renamed (applyFontAndStyle_)
+    QFont textFont_{};
+    QFont markdownFont_{};
+    QFont fountainFont_{};
+
+    // The vault's Style Markdown and Style Fountain switches and each one's
+    // accent color, kept to weigh against the file's extension again when the
+    // file is renamed (syntaxFor_). Off until applyConfig gives the vault's, so
+    // the file is styled once, in the vault's font, rather than first in the
+    // editor's default font and again in the vault's. The markup opacity is
+    // shared by both syntaxes
+    bool styleMarkdown_ = false;
+    bool markdownAccentColor_ = false;
+    bool styleFountain_ = false;
+    bool fountainAccentColor_ = false;
+    int markupOpacity_ = VaultConfig::DEFAULT_MARKUP_OPACITY;
+
     // What the find bar's term matches in this view's document, in order.
     // Empty while the bar is closed. "Closed" is isHidden, the bar's own
     // state, and not isVisible, which is also false while this view's tab is
@@ -340,6 +407,63 @@ private:
         editor_->setTextCursor(cursor);
     }
 
+    // The vault's font for a file of this extension
+    [[nodiscard]] const QFont& fontFor_(const Coco::Path& path) const
+    {
+        if (FileTypes::isMarkdown(path)) {
+            return markdownFont_;
+        }
+
+        if (FileTypes::isFountain(path)) {
+            return fountainFont_;
+        }
+
+        return textFont_;
+    }
+
+    // How a file of this extension is styled: Markdown and Fountain files as
+    // their syntax while the vault's switch for it is on, and anything else
+    // plain
+    [[nodiscard]] TextHighlighter::Syntax
+    syntaxFor_(const Coco::Path& path) const
+    {
+        if (styleMarkdown_ && FileTypes::isMarkdown(path)) {
+            return TextHighlighter::Syntax::Markdown;
+        }
+
+        if (styleFountain_ && FileTypes::isFountain(path)) {
+            return TextHighlighter::Syntax::Fountain;
+        }
+
+        return TextHighlighter::Syntax::Plain;
+    }
+
+    // The file's font and styling, by its extension (fontFor_, syntaxFor_). A
+    // Markdown or Fountain file has its type's font whether or not it's styled.
+    // A changing syntax goes plain first, then the accent, opacity, and font
+    // are set, then the new syntax, so the document is styled once, in its
+    // font. A syntax that stays restyles only for what changed.
+    //
+    // The font goes on the editor widget, which copies it into its document's
+    // default font on each FontChange. An unchanged font raises none, so an
+    // unrelated config change costs nothing here
+    void applyFontAndStyle_()
+    {
+        auto path = model_->key().path();
+        auto syntax = syntaxFor_(path);
+
+        if (syntax != editor_->syntax()) {
+            editor_->setSyntax(TextHighlighter::Syntax::Plain);
+        }
+
+        editor_->setAccentColor(
+            syntax == TextHighlighter::Syntax::Fountain ? fountainAccentColor_
+                                                        : markdownAccentColor_);
+        editor_->setMarkupOpacity(markupOpacity_);
+        editor_->setFont(fontFor_(path));
+        editor_->setSyntax(syntax);
+    }
+
     void setup_()
     {
         // The find bar above the editor, in one content widget. Focus given
@@ -378,6 +502,25 @@ private:
         // the model's single shared stack is authoritative
         model_->registerView(view_doc);
         editor_->setDocument(view_doc);
+
+        connect(
+            editor_,
+            &TextEditor::linkActivated,
+            editor_,
+            [this](const QString& written, bool newTab) {
+                followLink_(written, newTab);
+            });
+
+        connect(
+            editor_,
+            &TextEditor::fontSizeStepped,
+            this,
+            &TextFileView::fontSizeStepRequested);
+
+        // A rename can change the file's extension
+        connect(model_, &AbstractFileModel::renamed, editor_, [this] {
+            applyFontAndStyle_();
+        });
 
         // After an undo/redo this view didn't originate, its visible cursor has
         // no reason to move (it saw an incoming edit, not a native undo). The
@@ -441,18 +584,26 @@ private:
 
         // The text changed, here or in another view: what matched may have
         // moved, gone, or appeared. The selection is left where it is
-        connect(viewDoc, &QTextDocument::contentsChange, this, [this] {
+        //
+        // These two read the find bar, so the find bar is their context: they
+        // end with it, and a view torn down child by child can't reach one
+        // already gone
+        connect(viewDoc, &QTextDocument::contentsChange, findBar_, [this] {
             if (!findBar_->isHidden()) {
                 findMatches_();
             }
         });
 
         // The cursor moved: the count says whether the selection is a match
-        connect(editor_, &QPlainTextEdit::cursorPositionChanged, this, [this] {
-            if (!findBar_->isHidden()) {
-                updateFindCount_();
-            }
-        });
+        connect(
+            editor_,
+            &QPlainTextEdit::cursorPositionChanged,
+            findBar_,
+            [this] {
+                if (!findBar_->isHidden()) {
+                    updateFindCount_();
+                }
+            });
     }
 
     // Find the bar's term again, tint what it matches, and show the count
@@ -576,8 +727,43 @@ private:
         editor_->setFocus();
     }
 
-    // The editor's context menu. Over a misspelled word, it starts with the
-    // dictionary's suggestions, then Add to dictionary and Ignore, sent as
+    // The link a destination as written leads to: a web address, opened in
+    // the system's browser; a heading in this file, moved to; or a file, for
+    // the window. Nothing for anything else. A new tab matters to a file link
+    // only
+    void followLink_(const QString& written, bool newTab)
+    {
+        using Kind = MarkdownLinks::Target::Kind;
+
+        auto target =
+            MarkdownLinks::targetOf(MarkdownLinks::destinationOf(written));
+
+        if (target.kind == Kind::Web) {
+            QDesktopServices::openUrl(QUrl(target.value));
+        } else if (target.kind == Kind::Heading) {
+            editor_->goToHeading(MarkdownLinks::headingSlug(target.value));
+        } else if (target.kind == Kind::File) {
+            emit fileLinkActivated(target.value, newTab);
+        }
+    }
+
+    // Whether followLink_ does anything with a destination as written. A file
+    // link may still find no file
+    [[nodiscard]] static bool isFollowable_(const QString& written)
+    {
+        using Kind = MarkdownLinks::Target::Kind;
+
+        auto kind =
+            MarkdownLinks::targetOf(MarkdownLinks::destinationOf(written)).kind;
+
+        return kind != Kind::None;
+    }
+
+    // The editor's context menu. Over a link, it starts with Open link (when
+    // followLink_ goes somewhere from it) and Copy link address, which copies
+    // the link's destination without its title or backslash escapes
+    // (MarkdownLinks::destinationOf). Over a misspelled word, the dictionary's
+    // suggestions come next, then Add to dictionary and Ignore, sent as
     // requests since a view doesn't know its vault. Then always Undo/Redo, the
     // clipboard items, Delete (the selection only), and Select All.
     //
@@ -593,9 +779,23 @@ private:
     {
         QMenu menu(editor_);
 
+        auto link = editor_->linkDestinationAt(pos);
+        QAction* open_link = nullptr;
+        QAction* copy_link = nullptr;
+
+        if (link) {
+            if (isFollowable_(*link)) {
+                open_link = menu.addAction(tr("Open link"));
+            }
+
+            copy_link = menu.addAction(tr("Copy link address"));
+            menu.addSeparator();
+        }
+
         auto word_cursor = editor_->wordAt(pos);
         auto word = word_cursor.selectedText();
-        auto misspelled = editor_->isMisspelled(word);
+        auto misspelled =
+            editor_->isSpellChecked(word_cursor) && editor_->isMisspelled(word);
 
         QStringList suggestions{};
         QList<QAction*> suggestion_actions{};
@@ -660,7 +860,12 @@ private:
             return;
         }
 
-        if (chosen == undo) {
+        if (chosen == open_link) {
+            followLink_(*link, false);
+        } else if (chosen == copy_link) {
+            QGuiApplication::clipboard()->setText(
+                MarkdownLinks::destinationOf(*link));
+        } else if (chosen == undo) {
             this->undo();
         } else if (chosen == redo) {
             this->redo();

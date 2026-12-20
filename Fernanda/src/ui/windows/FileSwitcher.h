@@ -128,11 +128,11 @@ public:
 //
 // The typed text, trimmed, also names a file in the window's own vault, from
 // its root: "/" separates folders, each part must pass UserTextEntry, and a
-// name without a text extension gets ".txt". Enter with no match, or
-// Shift+Enter always, picks it; if the file exists, the pick is its row. A
-// line under the field says what would be created, or why it can't be. The
-// switcher never touches the disk: Pick::isNew tells the caller to create it
-// (Vault::createFileAt).
+// name without a text extension gets the extension the vault gives new files
+// (VaultConfig::newFileExtension). Enter with no match, or Shift+Enter always,
+// picks it; if the file exists, the pick is its row. A line under the field
+// says what would be created, or why it can't be. The switcher never touches
+// the disk: Pick::isNew tells the caller to create it (Vault::createFileAt).
 //
 // Rows are marked RECENT and COMMON at the right
 // (Internal::FileSwitcherDelegate_). Focus stays in the field, which forwards
@@ -459,7 +459,7 @@ private:
 
         if (FileTypes::typeOf(Coco::Path(parts.last())) !=
             FileTypes::Type::Text) {
-            parts.last() += u".txt"_s;
+            parts.last() += vault_->config().newFileExtension();
         }
 
         auto relative = Coco::Path(parts.join(u'/'));

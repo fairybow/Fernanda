@@ -43,6 +43,7 @@ Nothing here is a promise or a schedule.
 ### Appearance
 
 - Themes, for the window and for the editor, saved in `.fernanda/appearance.json`
+- **Choosing the accent color,** or following the system's, as themes will choose system, light, dark, or a custom theme, for the window and the editor apart or together. Every accent today reads the palette's Accent role through a role constant (`UiConstants.h`, `ViewConstants.h`): switches, checkboxes, checked buttons, the focus timer's ring, the update notice, and Markdown's and Fountain's styling. A chosen accent would only need to set the role, and anything new that's accented should read it the same way
 - A reset button beside the font size slider
 - Font previews in the font list
 - Separate interface and monospace font settings
@@ -54,6 +55,10 @@ Nothing here is a promise or a schedule.
 - Place the cursor from a click in the margin
 - Scroll while a selection handle is held past the top or bottom edge
 - A handle for a selection end that is scrolled out of view
+
+### Markdown and Fountain
+
+- **Printing and a preview** for Markdown and Fountain: a read-only, formatted view of the file, and printing or exporting it to PDF as formatted. For Fountain, `fountain.h` would format the screenplay
 
 ### PDFs and images
 
@@ -165,7 +170,16 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Commands for the focus timer** (start or pause, skip, reset), as `timer.` actions, once there is a command palette to reach them from
 - **A checkable Show Menu Bar in the View menu,** named as the setting is and checked while the bar shows, in place of Toggle Menu Bar. The check would only ever be seen with the bar showing, so it says little. Worth changing if the View menu gains other show-or-hide items to match
 - **Two tools from the original Fernanda:** keeping a window on top of other programs, and keeping the computer awake while writing. Staying awake needs code for each platform
-- **Importing as Markdown.** A per-vault setting for how a type that can become Markdown (a Word document, today) is imported: as plain text, as now, or as Markdown with its italics, bold, headings, and lists kept. Fernanda doesn't render Markdown, so the marks would show as typed. Worth building if emphasis lost on import proves a real cost
+- **Highlighting prose,** off by default: parts of speech colored, as iA Writer does, fillers and clichés marked, and meter and rhyme for poetry. Parts of speech need a language model for every language a vault could be written in, which is a large dependency and a lot of upkeep, and meter and rhyme need a pronunciation dictionary and would work in English only. A word list of fillers and clichés is the one cheap part
+- **Importing as Markdown.** A per-vault setting for how a type that can become Markdown (a Word document, today) is imported: as plain text, as now, or as Markdown with its italics, bold, headings, and lists kept, styled as any Markdown file is. Worth building if emphasis lost on import proves a real cost
+- **Markdown across lines.** Styling works a line at a time, so emphasis, code, and links that run across a line break are left as typed, as are headings underlined with `===` or `---`. Styling a paragraph as one would mean restyling every line of it on each keystroke, and an underline restyles the line above it, which a line-at-a-time pass can't reach. Worth building if Markdown written with hard line breaks proves common
+- **Converting to and from Fountain,** as Convert to Markdown does for plain text. A screenplay and prose are laid out differently, so a converted file's text would still need rewriting, and renaming it does the same job. Worth building if moving drafts between prose and screenplay proves common
+- **Hiding Markdown's marks away from the cursor,** as Obsidian's Live Preview does. Qt's text editor gives every character room on the line and can't skip some. Shrinking the marks to nothing is fragile across fonts and scaling, and an editor of Fernanda's own is months of work. Worth a throwaway prototype first, if faded marks prove too busy, even at a low Markup opacity
+- **More of Markdown styled:** tables, footnotes, reference links, task boxes that tick with a click, YAML front matter (styled now as a rule, text, and a rule), and a mark at a line that ends in two spaces, Markdown's hard line break. Worth building as each proves wanted
+- **Following a link to a heading in another file** (`[Scene](Notes.md#scene-two)`). The file opens at its top. Worth building if links into other files' headings prove common
+- **Finding a linked file anywhere in the vault,** as Obsidian's shortest-path links do. A file link is looked for beside its file and from the vault's root only. Worth building if links written in Obsidian prove to rely on it
+- **Creating the file a link names** when it isn't there, as Obsidian creates a missing note. Worth building if links are used to plan files before writing them
+- **Ctrl held before the scroll starts,** as Obsidian requires for its font size adjustment, so a trackpad's scroll still coasting when Ctrl is pressed doesn't change the font size. It needs the timing of wheel events. Worth building if that proves to happen
 - **List numbers and bullets in imports.** A Word list item comes in as a plain line. Its number or bullet is worked out from the document's numbering definitions, with their levels, formats, and restarts, which is a reader of its own. Worth building if imported lists prove hard to follow
 - **More import types:** RTF, as Hearth imported, and OpenDocument text (`.odt`), which is a zip of XML like Word's. Each would be a converted type, read by its own header, as Word documents are. Old `.doc` files are a binary format with no simple reader. Worth building if drafts arrive in them
 - **Dropping outside files on a file tree,** importing them into the folder they're dropped on as Import does: copied if Fernanda opens them, converted if they're Word documents. Obsidian copies files dropped onto its file explorer. The tree takes only its own drags today. Worth building if the Import menu proves slow for bringing files in
@@ -180,7 +194,7 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **A list of repositories, cloning, and adding repositories,** as GitHub Desktop has. Fernanda opens vaults, and the repository is the one the vault is in. A clone is a folder to open as a vault
 - **Co-authors, skipping commit hooks, forks, and settings for large files (Git LFS) or worktrees.** Rare in solo writing. Git handles large files and worktrees without any interface, and Fernanda already follows a worktree's `.git` file
 
-- **Links, backlinks, and tags.** Fernanda is for plain text. Without links there is nothing to index and nothing to rewrite when a file is renamed
+- **Wikilinks, backlinks, and tags.** Fernanda is for plain text. Markdown's own links are followed (see "Links" in [Features.md](Features.md)), but nothing indexes them, so there are no backlinks, and renaming a file leaves the links to it as written
 - **Unsaved documents and save prompts.** Every file is on disk and always saved. An untitled, in-memory document would bring back the prompts, the modified markers, and the recovery machinery this design removes
 - **A Move Vault command.** Built once, for the Common Vault, then removed. On Windows other programs (the folder picker, the shell, the indexer, antivirus) hold handles on the folders being moved, and the old folders can't be deleted while they do. Fernanda can't release handles it doesn't own. Moving the folder from the file tree of a vault that contains it, which the vault follows, or in a file manager and opening it again, does the same job. Any vault can now be set as the Common Vault, which was what the command was for
 - **Following a vault's snapshots when it moves.** A renamed or moved vault's snapshots start again under a new tag, and its older ones stay in the folder. Following a move needs a record of where each vault's snapshots came from, which was built and removed (see "Rejected approaches" in [Architecture.md](Architecture.md)). The older snapshots are still there to keep or delete
@@ -197,6 +211,9 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Right-to-left layouts**
 - **Fetching on a timer.** GitHub Desktop fetches every hour. Fernanda's Git page contacts the repository's remote only when its sync button is clicked, so opening a vault never reaches the network on its own. The sync button's tooltip says when the repository last fetched, so a stale page is visible
 - **Committing or discarding a folder that holds its own repository.** Git lists one as a single entry without looking inside. Committing it records only a pointer to that repository's commit, so a clone gets an empty folder, and discarding it would trash the repository whole, its history included. The Git page leaves it out
+- **Saying when a heading link finds nothing.** A heading link that matches no heading does nothing, as in a browser. One dead link among working ones already points to a typo
+- **Fountain as a new-file type.** The New files setting is for the type a vault is mostly written in. A screenplay is one file among a vault's notes and drafts, made by naming it `.fountain`
+- **Fountain styled through `fountain.h`.** The library hands its caller the parsed text without the marks, and says nothing of where in the line each part was, which styling in place needs. Fernanda's own parser (`FountainSyntax.h`) works a line at a time, as the highlighter does. `fountain.h` stays the plan for a preview and printing
 - **Diffs in a monospace font.** A diff is in the vault's text font, so prose reads as it does in the editor
 - **Telling files apart by following symlinks.** A file is named by the path it was reached by, so a folder linked into a vault stays part of that vault. Following links would name it by its target, outside the vault, and break it there. A file reachable two ways through a link is two documents; Obsidian asks for link targets to be kept apart in the same way. Only a vault's own folder is followed through a link, so one folder opened two ways is one vault
 - **A mark of Fernanda's own for hidden folders** (a name starting with `+`, say), so that `.rescue-copies` could be shown by file managers on macOS and Linux while still hidden from a vault's tree. No other program follows such a mark, and a dot does the job: the folder is reached through Show Folder, and the docs say where it is
@@ -207,5 +224,5 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **The word "vault".** The per-project container might become a Project or a Notebook, and the shared one simply the Vault
 - **Autosave timing.** One second after typing stops and three seconds at most are working defaults, not settled numbers
 - **Sort order with hidden extensions.** Files sort by full name, so `a b.md` comes before `a.md` and the tree reads "a b", then "a". Whether to sort by the name shown is undecided
-- **Markdown rendering.** Not ruled out, and probably not the way Obsidian does it. What form it would take is undecided: styling in place with the markup left visible, a separate read-only preview, or something else. Whatever it is, the file stays plain text and is written back unchanged
 - **Folder links in the file tree.** The tree shows and expands symlinked folders; Go to File skips them. One of the two should change
+- **Markdown's and Fountain's own size, bold, and italic.** Markdown and Fountain files have a font family of their own and take the text font's size, bold, and italic. Whether they should have their own of those too, or whether Bold and Italic should reach them at all, is undecided

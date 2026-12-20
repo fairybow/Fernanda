@@ -153,7 +153,7 @@ importDocx_(Vault* vault, const PathKey& dir, const Coco::Path& path)
                      .arg(name) };
     }
 
-    auto key = vault->createFile(dir, path.stemQString(), conversion.text);
+    auto key = vault->createTextFile(dir, path.stemQString(), conversion.text);
 
     if (key.isEmpty()) {
         return { {}, notSaved_(path) };

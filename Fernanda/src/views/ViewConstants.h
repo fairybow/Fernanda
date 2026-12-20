@@ -16,6 +16,7 @@
 #pragma once
 
 #include <QColor>
+#include <QLatin1StringView>
 #include <QPalette>
 #include <QtTypes>
 
@@ -87,6 +88,33 @@ inline constexpr qreal MISSPELLING_WIDTH = 1.0;
 inline constexpr qreal MISSPELLING_AMPLITUDE = 1.0;
 inline constexpr qreal MISSPELLING_HALF_PERIOD = 2.0;
 inline constexpr qreal MISSPELLING_GAP = 2.0;
+
+// Markdown and Fountain styled in place (TextHighlighter). MARKUP_ACCENT_ROLE
+// colors what each syntax accents and, faded, its marks. MARKUP_TEXT_ROLE,
+// faded, takes its place with the accent off, and is what Fountain mutes.
+// MARKUP_LINK_ROLE colors a Markdown link's brackets and text and a task's box,
+// and its destination faded.
+//
+// The rest are Markdown's. HIGHLIGHT_COLOR is behind ==highlighted== text, a
+// fixed, translucent yellow, since no palette role means "marker pen".
+// HEADING_SCALES sizes heading levels 1 to 6 against the text's font size.
+// CODE_FONT_FAMILY is the face for code, a bundled font
+// (BundledFonts::families)
+inline constexpr auto MARKUP_TEXT_ROLE = QPalette::Text;
+inline constexpr auto MARKUP_ACCENT_ROLE = QPalette::Accent;
+inline constexpr auto MARKUP_LINK_ROLE = QPalette::Link;
+inline constexpr auto MARKDOWN_HIGHLIGHT_COLOR = QColor(255, 200, 0, 80);
+inline constexpr qreal MARKDOWN_HEADING_SCALES[6] = { 1.6, 1.4, 1.2,
+                                                      1.1, 1.0, 1.0 };
+inline constexpr QLatin1StringView MARKDOWN_CODE_FONT_FAMILY{ "mononoki" };
+
+// The faint panel behind a fenced code block, a quote, or inline code
+// (TextEditor): the text's color at PANEL_ALPHA out of 255, so it darkens a
+// light page and lightens a dark one, as ghostwriter's does. PANEL_RADIUS
+// rounds its corners
+inline constexpr auto MARKDOWN_PANEL_ROLE = QPalette::Text;
+inline constexpr int MARKDOWN_PANEL_ALPHA = 10;
+inline constexpr qreal MARKDOWN_PANEL_RADIUS = 5.0;
 
 // How many suggestions the editor's context menu offers for a misspelled word
 inline constexpr int SPELLING_SUGGESTIONS_MAX = 5;

@@ -84,6 +84,13 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabHeader.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabPaneLeaf.h
     ${PROJECT_SOURCE_DIR}/src/ui/widgets/GlyphButton.h
+    ${PROJECT_SOURCE_DIR}/src/views/AbstractFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/ImageFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/PdfFileView.h
+    ${PROJECT_SOURCE_DIR}/src/views/ZoomControl.h
+    ${PROJECT_SOURCE_DIR}/src/views/text/FindBar.h
+    ${PROJECT_SOURCE_DIR}/src/views/text/TextEditor.h
+    ${PROJECT_SOURCE_DIR}/src/views/text/TextFileView.h
 )
 
 app_configure_test_target(AppTestMocs)
@@ -112,6 +119,7 @@ app_add_test(BufferStoreTimedTest)
 app_add_test(DocxTest)
 app_add_test(FileTypesTest)
 app_add_test(FocusCycleTest)
+app_add_test(FountainSyntaxTest)
 app_add_test(GitDiffTest)
 app_add_test(GitRefNameTest)
 app_add_test(GitRemoteTest)
@@ -120,6 +128,8 @@ app_add_test(GitSafeDirectoryTest)
 app_add_test(GitStatusTest)
 app_add_test(ImportTypesTest)
 app_add_test(IoTest)
+app_add_test(MarkdownLinksTest)
+app_add_test(MarkdownSyntaxTest)
 app_add_test(MisspellingTest)
 app_add_test(PrimeDocumentTest)
 app_add_test(PathKeyTest)
@@ -130,7 +140,10 @@ app_add_test(SpellWordsTest)
 app_add_test(TabHistoryTest)
 app_add_test(TabPaneLeafTest)
 app_add_test(TextCountsTest)
+app_add_test(TextEditorTest)
 app_add_test(TextFileModelTest)
+app_add_test(TextFileViewTest)
+app_add_test(TextHighlighterTest)
 app_add_test(TextSearchTest)
 app_add_test(TranslationsTest)
 app_add_test(TypingHelpersTest)
@@ -143,6 +156,7 @@ app_add_test(VaultConfigTest)
 app_add_test(VaultNameTest)
 app_add_test(VaultTest)
 app_add_test(VaultTreeModelTest)
+app_add_test(ViewTeardownTest)
 app_add_test(WordListTest)
 app_add_test(WritingHistoryTest)
 app_add_test(ZipTest)
@@ -151,4 +165,10 @@ app_add_test(ZipTest)
 # installs it
 target_sources(SpellCheckersTest PRIVATE
     ${PROJECT_SOURCE_DIR}/resources/Dictionaries.qrc
+)
+
+# The icons the views paint, so the one test that shows every kind of view
+# draws them as the app does
+target_sources(ViewTeardownTest PRIVATE
+    ${PROJECT_SOURCE_DIR}/resources/Lucide.qrc
 )

@@ -44,10 +44,10 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the text font, whether tabs show their
-// header, as Obsidian's does, and whether the window shows its menu bar;
-// settings.json (Obsidian's app.json) holds the rest. load and save handle
-// both.
+// Two files: appearance.json holds the text, Markdown, and Fountain fonts,
+// whether tabs show their header, as Obsidian's does, and whether the window
+// shows its menu bar; settings.json (Obsidian's app.json) holds the rest. load
+// and save handle both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -73,6 +73,19 @@ public:
     static constexpr int DEFAULT_TEXT_FONT_SIZE = 12;
     static constexpr bool DEFAULT_TEXT_FONT_BOLD = false;
     static constexpr bool DEFAULT_TEXT_FONT_ITALIC = false;
+
+    // Markdown files (.md, .markdown) are shown in a family of their own, Lato,
+    // bundled beside the text font and matching it in x-height, unless the
+    // vault uses the text font for them too. Size, bold, and italic are the
+    // text font's either way
+    static constexpr auto DEFAULT_MARKDOWN_FONT_FAMILY = "Lato";
+    static constexpr bool DEFAULT_MARKDOWN_USES_TEXT_FONT = false;
+
+    // Fountain files (.fountain), screenplays, are shown in Courier Prime, the
+    // bundled screenplay face, unless the vault uses the text font for them
+    // too. Size, bold, and italic are the text font's either way
+    static constexpr auto DEFAULT_FOUNTAIN_FONT_FAMILY = "Courier Prime";
+    static constexpr bool DEFAULT_FOUNTAIN_USES_TEXT_FONT = false;
 
     static constexpr int MIN_TEXT_FONT_SIZE = 8;
     static constexpr int MAX_TEXT_FONT_SIZE = 48;
@@ -117,6 +130,30 @@ public:
     static constexpr bool DEFAULT_LINE_HIGHLIGHT = false;
     static constexpr bool DEFAULT_DOUBLE_CLICK_WHITESPACE = true;
     static constexpr bool DEFAULT_SELECTION_HANDLES = false;
+
+    // Markdown styled in place (views/text/TextHighlighter.h): a switch
+    // for it, and one each for the larger headings and the accent color.
+    // Those two keep their values while the switch is off, as the typing
+    // helpers do. All on
+    static constexpr bool DEFAULT_STYLE_MARKDOWN = true;
+    static constexpr bool DEFAULT_MARKDOWN_LARGE_HEADINGS = true;
+    static constexpr bool DEFAULT_MARKDOWN_ACCENT_COLOR = true;
+
+    // Fountain styled in place, the same way: a switch for it, and one for the
+    // accent color, which keeps its value while the switch is off. Both on
+    static constexpr bool DEFAULT_STYLE_FOUNTAIN = true;
+    static constexpr bool DEFAULT_FOUNTAIN_ACCENT_COLOR = true;
+
+    // How strongly Markdown's and Fountain's marks show, as a percentage: faded
+    // to about what ghostwriter shows. The MIN/MAX bounds are the slider's
+    // range and clamp a hand-edited file on load
+    static constexpr int DEFAULT_MARKUP_OPACITY = 40;
+    static constexpr int MIN_MARKUP_OPACITY = 10;
+    static constexpr int MAX_MARKUP_OPACITY = 100;
+
+    // The extension a new file is given (Vault::createUntitledFile, the file
+    // switcher): .txt or .md. Plain text, as new files have always been
+    static inline const QString DEFAULT_NEW_FILE_EXTENSION = u".txt"_s;
 
     // The typing helpers (views/text/TypingHelpers.h): a switch for all of
     // them, and one for each. A helper keeps its own value while the switch is
@@ -225,6 +262,30 @@ public:
         return textFontItalic_.value_or(DEFAULT_TEXT_FONT_ITALIC);
     }
 
+    [[nodiscard]] QString markdownFontFamily() const
+    {
+        return markdownFontFamily_.isEmpty()
+                   ? QString::fromLatin1(DEFAULT_MARKDOWN_FONT_FAMILY)
+                   : markdownFontFamily_;
+    }
+
+    [[nodiscard]] bool markdownUsesTextFont() const
+    {
+        return markdownUsesTextFont_.value_or(DEFAULT_MARKDOWN_USES_TEXT_FONT);
+    }
+
+    [[nodiscard]] QString fountainFontFamily() const
+    {
+        return fountainFontFamily_.isEmpty()
+                   ? QString::fromLatin1(DEFAULT_FOUNTAIN_FONT_FAMILY)
+                   : fountainFontFamily_;
+    }
+
+    [[nodiscard]] bool fountainUsesTextFont() const
+    {
+        return fountainUsesTextFont_.value_or(DEFAULT_FOUNTAIN_USES_TEXT_FONT);
+    }
+
     [[nodiscard]] bool tabHeader() const
     {
         return tabHeader_.value_or(DEFAULT_TAB_HEADER);
@@ -318,6 +379,37 @@ public:
         return selectionHandles_.value_or(DEFAULT_SELECTION_HANDLES);
     }
 
+    [[nodiscard]] bool styleMarkdown() const
+    {
+        return styleMarkdown_.value_or(DEFAULT_STYLE_MARKDOWN);
+    }
+
+    [[nodiscard]] bool markdownLargeHeadings() const
+    {
+        return markdownLargeHeadings_.value_or(DEFAULT_MARKDOWN_LARGE_HEADINGS);
+    }
+
+    [[nodiscard]] bool markdownAccentColor() const
+    {
+        return markdownAccentColor_.value_or(DEFAULT_MARKDOWN_ACCENT_COLOR);
+    }
+
+    [[nodiscard]] bool styleFountain() const
+    {
+        return styleFountain_.value_or(DEFAULT_STYLE_FOUNTAIN);
+    }
+
+    [[nodiscard]] bool fountainAccentColor() const
+    {
+        return fountainAccentColor_.value_or(DEFAULT_FOUNTAIN_ACCENT_COLOR);
+    }
+
+    // Percent
+    [[nodiscard]] int markupOpacity() const
+    {
+        return markupOpacity_.value_or(DEFAULT_MARKUP_OPACITY);
+    }
+
     [[nodiscard]] bool typingHelpers() const
     {
         return typingHelpers_.value_or(DEFAULT_TYPING_HELPERS);
@@ -336,6 +428,12 @@ public:
     [[nodiscard]] bool spellcheck() const
     {
         return spellcheck_.value_or(DEFAULT_SPELLCHECK);
+    }
+
+    [[nodiscard]] QString newFileExtension() const
+    {
+        return newFileExtension_.isEmpty() ? DEFAULT_NEW_FILE_EXTENSION
+                                           : newFileExtension_;
     }
 
     [[nodiscard]] QString spellcheckLanguage() const
@@ -429,6 +527,36 @@ public:
     [[nodiscard]] bool setTextFontItalic(bool italic)
     {
         return setBool_(textFontItalic_, textFontItalic(), italic);
+    }
+
+    [[nodiscard]] bool setMarkdownFontFamily(const QString& family)
+    {
+        if (family.isEmpty() || family == markdownFontFamily()) {
+            return false;
+        }
+
+        markdownFontFamily_ = family;
+        return true;
+    }
+
+    [[nodiscard]] bool setMarkdownUsesTextFont(bool uses)
+    {
+        return setBool_(markdownUsesTextFont_, markdownUsesTextFont(), uses);
+    }
+
+    [[nodiscard]] bool setFountainFontFamily(const QString& family)
+    {
+        if (family.isEmpty() || family == fountainFontFamily()) {
+            return false;
+        }
+
+        fountainFontFamily_ = family;
+        return true;
+    }
+
+    [[nodiscard]] bool setFountainUsesTextFont(bool uses)
+    {
+        return setBool_(fountainUsesTextFont_, fountainUsesTextFont(), uses);
     }
 
     [[nodiscard]] bool setTabHeader(bool shown)
@@ -537,6 +665,41 @@ public:
         return setBool_(selectionHandles_, selectionHandles(), shown);
     }
 
+    [[nodiscard]] bool setStyleMarkdown(bool styled)
+    {
+        return setBool_(styleMarkdown_, styleMarkdown(), styled);
+    }
+
+    [[nodiscard]] bool setMarkdownLargeHeadings(bool large)
+    {
+        return setBool_(markdownLargeHeadings_, markdownLargeHeadings(), large);
+    }
+
+    [[nodiscard]] bool setMarkdownAccentColor(bool colored)
+    {
+        return setBool_(markdownAccentColor_, markdownAccentColor(), colored);
+    }
+
+    [[nodiscard]] bool setStyleFountain(bool styled)
+    {
+        return setBool_(styleFountain_, styleFountain(), styled);
+    }
+
+    [[nodiscard]] bool setFountainAccentColor(bool colored)
+    {
+        return setBool_(fountainAccentColor_, fountainAccentColor(), colored);
+    }
+
+    [[nodiscard]] bool setMarkupOpacity(int percent)
+    {
+        return setInt_(
+            markupOpacity_,
+            markupOpacity(),
+            percent,
+            MIN_MARKUP_OPACITY,
+            MAX_MARKUP_OPACITY);
+    }
+
     [[nodiscard]] bool setTypingHelpers(bool enabled)
     {
         return setBool_(typingHelpers_, typingHelpers(), enabled);
@@ -555,6 +718,18 @@ public:
     [[nodiscard]] bool setSpellcheck(bool enabled)
     {
         return setBool_(spellcheck_, spellcheck(), enabled);
+    }
+
+    // Only .txt and .md are taken
+    [[nodiscard]] bool setNewFileExtension(const QString& extension)
+    {
+        if (!isNewFileExtension_(extension) ||
+            extension == newFileExtension()) {
+            return false;
+        }
+
+        newFileExtension_ = extension;
+        return true;
     }
 
     [[nodiscard]] bool setSpellcheckLanguage(const QString& language)
@@ -667,6 +842,26 @@ public:
 
         readBool_(appearance, TEXT_FONT_BOLD_KEY_, textFontBold_);
         readBool_(appearance, TEXT_FONT_ITALIC_KEY_, textFontItalic_);
+
+        if (auto value = appearance.value(MARKDOWN_FONT_FAMILY_KEY_);
+            value.isString() && !value.toString().isEmpty()) {
+            markdownFontFamily_ = value.toString();
+        }
+
+        readBool_(
+            appearance,
+            MARKDOWN_USES_TEXT_FONT_KEY_,
+            markdownUsesTextFont_);
+
+        if (auto value = appearance.value(FOUNTAIN_FONT_FAMILY_KEY_);
+            value.isString() && !value.toString().isEmpty()) {
+            fountainFontFamily_ = value.toString();
+        }
+
+        readBool_(
+            appearance,
+            FOUNTAIN_USES_TEXT_FONT_KEY_,
+            fountainUsesTextFont_);
         readBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         readBool_(appearance, MENU_BAR_KEY_, menuBar_);
 
@@ -707,6 +902,25 @@ public:
             DOUBLE_CLICK_WHITESPACE_KEY_,
             doubleClickWhitespace_);
         readBool_(settings, SELECTION_HANDLES_KEY_, selectionHandles_);
+        readBool_(settings, STYLE_MARKDOWN_KEY_, styleMarkdown_);
+        readBool_(
+            settings,
+            MARKDOWN_LARGE_HEADINGS_KEY_,
+            markdownLargeHeadings_);
+        readBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
+        readBool_(settings, STYLE_FOUNTAIN_KEY_, styleFountain_);
+        readBool_(settings, FOUNTAIN_ACCENT_COLOR_KEY_, fountainAccentColor_);
+        readInt_(
+            settings,
+            MARKUP_OPACITY_KEY_,
+            markupOpacity_,
+            MIN_MARKUP_OPACITY,
+            MAX_MARKUP_OPACITY);
+        if (auto value = settings.value(NEW_FILE_EXTENSION_KEY_);
+            value.isString() && isNewFileExtension_(value.toString())) {
+            newFileExtension_ = value.toString();
+        }
+
         readBool_(settings, TYPING_HELPERS_KEY_, typingHelpers_);
         readBool_(settings, AUTO_PAIRS_KEY_, autoPairs_);
         readBool_(settings, BARGING_KEY_, barging_);
@@ -782,6 +996,24 @@ public:
 
         writeBool_(appearance, TEXT_FONT_BOLD_KEY_, textFontBold_);
         writeBool_(appearance, TEXT_FONT_ITALIC_KEY_, textFontItalic_);
+
+        if (!markdownFontFamily_.isEmpty()) {
+            appearance[MARKDOWN_FONT_FAMILY_KEY_] = markdownFontFamily_;
+        }
+
+        writeBool_(
+            appearance,
+            MARKDOWN_USES_TEXT_FONT_KEY_,
+            markdownUsesTextFont_);
+
+        if (!fountainFontFamily_.isEmpty()) {
+            appearance[FOUNTAIN_FONT_FAMILY_KEY_] = fountainFontFamily_;
+        }
+
+        writeBool_(
+            appearance,
+            FOUNTAIN_USES_TEXT_FONT_KEY_,
+            fountainUsesTextFont_);
         writeBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         writeBool_(appearance, MENU_BAR_KEY_, menuBar_);
 
@@ -818,6 +1050,20 @@ public:
             DOUBLE_CLICK_WHITESPACE_KEY_,
             doubleClickWhitespace_);
         writeBool_(settings, SELECTION_HANDLES_KEY_, selectionHandles_);
+        writeBool_(settings, STYLE_MARKDOWN_KEY_, styleMarkdown_);
+        writeBool_(
+            settings,
+            MARKDOWN_LARGE_HEADINGS_KEY_,
+            markdownLargeHeadings_);
+        writeBool_(settings, MARKDOWN_ACCENT_COLOR_KEY_, markdownAccentColor_);
+        writeBool_(settings, STYLE_FOUNTAIN_KEY_, styleFountain_);
+        writeBool_(settings, FOUNTAIN_ACCENT_COLOR_KEY_, fountainAccentColor_);
+        writeInt_(settings, MARKUP_OPACITY_KEY_, markupOpacity_);
+
+        if (!newFileExtension_.isEmpty()) {
+            settings[NEW_FILE_EXTENSION_KEY_] = newFileExtension_;
+        }
+
         writeBool_(settings, TYPING_HELPERS_KEY_, typingHelpers_);
         writeBool_(settings, AUTO_PAIRS_KEY_, autoPairs_);
         writeBool_(settings, BARGING_KEY_, barging_);
@@ -869,6 +1115,14 @@ private:
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
     static inline const QString TEXT_FONT_BOLD_KEY_ = u"textFontBold"_s;
     static inline const QString TEXT_FONT_ITALIC_KEY_ = u"textFontItalic"_s;
+    static inline const QString MARKDOWN_FONT_FAMILY_KEY_ =
+        u"markdownFontFamily"_s;
+    static inline const QString MARKDOWN_USES_TEXT_FONT_KEY_ =
+        u"markdownUsesTextFont"_s;
+    static inline const QString FOUNTAIN_FONT_FAMILY_KEY_ =
+        u"fountainFontFamily"_s;
+    static inline const QString FOUNTAIN_USES_TEXT_FONT_KEY_ =
+        u"fountainUsesTextFont"_s;
     static inline const QString TAB_HEADER_KEY_ = u"showViewHeader"_s;
     static inline const QString MENU_BAR_KEY_ = u"showMenuBar"_s;
 
@@ -897,6 +1151,16 @@ private:
     static inline const QString DOUBLE_CLICK_WHITESPACE_KEY_ =
         u"doubleClickWhitespace"_s;
     static inline const QString SELECTION_HANDLES_KEY_ = u"selectionHandles"_s;
+    static inline const QString STYLE_MARKDOWN_KEY_ = u"styleMarkdown"_s;
+    static inline const QString MARKDOWN_LARGE_HEADINGS_KEY_ =
+        u"markdownLargeHeadings"_s;
+    static inline const QString MARKDOWN_ACCENT_COLOR_KEY_ =
+        u"markdownAccentColor"_s;
+    static inline const QString STYLE_FOUNTAIN_KEY_ = u"styleFountain"_s;
+    static inline const QString FOUNTAIN_ACCENT_COLOR_KEY_ =
+        u"fountainAccentColor"_s;
+    static inline const QString MARKUP_OPACITY_KEY_ = u"markupOpacity"_s;
+    static inline const QString NEW_FILE_EXTENSION_KEY_ = u"newFileExtension"_s;
     static inline const QString TYPING_HELPERS_KEY_ = u"typingHelpers"_s;
     static inline const QString AUTO_PAIRS_KEY_ = u"autoPairs"_s;
     static inline const QString BARGING_KEY_ = u"barging"_s;
@@ -921,6 +1185,10 @@ private:
     std::optional<int> textFontSize_{};
     std::optional<bool> textFontBold_{};
     std::optional<bool> textFontItalic_{};
+    QString markdownFontFamily_{};
+    std::optional<bool> markdownUsesTextFont_{};
+    QString fountainFontFamily_{};
+    std::optional<bool> fountainUsesTextFont_{};
     std::optional<bool> tabHeader_{};
     std::optional<bool> menuBar_{};
 
@@ -942,6 +1210,13 @@ private:
     std::optional<bool> lineHighlight_{};
     std::optional<bool> doubleClickWhitespace_{};
     std::optional<bool> selectionHandles_{};
+    std::optional<bool> styleMarkdown_{};
+    std::optional<bool> markdownLargeHeadings_{};
+    std::optional<bool> markdownAccentColor_{};
+    std::optional<bool> styleFountain_{};
+    std::optional<bool> fountainAccentColor_{};
+    std::optional<int> markupOpacity_{};
+    QString newFileExtension_{};
     std::optional<bool> typingHelpers_{};
     std::optional<bool> autoPairs_{};
     std::optional<bool> barging_{};
@@ -969,6 +1244,12 @@ private:
     static Coco::Path settingsPath_(const Coco::Path& vaultRoot)
     {
         return vaultDotDir(vaultRoot) / SETTINGS_FILE_NAME_;
+    }
+
+    // The extensions a new file can be given (DEFAULT_NEW_FILE_EXTENSION)
+    [[nodiscard]] static bool isNewFileExtension_(const QString& extension)
+    {
+        return extension == u".txt"_s || extension == u".md"_s;
     }
 
     // The three steps every on/off setting shares, so each one's getter,

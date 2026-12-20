@@ -36,8 +36,9 @@ using Fernanda::VaultConfig;
 // United States, US English in it or with no locale, and the locale's own name
 // for any other language. The locale is given here, not read from the system,
 // which differs from machine to machine. And where the tab header's switch is
-// kept, and how the snapshot settings are kept and bounded, in a vault's files
-// in a temporary folder.
+// kept, how the snapshot settings are kept and bounded, and how the Markdown
+// and Fountain fonts, the Markdown and Fountain switches, the markup opacity,
+// and the new-file type are kept, in a vault's files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -184,6 +185,199 @@ private slots:
             bounded.snapshotInterval(),
             VaultConfig::MIN_SNAPSHOT_INTERVAL);
         QCOMPARE(bounded.snapshotsKept(), VaultConfig::MAX_SNAPSHOTS_KEPT);
+    }
+
+    // 40% until set, and kept in settings.json. A number outside the slider's
+    // range, set or hand-edited, is brought into it
+    void theMarkupOpacityIsKeptAndBounded()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QCOMPARE(defaults.markupOpacity(), 40);
+
+        VaultConfig config{};
+        QVERIFY(config.setMarkupOpacity(75));
+        QVERIFY(config.setMarkupOpacity(0));
+        QCOMPARE(config.markupOpacity(), VaultConfig::MIN_MARKUP_OPACITY);
+        QVERIFY(config.setMarkupOpacity(75));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.markupOpacity(), 75);
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({ "markupOpacity": 500 })");
+        file.close();
+
+        VaultConfig bounded{};
+        bounded.load(root);
+        QCOMPARE(bounded.markupOpacity(), VaultConfig::MAX_MARKUP_OPACITY);
+    }
+
+    // Plain text until set to Markdown, and kept in settings.json. Any other
+    // extension is refused, set or hand-edited
+    void newFilesArePlainTextUntilSetAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QCOMPARE(config.newFileExtension(), u".txt"_s);
+        QVERIFY(!config.setNewFileExtension(u".txt"_s));
+        QVERIFY(!config.setNewFileExtension(u".fountain"_s));
+        QVERIFY(!config.setNewFileExtension(u"md"_s));
+        QVERIFY(config.setNewFileExtension(u".md"_s));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.newFileExtension(), u".md"_s);
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({ "newFileExtension": ".exe" })");
+        file.close();
+
+        VaultConfig refused{};
+        refused.load(root);
+        QCOMPARE(refused.newFileExtension(), u".txt"_s);
+    }
+
+    // Lato, used, until set, and kept in appearance.json. An empty family is
+    // refused
+    void theMarkdownFontIsItsOwnUntilSetAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QCOMPARE(config.markdownFontFamily(), u"Lato"_s);
+        QVERIFY(!config.markdownUsesTextFont());
+        QVERIFY(!config.setMarkdownFontFamily(u"Lato"_s));
+        QVERIFY(!config.setMarkdownFontFamily(QString{}));
+        QVERIFY(config.setMarkdownFontFamily(u"Courier Prime"_s));
+        QVERIFY(!config.setMarkdownUsesTextFont(false));
+        QVERIFY(config.setMarkdownUsesTextFont(true));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(
+            appearance.value(u"markdownFontFamily"_s).toString(),
+            u"Courier Prime"_s);
+        QCOMPARE(
+            appearance.value(u"markdownUsesTextFont"_s).toBool(false),
+            true);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.markdownFontFamily(), u"Courier Prime"_s);
+        QVERIFY(loaded.markdownUsesTextFont());
+    }
+
+    // Courier Prime, used, until set, and kept in appearance.json. An empty
+    // family is refused
+    void theFountainFontIsItsOwnUntilSetAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QCOMPARE(config.fountainFontFamily(), u"Courier Prime"_s);
+        QVERIFY(!config.fountainUsesTextFont());
+        QVERIFY(!config.setFountainFontFamily(u"Courier Prime"_s));
+        QVERIFY(!config.setFountainFontFamily(QString{}));
+        QVERIFY(config.setFountainFontFamily(u"mononoki"_s));
+        QVERIFY(!config.setFountainUsesTextFont(false));
+        QVERIFY(config.setFountainUsesTextFont(true));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(
+            appearance.value(u"fountainFontFamily"_s).toString(),
+            u"mononoki"_s);
+        QCOMPARE(
+            appearance.value(u"fountainUsesTextFont"_s).toBool(false),
+            true);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.fountainFontFamily(), u"mononoki"_s);
+        QVERIFY(loaded.fountainUsesTextFont());
+    }
+
+    // Both on until switched off, and kept in settings.json
+    void fountainSwitchesAreOnUntilSwitchedOffAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QVERIFY(defaults.styleFountain());
+        QVERIFY(defaults.fountainAccentColor());
+
+        VaultConfig config{};
+        QVERIFY(!config.setStyleFountain(true));
+        QVERIFY(config.setStyleFountain(false));
+        QVERIFY(config.setFountainAccentColor(false));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto settings = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(settings.value(u"styleFountain"_s).toBool(true), false);
+        QCOMPARE(settings.value(u"fountainAccentColor"_s).toBool(true), false);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.styleFountain());
+        QVERIFY(!loaded.fountainAccentColor());
+        QVERIFY(loaded.styleMarkdown());
+    }
+
+    // All three on until switched off, and kept in settings.json
+    void markdownSwitchesAreOnUntilSwitchedOffAndKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig defaults{};
+        QVERIFY(defaults.styleMarkdown());
+        QVERIFY(defaults.markdownLargeHeadings());
+        QVERIFY(defaults.markdownAccentColor());
+
+        VaultConfig config{};
+        QVERIFY(!config.setStyleMarkdown(true));
+        QVERIFY(config.setStyleMarkdown(false));
+        QVERIFY(config.setMarkdownLargeHeadings(false));
+        QVERIFY(config.setMarkdownAccentColor(false));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto settings = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(settings.value(u"styleMarkdown"_s).toBool(true), false);
+        QCOMPARE(
+            settings.value(u"markdownLargeHeadings"_s).toBool(true),
+            false);
+        QCOMPARE(settings.value(u"markdownAccentColor"_s).toBool(true), false);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.styleMarkdown());
+        QVERIFY(!loaded.markdownLargeHeadings());
+        QVERIFY(!loaded.markdownAccentColor());
     }
 };
 

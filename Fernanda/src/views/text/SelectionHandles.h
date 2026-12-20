@@ -62,7 +62,9 @@ namespace Fernanda {
 //
 // A plain class the editor owns by value, using only QPlainTextEdit's public
 // interface. Colors are palette roles read at each paint, so they follow
-// palette and color-group changes. Left-to-right text only
+// palette and color-group changes. The pointer is the editor's to set, from
+// isDragging and isHovering, as other things change it too. Left-to-right
+// text only
 class SelectionHandles
 {
 public:
@@ -73,9 +75,13 @@ public:
 
     [[nodiscard]] bool isEnabled() const noexcept { return enabled_; }
 
-    // The viewport tracks the mouse only while the handles are on: the hover
-    // cursor needs move events with no button held, and nothing else here
-    // does
+    // For the pointer, which the editor sets: a closed hand while dragging, an
+    // open hand while over a handle
+    [[nodiscard]] bool isDragging() const noexcept { return dragging_; }
+    [[nodiscard]] bool isHovering() const noexcept { return hovering_; }
+
+    // Hovering needs move events with no button held, which the editor's
+    // viewport always tracks
     void setEnabled(bool enabled)
     {
         if (enabled == enabled_) {
@@ -85,11 +91,9 @@ public:
         enabled_ = enabled;
         dragging_ = false;
         selecting_ = false;
-        setHovering_(false);
+        hovering_ = false;
 
-        auto* viewport = editor_->viewport();
-        viewport->setMouseTracking(enabled);
-        viewport->update();
+        editor_->viewport()->update();
     }
 
     // Draw the handles, from the editor's paintEvent once the text is drawn.
@@ -168,7 +172,6 @@ public:
                                  ? cursor.selectionEnd()
                                  : cursor.selectionStart();
 
-        editor_->viewport()->setCursor(Qt::ClosedHandCursor);
         return true;
     }
 
@@ -177,9 +180,9 @@ public:
     // in the middle of the handle's row. Dragging past the fixed end simply
     // selects the other way.
     //
-    // Not dragging, only the hover cursor changes, and the move is left to
-    // the editor. A move with the button up ends a selection whose release
-    // never arrived
+    // Not dragging, only whether a handle is hovered changes, and the move is
+    // left to the editor. A move with the button up ends a selection whose
+    // release never arrived
     bool mouseMove(const QMouseEvent* event)
     {
         if (!enabled_) {
@@ -191,7 +194,7 @@ public:
                 setSelecting_(false);
             }
 
-            setHovering_(hitTest_(event->position()) != Handle_::None);
+            hovering_ = hitTest_(event->position()) != Handle_::None;
             return false;
         }
 
@@ -220,11 +223,7 @@ public:
         }
 
         dragging_ = false;
-
-        // Whatever cursor the drag left, set the one for where it ended
         hovering_ = hitTest_(event->position()) != Handle_::None;
-        editor_->viewport()->setCursor(
-            hovering_ ? Qt::OpenHandCursor : Qt::IBeamCursor);
 
         return true;
     }
@@ -387,19 +386,6 @@ private:
         }
 
         return Handle_::None;
-    }
-
-    // An open hand over a handle, the text area's I-beam elsewhere. Set only
-    // when it changes, not on every mouse move
-    void setHovering_(bool hovering)
-    {
-        if (hovering == hovering_) {
-            return;
-        }
-
-        hovering_ = hovering;
-        editor_->viewport()->setCursor(
-            hovering ? Qt::OpenHandCursor : Qt::IBeamCursor);
     }
 
     // A teardrop: the tip at anchor, the bulb below it, joined by the two

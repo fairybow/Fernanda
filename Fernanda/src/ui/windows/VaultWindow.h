@@ -89,6 +89,7 @@
 #include "views/AbstractFileView.h"
 #include "views/ImageFileView.h"
 #include "views/PdfFileView.h"
+#include "views/text/MarkdownLinks.h"
 #include "views/text/TextFileView.h"
 
 namespace Fernanda::Ui {
@@ -901,11 +902,13 @@ private:
     // New File: create an empty file at the vault root and open it over the
     // active leaf's current tab — ReplaceActive, the newly-created-file
     // semantics openFile documents — or add it if that tab is pinned or the
-    // leaf is empty. createFile warns and returns empty on failure, which we
-    // drop
+    // leaf is empty. createUntitledFile warns and returns empty on failure,
+    // which we drop
     void onNewFileRequested_()
     {
-        auto key = vault_->createFile(vault_->rootKey());
+        auto key = vault_->createUntitledFile(
+            vault_->rootKey(),
+            vault_->config().newFileExtension());
         if (key.isEmpty()) {
             return;
         }
@@ -1139,6 +1142,39 @@ private:
                 vault_,
                 &Vault::ignoreWord);
 
+            // The text's size is this window's vault's, whichever vault the
+            // file is in
+            connect(
+                text_view,
+                &TextFileView::fontSizeStepRequested,
+                text_view,
+                [vault = vault_](int steps) {
+                    vault->setConfig(
+                        &VaultConfig::setTextFontSize,
+                        vault->config().textFontSize() + steps);
+                });
+            connect(
+                text_view,
+                &TextFileView::fontSizeResetRequested,
+                text_view,
+                [vault = vault_] {
+                    vault->setConfig(
+                        &VaultConfig::setTextFontSize,
+                        VaultConfig::DEFAULT_TEXT_FONT_SIZE);
+                });
+
+            // Queued, so the click that followed the link is done before the
+            // view is replaced. The view is the context, so a link from a view
+            // closed in between goes nowhere
+            connect(
+                text_view,
+                &TextFileView::fileLinkActivated,
+                text_view,
+                [this, text_view](const QString& path, bool newTab) {
+                    openFileLink_(text_view, path, newTab);
+                },
+                Qt::QueuedConnection);
+
             // So does its writing history. An edit typed here, or an undo or
             // redo asked for here, names this view's local document as its
             // source, so of every view of the buffer, in every window, only
@@ -1337,6 +1373,54 @@ private:
             tree->replacePage(current, page, title);
         } else {
             tree->addToActiveLeaf(page, title);
+        }
+    }
+
+    // A file link followed in view, path as the link spells it. The file is
+    // MarkdownLinks::linkedFile's, looked for from the linking file's vault,
+    // and the link goes nowhere if there's none or it isn't in one of this
+    // window's vaults.
+    //
+    // The file takes the view's own tab, so the tab's back arrow returns to the
+    // link, and a link to the file the tab already shows leaves it be. With
+    // newTab, or in a pinned tab, it opens in a new tab in the active leaf
+    // (which the click made the view's), even the same file, as Obsidian does
+    void openFileLink_(AbstractFileView* view, const QString& path, bool newTab)
+    {
+        auto* tree = treeHosting_(view);
+        auto source = view->model()->key();
+        auto* source_vault = vaultOf_(source);
+
+        if (!tree || !source_vault) {
+            return;
+        }
+
+        auto key = PathKey::of(
+            MarkdownLinks::linkedFile(
+                source.path().parent(),
+                source_vault->root(),
+                path));
+
+        if (key.isEmpty() || !vaultOf_(key)) {
+            return;
+        }
+
+        auto replace = !newTab && !isPagePinned(view);
+
+        if (replace && key == source) {
+            return;
+        }
+
+        auto* linked = makeView_(key, lossyOpenPrompt_(tree->window()));
+        if (!linked) {
+            return; // refused (unreadable); the store warned
+        }
+
+        if (replace) {
+            passTabHistoryOn_(view, linked);
+            tree->replacePage(view, linked, linked->model()->title());
+        } else {
+            tree->addToActiveLeaf(linked, linked->model()->title());
         }
     }
 
@@ -2057,7 +2141,9 @@ private:
                 return;
             }
 
-            auto key = vault_->createFile(vault_->rootKey());
+            auto key = vault_->createUntitledFile(
+                vault_->rootKey(),
+                vault_->config().newFileExtension());
             if (key.isEmpty()) {
                 return; // Vault already warned
             }

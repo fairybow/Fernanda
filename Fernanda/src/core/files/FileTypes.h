@@ -105,6 +105,40 @@ inline constexpr ExtensionEntry_ EXTENSIONS_[] = {
     return typeOf(path) != Type::Unsupported;
 }
 
+// Whether a file is Markdown, by its extension: `.md` or `.markdown`, both
+// Text in the table. The editor styles these and Fountain files; other text
+// files are plain
+[[nodiscard]] inline bool isMarkdown(const Coco::Path& path)
+{
+    auto ext = path.extQString();
+
+    return ext.compare(u".md"_s, Qt::CaseInsensitive) == 0 ||
+           ext.compare(u".markdown"_s, Qt::CaseInsensitive) == 0;
+}
+
+// Whether a file is Fountain, a screenplay, by its extension: `.fountain`,
+// Text in the table
+[[nodiscard]] inline bool isFountain(const Coco::Path& path)
+{
+    return path.extQString().compare(u".fountain"_s, Qt::CaseInsensitive) == 0;
+}
+
+// The name a text file takes when converted between plain text and Markdown:
+// a `.txt` file's becomes `.md`, and a Markdown file's becomes `.txt`. Empty
+// for any other file, which has no conversion
+[[nodiscard]] inline QString convertedName(const Coco::Path& path)
+{
+    if (isMarkdown(path)) {
+        return path.stemQString() + u".txt"_s;
+    }
+
+    if (path.extQString().compare(u".txt"_s, Qt::CaseInsensitive) == 0) {
+        return path.stemQString() + u".md"_s;
+    }
+
+    return {};
+}
+
 // Every type Fernanda opens, once each, in the table's order
 [[nodiscard]] inline QList<Type> types()
 {

@@ -34,14 +34,20 @@ namespace Fernanda::Ui {
 // A font family picker. The list runs, separated into groups:
 //
 //   [missing]  the current family, when this machine doesn't have it
-//   default    the default text font (VaultConfig), bundled
+//   default    each file type's default font (VaultConfig), all bundled
 //   bundled    the other fonts Fernanda ships (BundledFonts)
 //   system     every other family the font database knows
 //
 // Bundled families are registered with the application's font database, so
-// they're in its family list too; they're dropped from the system group so
-// none appears twice. Private families (macOS's dot-prefixed system fonts,
-// which aren't meant to be picked) are dropped as well.
+// they're in its family list too; they're dropped from the system group so none
+// appears twice. So is any other family the bundled files registered
+// (BundledFonts::registeredFamilies), such as "OpenDyslexic Italic": they
+// aren't installed on the system, and Bold and Italic already cover the style
+// changes a vault makes. On Linux, a family the database has from more than one
+// foundry is listed once per foundry, as "Family [Foundry]", so names are
+// compared without that suffix (familyOf_). Private families (macOS's
+// dot-prefixed system fonts, which aren't meant to be picked) are dropped as
+// well.
 //
 // Families aren't filtered by name: dropping those that end in Bold, Light,
 // Black, and the like would also drop real families ("Arial Black"). And a
@@ -72,22 +78,39 @@ public:
     [[nodiscard]] QString family() const { return currentData().toString(); }
 
 private:
+    // A database family name without a "[Foundry]" suffix
+    [[nodiscard]] static QString familyOf_(const QString& family)
+    {
+        auto foundry = family.lastIndexOf(u" ["_s);
+        return family.endsWith(u']') && foundry > 0 ? family.left(foundry)
+                                                    : family;
+    }
+
     void setup_(const QString& currentFamily)
     {
-        auto default_family =
-            QString::fromLatin1(VaultConfig::DEFAULT_TEXT_FONT_FAMILY);
+        QStringList defaults{
+            QString::fromLatin1(VaultConfig::DEFAULT_TEXT_FONT_FAMILY),
+            QString::fromLatin1(VaultConfig::DEFAULT_MARKDOWN_FONT_FAMILY),
+            QString::fromLatin1(VaultConfig::DEFAULT_FOUNTAIN_FONT_FAMILY)
+        };
 
         auto bundled = BundledFonts::families();
-        bundled.removeAll(default_family);
+        QSet<QString> listed_bundled(bundled.cbegin(), bundled.cend());
 
-        QSet<QString> listed_bundled(
-            BundledFonts::families().cbegin(),
-            BundledFonts::families().cend());
-        listed_bundled << default_family;
+        for (const auto& family : defaults) {
+            bundled.removeAll(family);
+            listed_bundled << family;
+        }
 
+        // A listed bundled family is checked for apart from the registered
+        // ones: if its file failed to load, a system font of the same name
+        // would otherwise be listed again under system
         QStringList system{};
         for (const auto& family : QFontDatabase::families()) {
-            if (listed_bundled.contains(family) ||
+            auto name = familyOf_(family);
+
+            if (listed_bundled.contains(name) ||
+                BundledFonts::registeredFamilies().contains(name) ||
                 QFontDatabase::isPrivateFamily(family)) {
                 continue;
             }
@@ -103,7 +126,10 @@ private:
             insertSeparator(count());
         }
 
-        addFamily_(default_family);
+        for (const auto& family : defaults) {
+            addFamily_(family);
+        }
+
         insertSeparator(count());
 
         for (const auto& family : bundled) {

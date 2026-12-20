@@ -94,6 +94,19 @@ public:
 
     ~VaultTreeView() override { TRACER; }
 
+    // The file type that goes without a badge (VaultTreeItemDelegate), drawn
+    // at once. The sidebar sets it on every config change, so one that leaves
+    // it as it was costs nothing
+    void setUnlabeledExtension(const QString& extension)
+    {
+        if (extension == itemDelegate_->unlabeledExtension()) {
+            return;
+        }
+
+        itemDelegate_->setUnlabeledExtension(extension);
+        viewport()->update();
+    }
+
     // The row at a point, but only within the row's wash (Style::itemWashRect):
     // beside it, left of a nested row or in the margin at either side, is no
     // row. The wash is what shows a row's extent, so a point outside it is
@@ -329,6 +342,7 @@ protected:
 
 private:
     VaultTreeModel* treeModel_;
+    VaultTreeItemDelegate* itemDelegate_ = nullptr;
 
     QWidget* overlay_ = nullptr; // the target highlight
     QPoint dragStartPos_{};
@@ -369,7 +383,8 @@ private:
         viewport()->setBackgroundRole(QPalette::Window);
 
         // Each file row's right-anchored extension badge
-        setItemDelegate(new VaultTreeItemDelegate(treeModel_, this));
+        itemDelegate_ = new VaultTreeItemDelegate(treeModel_, this);
+        setItemDelegate(itemDelegate_);
 
         // The hovered row follows the pointer while a scroll bar is dragged
         HoverSync::followScrollBars(this);

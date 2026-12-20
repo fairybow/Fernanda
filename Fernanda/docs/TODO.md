@@ -5,6 +5,21 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] JP UI text
+- [x] Merriweather and Merriweather Sans looked thin and blocky at the 12 pt default on a 100% display, the tops of curved letters most of all. Google's builds carry no hinting, so nothing snaps a thin stroke to the pixel grid at 16 pixels, and Merriweather thins its strokes where a curve meets a stem. Replaced by Literata, which keeps its joins at full weight, and Lato, which is hinted (see "Rejected approaches" in [Architecture.md](Architecture.md))
+- [x] Change branding/site font when decided. Literata stays the brand's typeface, and the text default
+- [ ] Currently, clicking links to Markdown headers puts the header center screen. Should it go to top (if possible) instead?
+- [x] Settings toggle for default new tab file type (TXT or MD). **Settings → Editor → New files**
+- [x] Make the MD links followable (browser or within document itself). See "Links" in [Features.md](Features.md)
+- [x] Background for code blocks / lines. Painted panels behind code blocks, quotes, and inline code
+- [x] Different default font for MD vs TXT? Lato for Markdown beside Literata, and Courier Prime for Fountain
+- [x] Potentially swap no-TXT indicator to no-MD indicator when switching new file type. The tree leaves the new-file type unlabeled
+- [x] A link inside another link's text (`[a [b](c) d](e)`) was styled, and followed, as the outer link, to `e`, with `[b](c)` as its text. CommonMark lets no link contain another: the inner `[b](c)` is the link, and the outer brackets and `(e)` are plain text. Links are now found as CommonMark finds them, with a stack of open brackets, so the innermost link wins. An image can still sit in a link's text (`[![alt](img.png)](page)`), and a link in an image's
+- [x] A nested list item's marker wasn't styled when indented by a tab or four spaces, as nested items usually are. The parser took CommonMark's three-space limit for every block marker, and counted no tabs. A line alone can't show the item it's nested in, so quote marks, list markers, and task boxes are now found after any run of spaces and tabs; headings, rules, and fences keep the limit
+- [ ] Maybe bold and dim all MD tokens (like even asterisks on italics and > on quotes and ` on code etc), and then also flip them when the editor is in bold (even the headings, which don't flip right now)
+- [ ] Fix website title in search results
+- [ ] Dev toggle in UiConstants for a hairline above status bar
+- [ ] Hunt for too-narrow tests and remove them if needed
 - [ ] Automatic dark mode conversion for PDF? Possible?
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)
@@ -24,6 +39,10 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] May want to subdivide core folder further (like add "vault"?); possibly ui as well
 
 ## Bugs
+
+- [x] On Windows, the pointing hand over a Markdown link stayed on screen after following the link, and after going back with the mouse's back button, Ctrl no longer brought the hand up until the mouse moved, or the I-beam stayed instead. Both replace the view under the pointer during a mouse press, after which Qt stopped sending the new view Enter and Leave and kept showing the old widget's pointer. The link hand is now the application's override pointer, and the editor asks where the pointer is rather than waiting for Enter (see "Windows and views" in [Architecture.md](Architecture.md))
+- [x] A heading holding a link (`## See [the notes](notes.md)`) wasn't found by the link GitHub would write for it (`#see-the-notes`): the heading was matched with its link's destination in its text. It's now matched by what it shows (`MarkdownLinks::headingText`)
+- [x] Turning off selection handles in Settings while a handle had the open hand left that hand on the text until the mouse moved over it. The editor now sets the viewport's own pointer from the handles whenever it looks again, wherever the mouse is
 
 - [x] A vault on a drive's root had no name of its own, and each place filled it in differently: blank in Manage Vaults and the vault menus, "Vault" in the vault switcher and archive names, "Common Vault" in the drawer, its path in Settings and Writing History, and nothing in rescue copies, which went straight into the rescue folder. Every place now asks `vaultName` (see "Identity" in [Architecture.md](Architecture.md)). Manage Vaults offered Rename for it, which could only fail; it's now disabled
 - [x] On macOS and Linux, a file or folder with a `\` in its name, or a vault folder named like `a:b`, failed `Zip::isEntryName`, so every snapshot and backup of that vault failed, and a debug build stopped at the assertion 30 seconds after the vault opened. Such files are now left out and named on the settings pages, and such a vault's archives have `Vault` as their top folder
@@ -115,6 +134,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 - [ ] The downloaded and Microsoft Store versions share one single-instance key (`Coco::StartCop`, keyed by the app's name), so they can't run at the same time: whichever starts second hands off to the first and exits. Worth knowing when testing the two side by side
 
+- [ ] Dragging **Markup opacity** restyles every open styled file on each tick of the slider: Qt parses every line again and lays it out again, though only a color changed. About 11 ms per 2,400 lines per view in an optimized build. Smooth in release with Big Fish open, choppy in a debug build. If it's choppy in release, `TextEditor` can restyle the lines in view on each tick and the whole document once the slider has been still for about 150 ms. Keep that to changes of color alone (the opacity, the accent, the palette): deferring a re-parse would leave link lookups, spelling, and the panels reading the old parse of lines off screen, and a font change needs the whole layout redone anyway
 - [ ] The Git page's discard questions (one file's, and Discard all changes') are plain `QMessageBox`es, the first worded as the file tree's Delete prompt is, and may still look too square for their text. If so, the fix belongs to every message box (the style, or a dialog of Fernanda's own), not to this one alone
 - [ ] All logged paths, decide if we want to use pretty string or not, and also if we want them quoted or not (and if we want a method for Path to add quotes or something instead of adjusting all fmt strings)
 - [ ] Same for error report strings from outside Fernanda, like GitRepository's "result.error" usage, which should probably be quoted
@@ -153,7 +173,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] A bundled dictionary is copied to the dictionaries folder once and never replaced, so a newer one in a later release doesn't reach an existing install
 - [ ] If a file reloads from disk while the editor's context menu is open, a suggestion chosen afterward is inserted wherever the word's cursor ended up, not over the word
 - [ ] Menus and drop-down lists are drawn rounded in a see-through window, which needs a compositor on Linux. Without one, the corners may show dark. `Style` could draw them square there instead. Under X11 with no compositor, a window drawn this way showed as a solid black box over Manage Vaults at first launch, where the beta warning opens
-- [ ] A web address or a file path is spellchecked piece by piece, so "github" and "com" are marked
+- [ ] A web address or a file path is spellchecked piece by piece, so "github" and "com" are marked. Styled Markdown skips code, a link's address, and a bare web address, so this is left in plain text, and in Markdown with styling off
 - [ ] Unverified: text in decomposed Unicode form (a letter followed by a separate combining accent) is probably marked as misspelled against a dictionary that stores the single-character form. If so, normalize a word before it is checked
 - [x] A Word document's parts were found by their exact letter case, though the Open Packaging Conventions compare part names without it, so a zip holding `word/Document.xml` where the relationships name `word/document.xml` failed as not a Word document. `Zip::readEntry` now takes how to match, and the Word reader ignores case
 - [x] The Word reader (`Docx.h`) recursed for each level of XML nesting with no limit, so a crafted document with tens of thousands of nested elements overflowed the stack (confirmed under AddressSanitizer). Past 256 levels the document is now refused as damaged
@@ -270,6 +290,29 @@ Run it once on each platform: on Windows signing in through Git Credential Manag
 - [ ] CI has no Windows job. Qt 6.11 installs on Windows only through the official installer, which needs a Qt account (see `release.yml`). Add the job once the open-source installer handles it
 - [x] miniz converts each entry's time with `localtime` on macOS and Linux, which isn't safe from two threads at once, and two vaults' snapshots can run together (the Common Vault's and a project vault's first, 30 seconds after launch). ThreadSanitizer showed the race, and about one entry in 50,000 took another vault's file time under constant load. `Zip` now adds entries one at a time across archives. Windows uses `localtime_s`
 
+## fountain.h
+
+The C Fountain parser in `fairybow/fountain.h`, for the preview and printing in [Future.md](Future.md). Fernanda's styling doesn't use it. Each bug below was found by running the parser on a small input. 300,000 random inputs under AddressSanitizer and UndefinedBehaviorSanitizer found no memory errors.
+
+- [ ] An action line ending in `*/` is taken for a boneyard's close, and dropped, with no boneyard open
+- [ ] Text before `*/` on a boneyard's closing line is dropped: its end is worked out and never used
+- [ ] A script that opens with `FADE IN:` loses that line. Any `word:` line starts a title page, and a key with no value prints nothing
+- [ ] An unindented line in the title page that isn't `key: value` vanishes: the first pass accepts it and the second skips it
+- [ ] Lines in a boneyard that start with `~`, `!`, or `@` come out as lyrics, action, and characters: those checks run before the one for being inside a boneyard
+- [ ] `BOB (cont'd)` isn't a character: the whole line is checked for lowercase before the `(cont'd)` exception is reached, so the exception is dead code. Lowercase extensions such as `HANS (on the radio)` fail too, though Fountain 1.1 allows them
+- [ ] A line of digits (`1984`) followed by text is a character. A name needs at least one letter
+- [ ] `^` on a forced character (`@Hans ^`) makes no dual dialogue: the forced branch skips the check and flushes the group before it
+- [ ] Scene headings and transitions don't need a blank line after them, as the spec says they do (a TODO in the code)
+- [ ] Overlapping emphasis (`*a **b* c**`) is reported as crossed spans, so the HTML renderer writes crossed tags
+- [ ] No backslash escapes: `\*not italic\*` comes out italic, backslashes kept
+- [ ] `[[notes]]` across lines aren't found
+- [ ] Multi-line action comes out as one block per line, though a comment says it's joined
+- [ ] Dead code that `-Wall` reports: `fn_char_presence_`, `fn_valid_content_`, and the `invalid` variable in `fn_scan_marker_`
+- [ ] A comment mentions "the C++ parser"; the README says it's translated from the Objective-C one
+- [ ] Use the `.clang-format` Fernanda and Coco share
+- [ ] Remove the `old/` folder
+- [ ] A `tests/` folder whose tests assert results and can fail. `test_fountain.c` prints a parse and checks nothing
+
 ## Untested
 
 What the tests in `Fernanda/tests/` don't reach.
@@ -294,7 +337,7 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] Trusting a repository from the Git page. Git refuses only a folder owned by another user, which a test can't make without administrator rights. Reading Git's message is tested (`GitSafeDirectoryTest`)
 - [ ] `git` running without a terminal (`setsid`), so an SSH key's passphrase fails at once. The tests sync over a local path, without SSH
 - [ ] Signing in to a real remote, through a credential manager, and failing cleanly where Git would ask in a terminal. The tests sync with a bare repository in a temporary folder
-- [ ] `JsonIo`, `WorkspaceFile`, and everything in `views/` (apart from `TextSearch`) and `ui/`. The find bar and the way `TextFileView` drives a search are among them, as are the misspelling underlines and the spelling items in the editor's context menu. Considered for `TabPaneTree`'s save and restore and left out: a mistake there costs a layout, not text, and shows on the next launch
+- [ ] `JsonIo`, `WorkspaceFile`, and everything in `views/` and `ui/`, apart from `TextSearch`, the Markdown styling and links (`MarkdownSyntaxTest`, `TextHighlighterTest`, `MarkdownLinksTest`), Fountain's parsing and styling (`FountainSyntaxTest`, `TextHighlighterTest`), which words the editor checks and its Ctrl+wheel (`TextEditorTest`), whether a text view styles its file and in which font (`TextFileViewTest`), and each view closing cleanly (`ViewTeardownTest`). The find bar and the way `TextFileView` drives a search are among them, as are the misspelling underlines and the spelling items in the editor's context menu. Considered for `TabPaneTree`'s save and restore and left out: a mistake there costs a layout, not text, and shows on the next launch
 - [ ] Re-running the release's `msix` job alone, from the same run's deployment
 - [ ] What Windows closing the Store version for an update keeps: whether that close goes through Quit, so the open windows and their layout are saved, or ends the process. Can be tried by registering a package layout with a higher version over the running app with `Add-AppxPackage -Register <manifest> -ForceApplicationShutdown`, then checking the log for the quit and the next launch for the layout
 - [ ] `Msix::runsFromPackage()` and the Store version's General page, which only a packaged run reaches. Checked by hand in a registered package
@@ -304,6 +347,7 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] `Zip`'s entry mutex. Times aren't part of what `Zip` lists, so no test can see the race it closes. Checked with ThreadSanitizer on Linux
 - [ ] A vault on a drive's root: its name from the drive's label or letter, and Rename disabled for it in Manage Vaults. Choosing the name is tested (`VaultNameTest`); a drive's root can't be made in a test
 - [ ] Snapshot scheduling past the first: the interval after a try, a lowered interval, and a clock set back. The timed tests cover the first snapshot, the switch, and a backup waiting for a snapshot
+- [ ] The link hand on Wayland. Without a mouse event to go by (Ctrl pressed with the mouse still, a view shown, focus back), the editor asks where the pointer is on screen and which widget is there (`QCursor::pos`, `QApplication::widgetAt`), which Wayland doesn't tell an app reliably. At worst the hand shows a mouse move late
 
 ## Audits
 
@@ -313,6 +357,8 @@ Passes over the whole codebase against [CodeStyle.md](CodeStyle.md).
 
 - Signals passed up parent chains
 - Signals that only ever drive one slot in the same class
+- Connections whose context isn't the object the slot reads (a lambda reading a child, connected with `this`)
+- Helpers owned by something other than the object they're bound to (a syntax highlighter owned by its editor rather than its document)
 - Consistent terms: what is a pane, a leaf, a view, a page
 - Naming and casing of types, functions, and members, including trailing underscores on private members
 - Parent parameters not named for their parent type/object

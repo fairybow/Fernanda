@@ -73,11 +73,12 @@ public:
 
     // Per-view zoom, dispatched to by the window's view.zoom* actions. No-ops
     // on the base by design — the same inert-default shape as the model's
-    // undo/redo: a view that can't zoom (text, an empty tab) inherits these and
-    // does nothing, so the window action stays always-enabled and simply has no
-    // effect there. PdfFileView and ImageFileView override them. Zoom is
-    // per-view presentation state, so it lives on the view, never on the shared
-    // model
+    // undo/redo: a view that can't zoom (an empty tab) inherits these and does
+    // nothing, so the window action stays always-enabled and simply has no
+    // effect there. PdfFileView and ImageFileView override them with a zoom of
+    // their own, per-view presentation state that lives on the view, never on
+    // the shared model. TextFileView overrides them to ask for a change to the
+    // vault's font size instead, which every text view shares
     virtual void zoomIn() {}
     virtual void zoomOut() {}
     virtual void zoomReset() {}

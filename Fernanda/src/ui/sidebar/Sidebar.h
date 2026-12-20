@@ -120,6 +120,7 @@ public:
         removeCommonDrawer_();
         commonVault_ = commonVault;
         addCommonDrawer_();
+        labelTrees_();
         refreshRoots_();
     }
 
@@ -188,6 +189,11 @@ private:
         wireTree_(fileTree_, vault_);
 
         addCommonDrawer_();
+        labelTrees_();
+
+        // The trees leave the type of new files unlabeled, so they follow the
+        // vault's setting
+        connect(vault_, &Vault::configChanged, this, &Sidebar::labelTrees_);
 
         splitter_->setChildrenCollapsible(false);
         splitter_->setStretchFactor(0, 1); // tree grows; drawer stays put
@@ -263,6 +269,19 @@ private:
         profile_row->addWidget(settingsButton_, 0);
 
         layout->addLayout(profile_row, 0);
+    }
+
+    // Files of the type this window's vault gives new files go without an
+    // extension badge, in the Common Vault's tree too, as its new files take
+    // this vault's type (Vault::createUntitledFile)
+    void labelTrees_()
+    {
+        auto extension = vault_->config().newFileExtension();
+        fileTree_->setUnlabeledExtension(extension);
+
+        if (commonTree_) {
+            commonTree_->setUnlabeledExtension(extension);
+        }
     }
 
     void showFocusTimerButton_()
@@ -450,13 +469,16 @@ private:
         // New file: the Vault creates it (all disk IO is the Vault's), the tree
         // that asked shows it, and we open it just as a double-click would —
         // replacing the active tab unless it's pinned. Empty return == create
-        // failed; the Vault already warned
+        // failed; the Vault already warned. The type is this window's vault's,
+        // in the Common Vault's tree too
         connect(
             tree,
             &VaultFileTree::newFileRequested,
             this,
             [this, vault, tree](const Coco::Path& absoluteDir) {
-                auto key = vault->createFile(PathKey::of(absoluteDir));
+                auto key = vault->createUntitledFile(
+                    PathKey::of(absoluteDir),
+                    vault_->config().newFileExtension());
                 if (key.isEmpty()) {
                     return;
                 }
