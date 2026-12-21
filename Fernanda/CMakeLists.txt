@@ -32,7 +32,7 @@ set(CMAKE_AUTOUIC ON)
 # --- Qt modules ---
 
 find_package(Qt6 6.7 REQUIRED COMPONENTS
-    Core Gui Network Pdf Svg Widgets LinguistTools
+    Concurrent Core Gui Network Pdf Svg Widgets LinguistTools
 )
 
 # NB: Also includes GNUInstallDirs (CMAKE_INSTALL_BINDIR, CMAKE_INSTALL_DATADIR)
@@ -488,6 +488,7 @@ target_link_libraries(Fernanda PRIVATE
     Coco::Coco
     hunspell
     miniz
+    Qt6::Concurrent
     Qt6::Core
     Qt6::Gui
     Qt6::Network

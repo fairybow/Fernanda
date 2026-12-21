@@ -39,6 +39,7 @@ function(app_configure_test_target name)
         Coco::Coco
         hunspell
         miniz
+        Qt6::Concurrent
         Qt6::Core
         Qt6::Gui
         Qt6::Pdf

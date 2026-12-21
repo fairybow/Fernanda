@@ -59,9 +59,9 @@ namespace Fernanda {
 // Zoom works as in PdfFileView (ZoomState, applyZoom_): Fit contains the image,
 // centered, never past 100%; Fixed is 0.1–3.0, 100% being one image pixel per
 // logical pixel. The fit scale is computed here (fitScale_), as fitInView pads
-// by 2 px and returns no scale, so unlike PDF, leaving Fit steps from what's on
-// screen. Ctrl+wheel holds the point under the pointer still; other zooms
-// anchor on the center, as the zoom pill sits over the view.
+// by 2 px and returns no scale, so leaving Fit steps from what's on screen.
+// Ctrl+wheel holds the point under the pointer still; other zooms anchor on the
+// center, as the zoom pill sits over the view.
 //
 // Fit turns the scrollbars off (AsNeeded would shrink the viewport under the
 // fit) and refits on the VIEWPORT's Resize, which comes only once the space the

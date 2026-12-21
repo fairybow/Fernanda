@@ -117,6 +117,37 @@ private slots:
         QVERIFY(!loaded.tabHeader());
     }
 
+    void pdfsFollowDarkModeUntilSwitchedOff()
+    {
+        VaultConfig config{};
+
+        QVERIFY(config.pdfFollowsDarkMode());
+        QVERIFY(!config.setPdfFollowsDarkMode(true));
+        QVERIFY(config.setPdfFollowsDarkMode(false));
+        QVERIFY(!config.pdfFollowsDarkMode());
+    }
+
+    // In appearance.json, and read back on load
+    void thePdfDarkModeSwitchIsKeptInAppearance()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QVERIFY(config.setPdfFollowsDarkMode(false));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(appearance.value(u"pdfFollowsDarkMode"_s).toBool(true), false);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.pdfFollowsDarkMode());
+    }
+
     void theMenuBarIsHiddenUntilSwitchedOn()
     {
         VaultConfig config{};

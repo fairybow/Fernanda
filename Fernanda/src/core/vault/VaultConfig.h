@@ -45,9 +45,9 @@
 // changes.
 //
 // Two files: appearance.json holds the text, Markdown, and Fountain fonts,
-// whether tabs show their header, as Obsidian's does, and whether the window
-// shows its menu bar; settings.json (Obsidian's app.json) holds the rest. load
-// and save handle both.
+// whether tabs show their header, as Obsidian's does, whether the window
+// shows its menu bar, and whether PDFs follow dark mode; settings.json
+// (Obsidian's app.json) holds the rest. load and save handle both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -99,6 +99,10 @@ public:
     // vault opened on a Mac, where the system owns the menu bar, keeps the
     // choice made on another machine
     static constexpr bool DEFAULT_MENU_BAR = false;
+
+    // Whether PDF pages take the editor's colors in dark mode (PdfPageView).
+    // On; Obsidian's "Adapt to theme" is off until switched on
+    static constexpr bool DEFAULT_PDF_FOLLOWS_DARK_MODE = true;
 
     // The status bar. The word counter is on, showing what Obsidian's shows
     // (words and characters) plus selection counts; the cursor position is
@@ -294,6 +298,11 @@ public:
     [[nodiscard]] bool menuBar() const
     {
         return menuBar_.value_or(DEFAULT_MENU_BAR);
+    }
+
+    [[nodiscard]] bool pdfFollowsDarkMode() const
+    {
+        return pdfFollowsDarkMode_.value_or(DEFAULT_PDF_FOLLOWS_DARK_MODE);
     }
 
     [[nodiscard]] bool wordCounterEnabled() const
@@ -567,6 +576,11 @@ public:
     [[nodiscard]] bool setMenuBar(bool shown)
     {
         return setBool_(menuBar_, menuBar(), shown);
+    }
+
+    [[nodiscard]] bool setPdfFollowsDarkMode(bool follows)
+    {
+        return setBool_(pdfFollowsDarkMode_, pdfFollowsDarkMode(), follows);
     }
 
     [[nodiscard]] bool setWordCounterEnabled(bool enabled)
@@ -864,6 +878,7 @@ public:
             fountainUsesTextFont_);
         readBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         readBool_(appearance, MENU_BAR_KEY_, menuBar_);
+        readBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
 
         auto settings = JsonIo::read(settingsPath_(vaultRoot));
 
@@ -1016,6 +1031,7 @@ public:
             fountainUsesTextFont_);
         writeBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         writeBool_(appearance, MENU_BAR_KEY_, menuBar_);
+        writeBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
 
         QJsonObject settings{};
 
@@ -1125,6 +1141,8 @@ private:
         u"fountainUsesTextFont"_s;
     static inline const QString TAB_HEADER_KEY_ = u"showViewHeader"_s;
     static inline const QString MENU_BAR_KEY_ = u"showMenuBar"_s;
+    static inline const QString PDF_FOLLOWS_DARK_MODE_KEY_ =
+        u"pdfFollowsDarkMode"_s;
 
     // settings.json. The bare item name is the item's own switch; its parts
     // carry the name as a prefix
@@ -1191,6 +1209,7 @@ private:
     std::optional<bool> fountainUsesTextFont_{};
     std::optional<bool> tabHeader_{};
     std::optional<bool> menuBar_{};
+    std::optional<bool> pdfFollowsDarkMode_{};
 
     std::optional<bool> wordCounterEnabled_{};
     std::optional<bool> wordCounterWords_{};
