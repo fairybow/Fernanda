@@ -32,6 +32,7 @@
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QPalette>
 #include <QPdfDocument>
 #include <QPdfDocumentRenderOptions>
 #include <QPdfLink>
@@ -53,6 +54,7 @@
 
 #include <Coco/Debug.h>
 
+#include "views/PdfRecolor.h"
 #include "views/ViewConstants.h"
 #include "views/WebLinks.h"
 
@@ -75,8 +77,14 @@ namespace Fernanda {
 // lands. Finished pages are kept while within a viewport's height of what's
 // shown. A page kept at the wrong size (after a resize or a zoom) is drawn
 // scaled until its new render lands, and a page never rendered is filled with
-// white, so nothing flashes. A reload gets a new renderer, so nothing rendered
-// from the old file can land after it.
+// the page color, so nothing flashes. A reload gets a new renderer, so nothing
+// rendered from the old file can land after it.
+//
+// Colors: in a dark palette (its Base under half lightness, as TextEditor
+// judges), each render is recolored as it lands (PdfRecolor), and pages are
+// filled with PDF_DARK_PAPER_ROLE rather than white. A palette change marks
+// every kept render stale, like one of the wrong size: it's still drawn until
+// its replacement lands.
 //
 // Links: a plain click (or any click with the left button) follows the link
 // under it. A web link opens in the system's browser when WebLinks allows its
@@ -117,9 +125,9 @@ public:
 
 protected:
     // The viewport's paint (QAbstractScrollArea hands it here). Each page in
-    // view is filled white and drawn from its kept render, scaled if the
-    // render is stale, and asked for again unless its render is the size on
-    // screen
+    // view is filled with the page color and drawn from its kept render,
+    // scaled if the render is the wrong size, and asked for again unless its
+    // render is the size on screen and in the colors now
     void paintEvent(QPaintEvent* event) override
     {
         QPainter painter(viewport());
@@ -127,6 +135,7 @@ protected:
         painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
         auto shown = shownRect_();
+        auto page_color = pageColor_();
         painter.translate(-shown.topLeft());
 
         for (auto page = 0; page < pageRects_.size(); ++page) {
@@ -138,7 +147,7 @@ protected:
 
             // Under the render too: PDFium leaves what a page doesn't paint
             // transparent
-            painter.fillRect(rect, PAGE_COLOR_);
+            painter.fillRect(rect, page_color);
 
             auto wanted = (QSizeF(rect.size()) * devicePixelRatioF()).toSize();
             auto kept = renders_.constFind(page);
@@ -148,14 +157,27 @@ protected:
                 continue;
             }
 
-            painter.drawImage(rect, *kept);
+            painter.drawImage(rect, kept->image);
 
-            if (kept->size() != wanted) {
+            if (kept->image.size() != wanted ||
+                kept->colorsVersion != colorsVersion_) {
                 requestRender_(page, wanted);
             }
         }
 
         dropDistantRenders_(shown);
+    }
+
+    // A new palette may be a switch between light and dark, or new colors for
+    // a dark page: every kept render is now stale
+    void changeEvent(QEvent* event) override
+    {
+        QAbstractScrollArea::changeEvent(event);
+
+        if (event->type() == QEvent::PaletteChange) {
+            ++colorsVersion_;
+            viewport()->update();
+        }
     }
 
     // The viewport's resize. In fit to width, the pages' size follows it; at a
@@ -262,7 +284,13 @@ protected:
     }
 
 private:
-    static constexpr auto PAGE_COLOR_ = QColor(255, 255, 255);
+    static constexpr auto LIGHT_PAGE_COLOR_ = QColor(255, 255, 255);
+
+    struct Render_
+    {
+        QImage image{};
+        quint64 colorsVersion = 0;
+    };
 
     QPdfDocument* document_;
     QPdfPageRenderer* renderer_ = nullptr;
@@ -279,8 +307,13 @@ private:
     QList<QRect> pageRects_{};
     QSize documentSize_{};
 
-    // Finished renders, in device pixels, by page number
-    QHash<int, QImage> renders_{};
+    // Finished renders, in device pixels, by page number, each with the
+    // colorsVersion_ it was colored for
+    QHash<int, Render_> renders_{};
+
+    // Counts palette changes, so a render colored before the latest is known
+    // as stale
+    quint64 colorsVersion_ = 0;
 
     // The one request out for each page that has one, by page number: a
     // render that lands under any other id is dropped
@@ -343,7 +376,9 @@ private:
         relayout_();
     }
 
-    // Kept only if it answers the request still out for its page
+    // Kept only if it answers the request still out for its page, and
+    // recolored first in a dark palette. Colored with the palette now, so a
+    // render asked for before a palette change still lands current
     void onPageRendered_(
         int page,
         [[maybe_unused]] QSize size,
@@ -358,7 +393,14 @@ private:
         }
 
         requests_.erase(request);
-        renders_.insert(page, image);
+
+        auto colored = isDark_() ? PdfRecolor::recolored(
+                                       image,
+                                       palette().color(PDF_DARK_INK_ROLE),
+                                       palette().color(PDF_DARK_PAPER_ROLE))
+                                 : image;
+
+        renders_.insert(page, { colored, colorsVersion_ });
         viewport()->update();
     }
 
@@ -566,6 +608,19 @@ private:
         }
 
         verticalScrollBar()->setValue(y);
+    }
+
+    // Whether pages are recolored for a dark palette
+    [[nodiscard]] bool isDark_() const
+    {
+        return palette().color(QPalette::Base).lightness() < 128;
+    }
+
+    // What a page shows where nothing is drawn, and before its render lands
+    [[nodiscard]] QColor pageColor_() const
+    {
+        return isDark_() ? palette().color(PDF_DARK_PAPER_ROLE)
+                         : LIGHT_PAGE_COLOR_;
     }
 
     // A hand over a link that goes somewhere, the viewport's own arrow

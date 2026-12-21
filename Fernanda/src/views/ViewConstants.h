@@ -44,11 +44,14 @@ inline constexpr int ZOOM_CONTROL_MARGIN = 16;
 inline constexpr int ZOOM_CONTROL_RADIUS = 6;
 
 // The PDF page view (PdfPageView). SURROUND_ROLE fills around and between the
-// pages. DOCUMENT_MARGIN is the space around all the pages and PAGE_SPACING the
-// gap between two; changing either moves every PDF tab's saved scroll position
-// a little. SCROLL_STEP is how far one step of a scroll bar's arrow or a wheel
-// line moves
+// pages. In a dark palette, pages are recolored (PdfRecolor): white becomes
+// DARK_PAPER_ROLE and black DARK_INK_ROLE. DOCUMENT_MARGIN is the space around
+// all the pages and PAGE_SPACING the gap between two; changing either moves
+// every PDF tab's saved scroll position a little. SCROLL_STEP is how far one
+// step of a scroll bar's arrow or a wheel line moves
 inline constexpr auto PDF_SURROUND_ROLE = QPalette::Dark;
+inline constexpr auto PDF_DARK_PAPER_ROLE = QPalette::Base;
+inline constexpr auto PDF_DARK_INK_ROLE = QPalette::Text;
 inline constexpr int PDF_DOCUMENT_MARGIN = 6;
 inline constexpr int PDF_PAGE_SPACING = 3;
 inline constexpr int PDF_SCROLL_STEP = 20;
