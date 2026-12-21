@@ -42,20 +42,20 @@ Fernanda is an independent project and isn't affiliated with or endorsed by Obsi
 
 Update per release. Summarize CHANGELOG entry.
 
-Last uploaded version: 0.30.0-beta.0
+Last uploaded version: 0.31.0-beta.0
 
 ```
-New: Rescue copies. If your changes can't be saved to their file (a full disk, a locked file, an unplugged drive), Fernanda copies them to Documents\Fernanda\.rescue-copies and tells you, so nothing you typed is lost.
+New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and links show their formatting in place, with the marks faded rather than hidden, and the file is saved exactly as typed. Ctrl+click a link to follow it.
 
-New: Snapshots and backups. While a vault is open, Fernanda zips a copy of it every 15 minutes if anything has changed, keeping the 20 newest. Back up now, in Settings > Backups, saves one whenever you like.
+New: Fountain screenplays, styled the same way and shown in Courier Prime: scene headings, character cues, dialogue, transitions, and more.
 
-New: Back and forward in each tab, with Ctrl+Alt+Left and Right or your mouse's buttons, and a header over each pane with the arrows and the file's path.
+New: PDFs in dark mode take the editor's colors, with light text on a dark page. Switch it off per vault in Settings > Appearance.
 
-New: Import files from anywhere on your computer with File > Import. Word documents are converted to plain text.
+New: Click a link in a PDF to follow it. Web addresses open in your browser.
 
-The menu bar is now remembered per vault, with a switch in Settings > Appearance.
+Markdown can be the type for new files, in Settings > Editor, and has a font of its own, Lato by default. Convert a file between plain text and Markdown from the file tree's right-click menu.
 
-Fixes: typing is no longer written over when a tab closes during a Git switch or pull, reopening the file already showing keeps your place, and a row no longer stays lit after dragging a scroll bar.
+Ctrl+wheel over the text changes the font size. In a PDF, it zooms toward the pointer, and pages no longer flash white while resizing.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
