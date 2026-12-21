@@ -45,7 +45,7 @@ Everything is under `Fernanda/src/`, in the `Fernanda` namespace. Apart from `Ma
 | `core/vault/` | `Vault`, the buffer store and what a rescue of unsaved text reports, the vault tree model, the vault's configuration, its name, its snapshots and backups, and its `.fernanda` folder |
 | `core/writing/` | The focus timer and its rules, the writing history, and the word and character counts |
 | `models/` | One buffer class per file type, and the prime document |
-| `views/` | One view class per file type, and the parts only views use: the text editor with its selection handles and typing helpers, the find bar and the search functions behind it, and the zoom control with its state |
+| `views/` | One view class per file type, and the parts only views use: the text editor with its selection handles and typing helpers, the find bar and the search functions behind it, the zoom control with its state, and the PDF page view with its recoloring |
 | `ui/` | The windows and what they open directly: workspace persistence, Go to File, the vault picker, importing, the status bar items. Also the application's style |
 | `ui/tabs/` | The split tree, its leaves, the tab bar and its buttons, the new-tab page |
 | `ui/sidebar/` | The sidebar and its page buttons, the file trees, the common drawer, the vault switcher, the settings and focus timer buttons |
@@ -766,8 +766,18 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
   - the spelling underline (`MISSPELLING_COLOR`);
   - Git's change marks and diff tints (the tints with an alpha);
   - the image view's black background, and the zoom control drawn over a PDF or an image;
+  - a PDF page's white in a light palette;
   - the label a dragged tab or file carries.
 - The tree model carries no icons. The tree's delegate and view paint the glyphs, extension labels, and chevrons, which keeps the model free of GUI types.
+
+### PDF pages
+
+`PdfPageView` lays out, renders, and paints a PDF's pages itself, from Qt PDF's `QPdfDocument` and `QPdfPageRenderer`. `PdfFileView` holds it as `TextFileView` holds its editor, and keeps the zoom state, the saved state, and the load-failure message.
+
+- **The layout is QPdfView's:** 6 px around the pages and 3 px between, and 100% at the primary screen's logical DPI. Saved zoom factors and scroll positions from before mean the same place.
+- **One render request out per page.** A page whose render is the wrong size or in old colors is drawn as it is, scaled, until its new render lands, and asked for again only then. During a resize, the renderer works on what's on screen, never on a queue of sizes already gone. A render answering any other request is dropped; a reload replaces the renderer.
+- **Dark pages are recolored, not drawn dark.** PDFium renders as it always does, and each render is recolored on a pool thread (`QtConcurrent`) before it's kept (`PdfRecolor`). The continuation belongs to the view, so it's dropped if the view is gone. Every pixel is recolored, pictures included: Qt PDF says nothing of where a page's pictures are.
+- **A zoom holds a spot.** The point it's anchored on is turned into a page and a place on it, as fractions of the page, before the new layout, and scrolled back under the point after.
 
 ## Coming from Hearth
 
@@ -810,6 +820,10 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **History entries holding their buffers alive.** A count of holds beside the count of views would have tied a buffer's lifetime to tabs' histories. The store keeping the last closed text buffers does the same for history and for files closed and reopened, and leaves the history as plain data.
 - **Comparing archives by modified time.** Built, then replaced by comparing contents. A zip keeps an entry's time in local time, to an even second, so a quick edit that kept a file's size was missed, and a time a zip reads back wrong (the hour repeated when daylight saving time ends, a year before 1980) made every snapshot new, pushing out the vault's real history.
 - **A base class for PDF and image buffers.** They share one member.
+- **QPdfView for PDFs.** Its rendering, page cache, and layout are private, and it fills every page with a fixed white, so it couldn't show a page in other colors. A resize at fit to width threw away every rendered page, so pages flashed white, and a page rendered at an old size could be kept as current. Links to other places in the document scrolled only to the top of their page, and web links went nowhere.
+- **Inverting a PDF view's colors after it paints,** by drawing white over it in the difference blend mode. Every color comes out as its opposite (red as cyan), the page turns black rather than the editor's background, and it depends on the order QPdfView paints in.
+- **A graphics effect on a PDF view,** recoloring the whole viewport as it's drawn. Every pixel would be recolored on every frame while scrolling, on the GUI thread.
+- **Recoloring PDF pages on the GUI thread.** Built, then moved to a pool thread. A large page took around 13 ms in a release build and 90 ms in a debug one, all of it time the window couldn't respond.
 - **A placeholder buffer for empty tabs.** An off-disk buffer by another name.
 - **A separate object tracking views per buffer.** The buffer already is that record, and the store's map already is the registry.
 - **A central table of hotkeys consulted when actions are created.** A window created before a rebind would keep its old keys either way. Defaults stay where each action is created, and a rebinding layer will walk each window's registry.
