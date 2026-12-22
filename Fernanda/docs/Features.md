@@ -332,9 +332,9 @@ Misspelled words are underlined with a red wave as you write. Spelling is checke
 Read-only views.
 
 - Zoom with Ctrl+wheel, Ctrl+= and Ctrl+-, or the control floating over the view. Ctrl+0 resets to fit. Ctrl+wheel zooms toward the pointer; the others keep the middle of the view in place. The first step out of fit starts from the size shown
-- PDFs: all pages in one scrolling view, fitted to width when first opened. A PDF changed outside Fernanda reloads where you were
+- PDFs: all pages in one scrolling view, fitted to width when first opened. Resizing the window or a pane keeps the page at the top of the view in place. A PDF changed outside Fernanda reloads where you were
 - PDFs in dark mode take the editor's colors: the page is the editor's background, and black text its text color. Other colors keep their hue with their lightness flipped, so red stays red and dark blue becomes light blue. Pictures are flipped too. **Settings → Appearance → PDFs follow dark mode** turns this off for the vault
-- PDF links: click a link (Ctrl+click works too) to follow it. A web address (`http`, `https`, or `mailto`) opens in the system's browser; other schemes go nowhere. A link to another place in the PDF scrolls there. The pointer is a hand over a link that goes somewhere, and a web link shows its address when the pointer rests on it. Right-click a link for **Open link** and **Copy link address**
+- PDF links: click a link to follow it. A web address (`http`, `https`, or `mailto`) opens in the system's browser; other schemes go nowhere. A link to another place in the PDF scrolls there. The pointer is a hand over a link that goes somewhere, and a link shows its address when the pointer rests on it. Right-click a link for **Open link** and **Copy link address**
 - Images: fitted to the pane, and never enlarged past their real size by fitting. When zoomed in, drag to pan
 - Animated GIF and WebP images play
 - Photos are shown the right way up (EXIF orientation is applied)

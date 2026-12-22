@@ -162,13 +162,13 @@ git push origin v0.0.0-beta.0
 
 **PDFs in dark mode.** In dark mode, a PDF's pages now take the editor's colors: the page is the editor's background, and black text becomes its text color. Other colors keep their hue with their lightness flipped, so red stays red and dark blue becomes light blue. Pictures are flipped too. **Settings → Appearance → PDFs follow dark mode** turns this off for a vault, and switching the system between light and dark recolors open PDFs in place.
 
-**Following links in PDFs.** Click a link in a PDF to follow it (Ctrl+click works too). Web addresses open in your browser, and links to other places in the PDF scroll there. The pointer becomes a hand over a link, a web link shows its address when the pointer rests on it, and right-clicking a link offers **Open link** and **Copy link address**.
+**Following links in PDFs.** Click a link in a PDF to follow it. Web addresses open in your browser, and links to other places in the PDF scroll there. The pointer becomes a hand over a link, a link shows its address when the pointer rests on it, and right-clicking a link offers **Open link** and **Copy link address**.
 
 **Smoother PDF zoom.**
 
 - Ctrl+wheel zooms toward the pointer, and the other zooms keep the middle of the view in place. Before, a zoom left the scroll position where it was, so the page shifted
 - The first zoom step out of fit starts from the size shown, rather than jumping from 100%
-- Pages no longer flash white while the window or a pane is resized
+- Pages no longer flash white while the window or a pane is resized, and a resize keeps the page at the top of the view in place rather than drifting to another
 - A PDF changed outside Fernanda, such as one you've just exported again, reloads where you were rather than at its first page
 
 See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown), [Fountain](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#fountain), and [PDFs and images](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#pdfs-and-images) for the details.
