@@ -227,8 +227,8 @@ private:
         });
         addRow(
             tr("PDFs follow dark mode"),
-            tr("In dark mode, show PDF pages in the editor's colors, with "
-               "light text on a dark page. Pictures are recolored too."),
+            tr("In dark mode, show PDF pages with light text on a dark page. "
+               "Pictures are recolored too."),
             pdf);
     }
 };

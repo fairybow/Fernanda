@@ -21,7 +21,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Dev toggle in UiConstants for a hairline above status bar
 - [ ] Hunt for too-narrow tests and remove them if needed
 - [ ] Maybe: Ctrl+wheel over a PDF or an image zooms one step per wheel event, while a text view adds the wheel up into whole notches before changing the font size (`TextEditor::wheelEvent`). A precision trackpad sends many small events, so PDFs and images zoom far faster on one than the font size changes. Worth matching if it feels off
-- [x] Automatic dark mode conversion for PDF? Built: in dark mode, a PDF's pages are recolored to the editor's colors, switched per vault in Settings → Appearance (see "PDFs and images" in [Features.md](Features.md))
+- [x] Automatic dark mode conversion for PDF? Built: in dark mode, a PDF's pages are recolored to match, switched per vault in Settings → Appearance (see "PDFs and images" in [Features.md](Features.md))
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)
 - [x] Add writing history to README, MS Store, and webpage

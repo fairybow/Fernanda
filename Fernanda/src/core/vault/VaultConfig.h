@@ -100,7 +100,7 @@ public:
     // choice made on another machine
     static constexpr bool DEFAULT_MENU_BAR = false;
 
-    // Whether PDF pages take the editor's colors in dark mode (PdfPageView).
+    // Whether PDF pages are recolored in dark mode (PdfPageView).
     // On; Obsidian's "Adapt to theme" is off until switched on
     static constexpr bool DEFAULT_PDF_FOLLOWS_DARK_MODE = true;
 

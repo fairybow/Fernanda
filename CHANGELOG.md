@@ -157,7 +157,7 @@ git push origin v0.0.0-beta.0
 
 **Converting between plain text and Markdown.** Right-click a file in a file tree for **Convert to Markdown** or **Convert to plain text**. Open tabs stay open, change extension, restyle, and keep their undo. If a file of the new name already exists, the conversion is refused.
 
-**PDFs in dark mode.** A PDF's pages take the editor's colors: its background for the page, its text color for black text. Other colors keep their hue with their lightness flipped (red stays red, dark blue turns light blue), and pictures are flipped too. Turn it off for a vault in **Settings → Appearance → PDFs follow dark mode**. Switching the system between light and dark recolors open PDFs.
+**PDFs in dark mode.** In dark mode, PDF pages are recolored to match: white paper becomes the dark background, and black text becomes light. Other colors keep their hue with their lightness flipped (red stays red, dark blue turns light blue), and pictures are flipped too. Turn it off for a vault in **Settings → Appearance → PDFs follow dark mode**. Switching the system between light and dark recolors open PDFs.
 
 **Links in PDFs.** Click a link to follow it. Web addresses open in your browser, and links to other places in the PDF scroll there. Resting the pointer on a link shows its address, and right-clicking offers **Open link** and **Copy link address**.
 

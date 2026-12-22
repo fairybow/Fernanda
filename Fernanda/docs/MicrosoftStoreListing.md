@@ -49,7 +49,7 @@ New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and
 
 New: Fountain screenplays, styled the same way and shown in Courier Prime: scene headings, character cues, dialogue, transitions, and more.
 
-New: PDFs in dark mode take the editor's colors, with light text on a dark page. Switch it off per vault in Settings > Appearance.
+New: PDFs are recolored in dark mode, with light text on a dark page. Switch it off per vault in Settings > Appearance.
 
 New: Click a link in a PDF to follow it. Web addresses open in your browser.
 
@@ -78,7 +78,7 @@ Files changed by other programs, Git, or a sync service reload in place, as one 
 Git built in: see what changed, commit, branch, and sync, using the Git on your computer
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
-PDFs and images open beside your text, with PDFs in the editor's colors in dark mode
+PDFs and images open beside your text, with PDFs recolored in dark mode
 A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
 Zipped snapshots of each vault every 15 minutes, and backups whenever you ask

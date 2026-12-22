@@ -1069,8 +1069,8 @@
         <translation type="unfinished">Los PDF siguen el modo oscuro</translation>
     </message>
     <message>
-        <source>In dark mode, show PDF pages in the editor&apos;s colors, with light text on a dark page. Pictures are recolored too.</source>
-        <translation type="unfinished">En modo oscuro, mostrar las páginas de los PDF con los colores del editor, con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
+        <source>In dark mode, show PDF pages with light text on a dark page. Pictures are recolored too.</source>
+        <translation type="unfinished">En modo oscuro, mostrar las páginas de los PDF con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
     </message>
     <message>
         <source>Italic</source>
