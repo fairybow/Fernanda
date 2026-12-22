@@ -131,11 +131,11 @@ public:
 
 protected:
     // Ctrl+wheel zooms around the pointer instead of scrolling; a plain wheel
-    // falls through to the
-    // page view's own scrolling. Wheel events are delivered to the scroll
-    // area's viewport, so that's where the filter sits (installed in setup_).
-    // Sign-based stepping — one 0.1 step per notch — matches the discrete
-    // action steps; a high-res trackpad steps per delta, which is accepted
+    // falls through to the page view's own scrolling. Wheel events are
+    // delivered to the scroll area's viewport, so that's where the filter sits
+    // (installed in setup_). Sign-based stepping — one 0.1 step per notch —
+    // matches the discrete action steps; a high-res trackpad steps per delta,
+    // which is accepted
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         if (watched == pageView_->viewport() &&

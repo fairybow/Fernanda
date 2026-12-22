@@ -67,38 +67,26 @@ namespace Fernanda {
 // The pages of a QPdfDocument in one continuous vertical scroll, for
 // PdfFileView. It lays the pages out, has them rendered in the background, and
 // paints them; it knows nothing of zoom state, workspaces, or failure messages,
-// which are the file view's.
+// which are the file view's. How it renders and recolors is in
+// docs/Architecture.md, "PDF pages".
 //
 // Layout: pages stacked down the middle, PDF_DOCUMENT_MARGIN around them all
 // and PDF_PAGE_SPACING between. 100% is the primary screen's logical DPI, a
 // point being 1/72 inch. Fit to width sizes each page to the viewport's width
-// less the side margins, judged against the viewport as it is with the
-// vertical scroll bar shown only if the pages need it at full width, so the
-// bar's arrival can't change the answer and set the two chasing each other.
-// A zoom holds still the spot under the point it's anchored on, as a place on
-// a page. A reload keeps the scroll position.
-//
-// Rendering: a QPdfPageRenderer on its own thread, at most one request per page
-// at a time, so a resize asks again only for what's on screen once a render
-// lands. Finished pages are kept while within a viewport's height of what's
-// shown. A page kept at the wrong size (after a resize or a zoom) is drawn
-// scaled until its new render lands, and a page never rendered is filled with
-// the page color, so nothing flashes. A reload gets a new renderer, so nothing
-// rendered from the old file can land after it.
+// less the side margins (see relayout_ for the scroll bar). A zoom holds still
+// the spot under the point it's anchored on, a resize the spot at the top of
+// the view, and a reload the scroll position.
 //
 // Colors: in a dark palette (its Base under half lightness, as TextEditor
 // judges), unless switched off (setRecolorsInDark), each render is recolored
-// as it lands (PdfRecolor), on a pool thread, and pages are filled with
-// PDF_DARK_PAPER_ROLE rather than white. The page's request stays out until
-// its recolor is back. A palette change, or the switch, marks every kept render
-// stale, like one of the wrong size: it's still drawn until its replacement
-// lands.
+// as it lands (PdfRecolor), and pages are filled with PDF_DARK_PAPER_ROLE
+// rather than white.
 //
-// Links: a plain click (or any click with the left button) follows the link
-// under it. A web link opens in the system's browser when WebLinks allows its
-// scheme; a link to a place in the document scrolls there. The pointer is a
-// hand over a link that goes somewhere, a web link's address shows as its
-// tooltip, and right-clicking a link offers Open link and Copy link address
+// Links: a left click follows the link under it. A web link opens in the
+// system's browser when WebLinks allows its scheme; a link to a place in the
+// document scrolls there. The pointer is a hand over a link that goes
+// somewhere, a link's address shows as its tooltip, and right-clicking a link
+// offers Open link and Copy link address
 class PdfPageView : public QAbstractScrollArea
 {
     Q_OBJECT
@@ -169,15 +157,16 @@ public:
         }
 
         recolorsInDark_ = recolors;
-        ++colorsVersion_;
-        viewport()->update();
+        onColorsChanged_();
     }
 
 protected:
     // The viewport's paint (QAbstractScrollArea hands it here). Each page in
     // view is filled with the page color and drawn from its kept render,
     // scaled if the render is the wrong size, and asked for again unless its
-    // render is the size on screen and in the colors now
+    // render was asked for at the size on screen and is in the colors now. A
+    // render is judged by the size asked for, not the image's own, so a page
+    // PDFium can't render (a null image) isn't asked for again on every paint
     void paintEvent(QPaintEvent* event) override
     {
         QPainter painter(viewport());
@@ -209,8 +198,7 @@ protected:
 
             painter.drawImage(rect, kept->image);
 
-            if (kept->image.size() != wanted ||
-                kept->colorsVersion != colorsVersion_) {
+            if (kept->size != wanted || kept->colorsVersion != colorsVersion_) {
                 requestRender_(page, wanted);
             }
         }
@@ -219,23 +207,27 @@ protected:
     }
 
     // A new palette may be a switch between light and dark, or new colors for
-    // a dark page: every kept render is now stale
+    // a dark page
     void changeEvent(QEvent* event) override
     {
         QAbstractScrollArea::changeEvent(event);
 
         if (event->type() == QEvent::PaletteChange) {
-            ++colorsVersion_;
-            viewport()->update();
+            onColorsChanged_();
         }
     }
 
     // The viewport's resize. In fit to width, the pages' size follows it; at a
-    // fixed zoom, only their centering does
+    // fixed zoom, only their centering does. The spot at the top of the view
+    // stays there, so a resize at fit to width, which resizes every page above
+    // it, doesn't carry the view to another page
     void resizeEvent(QResizeEvent* event) override
     {
         QAbstractScrollArea::resizeEvent(event);
+
+        auto spot = spotAt_({ 0, 0 });
         relayout_();
+        scrollSpotTo_(spot, { 0, 0 });
     }
 
     // The content moves under a still pointer, which may now be over a link
@@ -255,8 +247,7 @@ protected:
         QAbstractScrollArea::mouseMoveEvent(event);
     }
 
-    // A left click on a link follows it, whatever keys are held, so a
-    // Ctrl+click, as in Markdown, does too
+    // A left click on a link follows it
     void mousePressEvent(QMouseEvent* event) override
     {
         if (event->button() == Qt::LeftButton) {
@@ -272,7 +263,9 @@ protected:
         QAbstractScrollArea::mousePressEvent(event);
     }
 
-    // Open link and Copy link address over a link; no menu anywhere else
+    // Open link and Copy link address over a link; no menu anywhere else. The
+    // menu runs its own event loop, in which a reload can lay the pages out
+    // anew, perhaps fewer of them, so Open link checks the link again
     void contextMenuEvent(QContextMenuEvent* event) override
     {
         auto link = linkAt_(event->pos());
@@ -303,14 +296,17 @@ protected:
         }
 
         if (chosen == open_link) {
-            follow_(link);
+            if (isFollowable_(link)) {
+                follow_(link);
+            }
         } else if (chosen == copy_link) {
             QGuiApplication::clipboard()->setText(link.url().toString());
         }
     }
 
-    // A web link's address as its tooltip, so where it goes can be seen
-    // before it's clicked. Any other link, or none, shows nothing
+    // A link's address as its tooltip, so where it goes can be seen before
+    // it's clicked, whether or not it's followed. A link to a place in the
+    // document, or none, shows nothing
     bool viewportEvent(QEvent* event) override
     {
         if (event->type() == QEvent::ToolTip) {
@@ -336,23 +332,28 @@ protected:
 private:
     static constexpr auto LIGHT_PAGE_COLOR_ = QColor(255, 255, 255);
 
+    // A finished render: the image, the size it was asked for at (device
+    // pixels), and the colorsVersion_ it was colored for
     struct Render_
     {
         QImage image{};
+        QSize size{};
         quint64 colorsVersion = 0;
     };
 
-    // A request out to the renderer: the renderer's id for it, and one of this
-    // view's own, never reused, which a recolor carries back
+    // A request out to the renderer: the renderer's id for it, one of this
+    // view's own, never reused, which a recolor carries back, and the size
+    // asked for
     struct Request_
     {
         quint64 rendererId = 0;
         quint64 serial = 0;
+        QSize size{};
     };
 
     // A place in the document as a page and where on it, as fractions of its
-    // width and height, so it can be found again at another zoom. No page is
-    // -1
+    // width and height, so it can be found again at another zoom. page is -1
+    // when there's none
     struct Spot_
     {
         int page = -1;
@@ -375,13 +376,15 @@ private:
     QList<QRect> pageRects_{};
     QSize documentSize_{};
 
-    // Finished renders, in device pixels, by page number, each with the
-    // colorsVersion_ it was colored for
+    // Finished renders, by page number
     QHash<int, Render_> renders_{};
 
-    // Counts palette changes and switches of recolorsInDark_, so a render
-    // colored before the latest is known as stale
+    // Counts changes of colors while pages are or were recolored, so a render
+    // colored before the latest is known as stale (onColorsChanged_)
     quint64 colorsVersion_ = 0;
+
+    // Whether pages were recolored at the last change of colors
+    bool recolored_ = false;
 
     // The one request out for each page that has one, by page number: a
     // render, or a recolor, that lands for any other is dropped
@@ -402,6 +405,7 @@ private:
         verticalScrollBar()->setSingleStep(PDF_SCROLL_STEP);
         horizontalScrollBar()->setSingleStep(PDF_SCROLL_STEP);
         viewport()->setMouseTracking(true);
+        recolored_ = recolors_();
 
         linkModel_ = new QPdfLinkModel(this);
         linkModel_->setDocument(document_);
@@ -504,7 +508,7 @@ private:
     }
 
     // A finished render, kept if its request is still the one out for its
-    // page, colored for version
+    // page, with the size that request asked for, colored for version
     void
     keepRender_(int page, quint64 serial, const QImage& image, quint64 version)
     {
@@ -514,8 +518,8 @@ private:
             return;
         }
 
+        renders_.insert(page, { image, request->size, version });
         requests_.erase(request);
-        renders_.insert(page, { image, version });
         viewport()->update();
     }
 
@@ -530,7 +534,7 @@ private:
 
         requests_.insert(
             page,
-            { renderer_->requestPage(page, size), nextSerial_++ });
+            { renderer_->requestPage(page, size), nextSerial_++, size });
     }
 
     // Renders of pages more than a viewport's height above or below what's
@@ -552,9 +556,15 @@ private:
     }
 
     // Lays the pages out for the zoom and viewport now, sets the scroll bars'
-    // ranges, and repaints. Setting a range can show or hide a bar, which
-    // resizes the viewport and lays out again inside this call, so the rects
-    // are in place before the ranges are set
+    // ranges, and repaints. A range that shows or hides a bar resizes the
+    // viewport afterwards (QAbstractScrollArea queues it), and that resize
+    // lays out again.
+    //
+    // In fit to width, the pages are laid out for the viewport's full width,
+    // and again a vertical bar narrower if they're then too tall for it. The
+    // choice turns only on the full-width layout, never on whether the bar is
+    // shown now, so the bar showing or hiding can't change it, and the layout
+    // and the bar can't set each other off in turn
     void relayout_()
     {
         if (document_->status() != QPdfDocument::Status::Ready) {
@@ -668,8 +678,8 @@ private:
 
     // The link under a point in the viewport, or a default one, with no address
     // and no page. The point is taken into the page's points, which is how the
-    // link model measures
-    [[nodiscard]] QPdfLink linkAt_(const QPoint& viewportPosition) const
+    // link model measures. Not const: it points the link model at the page
+    [[nodiscard]] QPdfLink linkAt_(const QPoint& viewportPosition)
     {
         auto page = pageAt_(viewportPosition);
 
@@ -734,6 +744,21 @@ private:
                palette().color(QPalette::Base).lightness() < 128;
     }
 
+    // A change of palette or of the switch. Kept renders go stale only if
+    // pages are recolored now or were before: a render that isn't recolored
+    // doesn't depend on the palette
+    void onColorsChanged_()
+    {
+        auto recolors = recolors_();
+
+        if (recolors || recolored_) {
+            ++colorsVersion_;
+        }
+
+        recolored_ = recolors;
+        viewport()->update();
+    }
+
     // What a page shows where nothing is drawn, and before its render lands
     [[nodiscard]] QColor pageColor_() const
     {
@@ -742,7 +767,8 @@ private:
     }
 
     // The page nearest a height in the document: the one it falls on, or, in
-    // a margin or a gap, the first below it, or the last. -1 with no page
+    // a margin or a gap, the first below it, or the last. -1 when there are
+    // no pages
     [[nodiscard]] int pageNearest_(int documentY) const
     {
         for (auto page = 0; page < pageRects_.size(); ++page) {
