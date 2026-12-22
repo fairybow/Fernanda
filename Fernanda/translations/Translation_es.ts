@@ -204,6 +204,17 @@
     </message>
 </context>
 <context>
+    <name>Fernanda::PdfPageView</name>
+    <message>
+        <source>Open link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy link address</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Fernanda::TextFileView</name>
     <message numerus="yes">
         <source>%Ln replaced</source>
@@ -211,6 +222,14 @@
             <numerusform>%Ln reemplazada</numerusform>
             <numerusform>%Ln reemplazadas</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Open link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy link address</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No suggestions</source>
@@ -1010,12 +1029,64 @@
         <translation type="unfinished">La fuente que se usa para el texto en el editor.</translation>
     </message>
     <message>
+        <source>Use the text font for Markdown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Markdown files in the text font rather than a font of their own.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Markdown font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The font used for Markdown files in the editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the text font for Fountain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Fountain screenplays in the text font rather than a font of their own.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fountain font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The font used for Fountain files in the editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Bold</source>
         <translation type="unfinished">Negrita</translation>
     </message>
     <message>
+        <source>Show the text in bold.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the text in italics.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text&apos;s size, in points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PDFs follow dark mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In dark mode, show PDF pages in the editor&apos;s colors, with light text on a dark page. Pictures in a PDF are darkened too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show the text font in bold.</source>
-        <translation type="unfinished">Mostrar la fuente del texto en negrita.</translation>
+        <translation type="obsolete">Mostrar la fuente del texto en negrita.</translation>
     </message>
     <message>
         <source>Italic</source>
@@ -1023,7 +1094,7 @@
     </message>
     <message>
         <source>Show the text font in italics.</source>
-        <translation type="unfinished">Mostrar la fuente del texto en cursiva.</translation>
+        <translation type="obsolete">Mostrar la fuente del texto en cursiva.</translation>
     </message>
     <message>
         <source>Font size</source>
@@ -1031,7 +1102,7 @@
     </message>
     <message>
         <source>The text font&apos;s size, in points.</source>
-        <translation type="unfinished">El tamaño de la fuente del texto, en puntos.</translation>
+        <translation type="obsolete">El tamaño de la fuente del texto, en puntos.</translation>
     </message>
     <message>
         <source>Interface</source>
@@ -1214,8 +1285,68 @@
         <translation type="unfinished">Mostrar un tirador bajo cada extremo de una selección. Arrastra uno para mover ese extremo.</translation>
     </message>
     <message>
+        <source>Markup opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How strongly Markdown&apos;s and Fountain&apos;s marks show, as a percentage.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Style Markdown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In Markdown files, show headings, emphasis, code, and links styled, with their marks dimmed. The text itself is unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Large headings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show each level of heading larger than the text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show headings, emphasis, quotes, code, list markers, and marks in the accent color.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Style Fountain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In Fountain screenplays, show scene headings, characters, transitions, and emphasis styled, with their marks dimmed. The text itself is unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show scene headings, sections, and marks in the accent color.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Behavior</source>
         <translation type="unfinished">Comportamiento</translation>
+    </message>
+    <message>
+        <source>Plain text (.txt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Markdown (.md)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The type a new file is created as. Files imported from other formats are always plain text.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tab width</source>
@@ -1682,6 +1813,22 @@
     <message>
         <source>Rename</source>
         <translation type="unfinished">Cambiar nombre</translation>
+    </message>
+    <message>
+        <source>Convert to plain text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert to Markdown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t convert</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; already exists here.</source>
+        <translation type="unfinished">&quot;%1&quot; ya existe aquí.</translation>
     </message>
     <message>
         <source>Delete</source>
