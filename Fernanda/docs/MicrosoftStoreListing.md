@@ -45,17 +45,17 @@ Update per release. Summarize CHANGELOG entry.
 Last uploaded version: 0.31.0-beta.0
 
 ```
-New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and links show their formatting in place, with the marks faded rather than hidden, and the file is saved exactly as typed. Ctrl+click a link to follow it.
+New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and links show their formatting in place, with the marks left in view, faded. Ctrl+click a link to follow it.
 
-New: Fountain screenplays, styled the same way and shown in Courier Prime: scene headings, character cues, dialogue, transitions, and more.
+New: Fountain screenplays, styled the same way: scene headings, character cues, transitions, and more.
+
+New: Markdown and Fountain have fonts of their own, Lato and Courier Prime by default, set in Settings > Appearance.
 
 New: PDFs are recolored in dark mode, with light text on a dark page. Switch it off per vault in Settings > Appearance.
 
 New: Click a link in a PDF to follow it. Web addresses open in your browser.
 
-Markdown can be the type for new files, in Settings > Editor, and has a font of its own, Lato by default. Convert a file between plain text and Markdown from the file tree's right-click menu.
-
-Ctrl+wheel over the text changes the font size. In a PDF, it zooms toward the pointer, and pages no longer flash white while resizing.
+Markdown can be the type for new files, in Settings > Editor. Convert a file between plain text and Markdown from the file tree's right-click menu. Ctrl+wheel over the text changes the font size. In a PDF, it zooms toward the pointer, and pages no longer flash white while resizing.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
