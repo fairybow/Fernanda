@@ -130,48 +130,30 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
-**Markdown, styled as you write.** `.md` and `.markdown` files now show their formatting in place, much as ghostwriter does. The marks stay where you typed them, faded in the accent color, so nothing moves as the cursor passes, and the file is written back exactly as it was.
+**Markdown, styled as you write.** `.md` and `.markdown` files show their formatting in place, much as ghostwriter does, with the marks left in view, faded.
 
-- Headings are bold, larger by level, and in the accent color
-- Emphasis is italic and strong text bold, both in the accent color. In an italic font, emphasis is upright, as in print
-- Code, inline or in a fenced block, is in mononoki and the accent color, on a rounded panel, and nothing inside it is styled
-- Quotes are in the accent color on a panel of their own, list markers are bold and in the accent color, and task boxes are in the link color
-- Links show their brackets and text in the link color and their address faded, and bare web addresses are in the link color too. `~~strikethrough~~` and Obsidian's `==highlight==` are styled, and quote marks and rules are faded
-- Nested list items are styled, indented by tabs or spaces
-- Spelling isn't checked in code, in a link's address, or in a bare web address
-- **Settings → Editor** has a **Style Markdown** switch for each vault, with **Large headings** and **Accent color** beneath it, and a **Markup opacity** slider for how strongly the marks show
-- Each line is styled on its own, so emphasis or a link that runs across a line break is left as typed, and only `#` headings are styled
+- Headings are bold and sized by level, emphasis is italic, and strong text is bold. In an italic font, emphasis is upright
+- Code is in mononoki on a rounded panel, with nothing inside it styled, and quotes sit on a panel of their own
+- Headings, emphasis, code, quotes, and list markers are in the accent color. Links and task boxes are in the link color, with a link's address faded
+- Bare web addresses, `~~strikethrough~~`, Obsidian's `==highlight==`, and nested list items (tabs or spaces) are styled too
+- Spelling isn't checked in code, link addresses, or web addresses
+- **Settings → Editor** has **Style Markdown**, with **Large headings** and **Accent color**, and **Markup opacity** for how strongly the marks show
 
-**Fountain, styled as you write.** `.fountain` screenplays are styled in place the same way, by Fountain 1.1's rules, and shown in Courier Prime.
+**Fountain, styled as you write.** `.fountain` screenplays are styled the same way, by Fountain 1.1's rules.
 
-- Scene headings and sections are bold and in the accent color, character cues bold, transitions bold and dimmed, and lyrics italic. The marks are faded in the accent color, and scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed
+- Scene headings and sections are bold and in the accent color, character cues bold, transitions bold and dimmed, and lyrics italic
+- Scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed
 - `*italic*`, `**bold**`, and `_underline_` are styled within a line
-- Spelling isn't checked in a scene heading's prefix, a scene number, or a character's name
-- **Settings → Editor** has a **Style Fountain** switch for each vault, with **Accent color** beneath it, and **Settings → Appearance** a Fountain font, or **Use the text font for Fountain**
-- As the spec has it, `Key: value` lines at the very start are a title page, so a script that opens with `FADE IN:` starts with one
+- Spelling isn't checked in scene heading prefixes, scene numbers, or character names
+- **Settings → Editor** has **Style Fountain**, with **Accent color**
 
-**Following links.** Ctrl+click a link in a Markdown file to follow it (Cmd+click on macOS), with Shift for a new tab, or right-click it for **Open link** and **Copy link address**. Web addresses open in your browser, `#heading` links move to the heading, and links to files open them in the same tab, so the back arrow returns you to the link. A link without an extension finds the file of that name, as Obsidian does.
+**Fonts for Markdown and Fountain.** Markdown files have a font of their own, Lato by default, and Fountain screenplays have theirs, Courier Prime. Change either under **Settings → Appearance**, or turn it off with **Use the text font for Markdown** or **Use the text font for Fountain**. (Literata remains the text font default.)
 
-**Markdown as the type for new files.** **Settings → Editor → New files** makes a vault's new files Markdown instead of plain text, from the file tree, Ctrl+N, and Go to File. The file tree then leaves `.md` files unlabeled and labels `.txt` files instead.
+**Following links in Markdown.** Ctrl+click a link to follow it (Cmd+click on macOS), with Shift for a new tab, or right-click it for **Open link** and **Copy link address**. Web addresses open in your browser, `#heading` links jump to the heading, and file links open in the same tab, so the back arrow returns you. A link without an extension finds the file by name.
 
-**A font for Markdown.** Markdown files now have a font of their own, Lato by default, set under **Settings → Appearance**, or turned off with **Use the text font for Markdown**. Literata stays the text font.
+**Markdown for new files.** **Settings → Editor → New files** makes a vault's new files Markdown, from the file tree, Ctrl+N, and Go to File. The tree then labels `.txt` files instead of `.md`.
 
-**Font size from the mouse wheel.** Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the vault's font size a point at a time. Ctrl+0 sets it back to 12.
-
-**Converting between plain text and Markdown.** Right-click a `.txt` file in a file tree for **Convert to Markdown**, or a Markdown file for **Convert to plain text**. The file is renamed to the other extension and its text is untouched: open tabs stay open, restyle, and keep their undo. If a file of the new name is already there, the conversion is refused.
-
-**PDFs in dark mode.** In dark mode, a PDF's pages now take the editor's colors: the page is the editor's background, and black text becomes its text color. Other colors keep their hue with their lightness flipped, so red stays red and dark blue becomes light blue. Pictures are flipped too. **Settings → Appearance → PDFs follow dark mode** turns this off for a vault, and switching the system between light and dark recolors open PDFs in place.
-
-**Following links in PDFs.** Click a link in a PDF to follow it. Web addresses open in your browser, and links to other places in the PDF scroll there. The pointer becomes a hand over a link, a link shows its address when the pointer rests on it, and right-clicking a link offers **Open link** and **Copy link address**.
-
-**Smoother PDF zoom.**
-
-- Ctrl+wheel zooms toward the pointer, and the other zooms keep the middle of the view in place. Before, a zoom left the scroll position where it was, so the page shifted
-- The first zoom step out of fit starts from the size shown, rather than jumping from 100%
-- Pages no longer flash white while the window or a pane is resized, and a resize keeps the page at the top of the view in place rather than drifting to another
-- A PDF changed outside Fernanda, such as one you've just exported again, reloads where you were rather than at its first page
-
-See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown), [Fountain](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#fountain), and [PDFs and images](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#pdfs-and-images) for the details.
+**Changing the font size.** Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the vault's font size one point at a time. Ctrl+0 sets it back to 12.
 
 ---
 
