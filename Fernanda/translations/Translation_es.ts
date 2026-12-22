@@ -204,6 +204,17 @@
     </message>
 </context>
 <context>
+    <name>Fernanda::PdfPageView</name>
+    <message>
+        <source>Open link</source>
+        <translation type="unfinished">Abrir enlace</translation>
+    </message>
+    <message>
+        <source>Copy link address</source>
+        <translation type="unfinished">Copiar dirección del enlace</translation>
+    </message>
+</context>
+<context>
     <name>Fernanda::TextFileView</name>
     <message numerus="yes">
         <source>%Ln replaced</source>
@@ -211,6 +222,14 @@
             <numerusform>%Ln reemplazada</numerusform>
             <numerusform>%Ln reemplazadas</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Open link</source>
+        <translation type="unfinished">Abrir enlace</translation>
+    </message>
+    <message>
+        <source>Copy link address</source>
+        <translation type="unfinished">Copiar dirección del enlace</translation>
     </message>
     <message>
         <source>No suggestions</source>
@@ -628,10 +647,6 @@
         <translation type="unfinished">El archivo cambiado se moverá a la papelera del sistema, y la versión de la última confirmación ocupará su lugar.</translation>
     </message>
     <message>
-        <source>It isn&apos;t in the last commit, so the file itself will be moved to the system trash.</source>
-        <translation type="obsolete">No está en la última confirmación, así que el propio archivo se moverá a la papelera del sistema.</translation>
-    </message>
-    <message>
         <source>Are you sure you want to discard the changes to &quot;%1&quot;?</source>
         <translation type="unfinished">¿Seguro que quieres descartar los cambios de &quot;%1&quot;?</translation>
     </message>
@@ -646,10 +661,6 @@
     <message>
         <source>The file will come back as it was in the last commit.</source>
         <translation type="unfinished">El archivo volverá como estaba en la última confirmación.</translation>
-    </message>
-    <message>
-        <source>A copy of the changed file will be moved to the system trash, and the file will go back to how it was in the last commit.</source>
-        <translation type="obsolete">Una copia del archivo cambiado se moverá a la papelera del sistema, y el archivo volverá a como estaba en la última confirmación.</translation>
     </message>
     <message>
         <source>Open in new tab</source>
@@ -859,10 +870,6 @@
         <translation type="unfinished">Un diccionario ortográfico incluido, creado a partir de SCOWL por Kevin Atkinson, tal como lo publica LibreOffice.</translation>
     </message>
     <message>
-        <source>The bundled spelling dictionary, made from SCOWL by Kevin Atkinson, as LibreOffice publishes it.</source>
-        <translation type="obsolete">El diccionario ortográfico incluido, creado a partir de SCOWL por Kevin Atkinson, tal como lo publica LibreOffice.</translation>
-    </message>
-    <message>
         <source>SCOWL and its sources&apos; terms</source>
         <translation type="unfinished">Condiciones de SCOWL y de sus fuentes</translation>
     </message>
@@ -1010,28 +1017,68 @@
         <translation type="unfinished">La fuente que se usa para el texto en el editor.</translation>
     </message>
     <message>
+        <source>Use the text font for Markdown</source>
+        <translation type="unfinished">Usar la fuente del texto para Markdown</translation>
+    </message>
+    <message>
+        <source>Show Markdown files in the text font rather than a font of their own.</source>
+        <translation type="unfinished">Mostrar los archivos Markdown en la fuente del texto en lugar de en una fuente propia.</translation>
+    </message>
+    <message>
+        <source>Markdown font</source>
+        <translation type="unfinished">Fuente de Markdown</translation>
+    </message>
+    <message>
+        <source>The font used for Markdown files in the editor.</source>
+        <translation type="unfinished">La fuente que se usa para los archivos Markdown en el editor.</translation>
+    </message>
+    <message>
+        <source>Use the text font for Fountain</source>
+        <translation type="unfinished">Usar la fuente del texto para Fountain</translation>
+    </message>
+    <message>
+        <source>Show Fountain screenplays in the text font rather than a font of their own.</source>
+        <translation type="unfinished">Mostrar los guiones de Fountain en la fuente del texto en lugar de en una fuente propia.</translation>
+    </message>
+    <message>
+        <source>Fountain font</source>
+        <translation type="unfinished">Fuente de Fountain</translation>
+    </message>
+    <message>
+        <source>The font used for Fountain files in the editor.</source>
+        <translation type="unfinished">La fuente que se usa para los archivos Fountain en el editor.</translation>
+    </message>
+    <message>
         <source>Bold</source>
         <translation type="unfinished">Negrita</translation>
     </message>
     <message>
-        <source>Show the text font in bold.</source>
-        <translation type="unfinished">Mostrar la fuente del texto en negrita.</translation>
+        <source>Show the text in bold.</source>
+        <translation type="unfinished">Mostrar el texto en negrita.</translation>
+    </message>
+    <message>
+        <source>Show the text in italics.</source>
+        <translation type="unfinished">Mostrar el texto en cursiva.</translation>
+    </message>
+    <message>
+        <source>The text&apos;s size, in points.</source>
+        <translation type="unfinished">El tamaño del texto, en puntos.</translation>
+    </message>
+    <message>
+        <source>PDFs follow dark mode</source>
+        <translation type="unfinished">Los PDF siguen el modo oscuro</translation>
+    </message>
+    <message>
+        <source>In dark mode, show PDF pages in the editor&apos;s colors, with light text on a dark page. Pictures are recolored too.</source>
+        <translation type="unfinished">En modo oscuro, mostrar las páginas de los PDF con los colores del editor, con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
     </message>
     <message>
         <source>Italic</source>
         <translation type="unfinished">Cursiva</translation>
     </message>
     <message>
-        <source>Show the text font in italics.</source>
-        <translation type="unfinished">Mostrar la fuente del texto en cursiva.</translation>
-    </message>
-    <message>
         <source>Font size</source>
         <translation type="unfinished">Tamaño de fuente</translation>
-    </message>
-    <message>
-        <source>The text font&apos;s size, in points.</source>
-        <translation type="unfinished">El tamaño de la fuente del texto, en puntos.</translation>
     </message>
     <message>
         <source>Interface</source>
@@ -1214,8 +1261,68 @@
         <translation type="unfinished">Mostrar un tirador bajo cada extremo de una selección. Arrastra uno para mover ese extremo.</translation>
     </message>
     <message>
+        <source>Markup opacity</source>
+        <translation type="unfinished">Opacidad de las marcas</translation>
+    </message>
+    <message>
+        <source>How strongly Markdown&apos;s and Fountain&apos;s marks show, as a percentage.</source>
+        <translation type="unfinished">Con qué intensidad se muestran las marcas de Markdown y Fountain, como porcentaje.</translation>
+    </message>
+    <message>
+        <source>Style Markdown</source>
+        <translation type="unfinished">Dar estilo a Markdown</translation>
+    </message>
+    <message>
+        <source>In Markdown files, show headings, emphasis, code, and links styled, with their marks dimmed. The text itself is unchanged.</source>
+        <translation type="unfinished">En los archivos Markdown, mostrar con estilo los encabezados, el énfasis, el código y los enlaces, con sus marcas atenuadas. El texto en sí no cambia.</translation>
+    </message>
+    <message>
+        <source>Large headings</source>
+        <translation type="unfinished">Encabezados grandes</translation>
+    </message>
+    <message>
+        <source>Show each level of heading larger than the text.</source>
+        <translation type="unfinished">Mostrar cada nivel de encabezado más grande que el texto.</translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation type="unfinished">Color de énfasis</translation>
+    </message>
+    <message>
+        <source>Show headings, emphasis, quotes, code, list markers, and marks in the accent color.</source>
+        <translation type="unfinished">Mostrar en el color de énfasis los encabezados, el énfasis, las citas, el código, las viñetas de lista y las marcas.</translation>
+    </message>
+    <message>
+        <source>Style Fountain</source>
+        <translation type="unfinished">Dar estilo a Fountain</translation>
+    </message>
+    <message>
+        <source>In Fountain screenplays, show scene headings, characters, transitions, and emphasis styled, with their marks dimmed. The text itself is unchanged.</source>
+        <translation type="unfinished">En los guiones de Fountain, mostrar con estilo los encabezados de escena, los personajes, las transiciones y el énfasis, con sus marcas atenuadas. El texto en sí no cambia.</translation>
+    </message>
+    <message>
+        <source>Show scene headings, sections, and marks in the accent color.</source>
+        <translation type="unfinished">Mostrar en el color de énfasis los encabezados de escena, las secciones y las marcas.</translation>
+    </message>
+    <message>
         <source>Behavior</source>
         <translation type="unfinished">Comportamiento</translation>
+    </message>
+    <message>
+        <source>Plain text (.txt)</source>
+        <translation type="unfinished">Texto sin formato (.txt)</translation>
+    </message>
+    <message>
+        <source>Markdown (.md)</source>
+        <translation type="unfinished">Markdown (.md)</translation>
+    </message>
+    <message>
+        <source>New files</source>
+        <translation type="unfinished">Archivos nuevos</translation>
+    </message>
+    <message>
+        <source>The type a new file is created as. Files imported from other formats are always plain text.</source>
+        <translation type="unfinished">El tipo con el que se crea un archivo nuevo. Los archivos importados de otros formatos siempre son texto sin formato.</translation>
     </message>
     <message>
         <source>Tab width</source>
@@ -1580,10 +1687,6 @@
         <translation type="unfinished">Git</translation>
     </message>
     <message>
-        <source>Common Vault</source>
-        <translation type="obsolete">Bóveda común</translation>
-    </message>
-    <message>
         <source>Rename failed</source>
         <translation type="unfinished">No se pudo cambiar el nombre</translation>
     </message>
@@ -1684,6 +1787,22 @@
         <translation type="unfinished">Cambiar nombre</translation>
     </message>
     <message>
+        <source>Convert to plain text</source>
+        <translation type="unfinished">Convertir a texto sin formato</translation>
+    </message>
+    <message>
+        <source>Convert to Markdown</source>
+        <translation type="unfinished">Convertir a Markdown</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t convert</source>
+        <translation type="unfinished">No se pudo convertir</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; already exists here.</source>
+        <translation type="unfinished">&quot;%1&quot; ya existe aquí.</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation type="unfinished">Eliminar</translation>
     </message>
@@ -1733,10 +1852,6 @@
 </context>
 <context>
     <name>Fernanda::Ui::VaultSwitcher</name>
-    <message>
-        <source>Vault</source>
-        <translation type="obsolete">Bóveda</translation>
-    </message>
     <message>
         <source>No other vaults</source>
         <translation type="unfinished">No hay otras bóvedas</translation>
@@ -1828,14 +1943,6 @@ Puedes mantener la ventana abierta y cerrarla de nuevo cuando se resuelva el pro
         <source>Fernanda couldn&apos;t make copies of these files either, so the window will stay open and keep your changes:%1</source>
         <translation type="unfinished">Fernanda tampoco pudo hacer copias de estos archivos, así que la ventana seguirá abierta y conservará tus cambios:%1</translation>
     </message>
-    <message>
-        <source>Fernanda couldn&apos;t save these files:%1
-
-The window will stay open so you don&apos;t lose your changes. Once the problem is resolved (for example, freeing disk space or reconnecting a drive), close again to retry.</source>
-        <translation type="obsolete">Fernanda no pudo guardar estos archivos:%1
-
-La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva el problema (por ejemplo, liberando espacio en disco o volviendo a conectar una unidad), ciérrala de nuevo para reintentarlo.</translation>
-    </message>
 </context>
 <context>
     <name>Fernanda::Ui::WordCounter</name>
@@ -1894,10 +2001,6 @@ La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva 
     <message>
         <source>Today</source>
         <translation type="unfinished">Hoy</translation>
-    </message>
-    <message>
-        <source>Words</source>
-        <translation type="obsolete">Palabras</translation>
     </message>
     <message>
         <source>Time writing</source>
@@ -2048,10 +2151,10 @@ La ventana seguirá abierta para que no pierdas tus cambios. Cuando se resuelva 
         <translation type="unfinished">&quot;%1&quot; no es UTF-8 válido. Probablemente se guardó con una codificación más antigua, como Windows-1252.</translation>
     </message>
     <message>
-        <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with �.
+        <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with  .
 
 To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
-        <translation type="unfinished">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por �.
+        <translation type="unfinished">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por  .
 
 Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8 en otro programa primero.</translation>
     </message>

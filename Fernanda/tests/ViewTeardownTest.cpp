@@ -15,12 +15,14 @@
 
 #include <QBuffer>
 #include <QByteArray>
+#include <QColor>
 #include <QCoreApplication>
 #include <QFile>
 #include <QLineEdit>
 #include <QMovie>
 #include <QObject>
 #include <QPainter>
+#include <QPalette>
 #include <QPdfWriter>
 #include <QString>
 #include <QTemporaryDir>
@@ -243,6 +245,28 @@ private slots:
         model.setData(pdf_());
 
         auto* view = new PdfFileView(&model);
+        showAndSettle_(view);
+        view->zoomIn();
+        QCoreApplication::processEvents();
+
+        delete view;
+    }
+
+    // In a dark palette, so each render is recolored on a pool thread.
+    // Deleted straight after a zoom, while renders and recolors may still be
+    // out
+    void pdfInADarkPalette()
+    {
+        PdfFileModel model(key_("a.pdf"), nullptr);
+        model.setData(pdf_());
+
+        auto* view = new PdfFileView(&model);
+
+        QPalette dark = view->palette();
+        dark.setColor(QPalette::Base, QColor(30, 30, 30));
+        dark.setColor(QPalette::Text, QColor(230, 230, 230));
+        view->setPalette(dark);
+
         showAndSettle_(view);
         view->zoomIn();
         QCoreApplication::processEvents();

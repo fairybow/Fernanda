@@ -265,7 +265,7 @@ Plain text. Markdown files and Fountain screenplays are styled as you write, wit
 
 ### Links
 
-Links are followed in styled Markdown.
+Links are followed in styled Markdown, and in PDFs (see [PDFs and images](#pdfs-and-images)).
 
 - **Ctrl+click a link** (Cmd+click on macOS) to follow it, with Shift for a new tab. While Ctrl is held, the pointer is a hand over a link. Right-click a link for **Open link** and **Copy link address**
 - A web address (`http`, `https`, or `mailto`) opens in the system's browser. Other schemes go nowhere
@@ -331,9 +331,11 @@ Misspelled words are underlined with a red wave as you write. Spelling is checke
 
 Read-only views.
 
-- Zoom with Ctrl+wheel, Ctrl+= and Ctrl+-, or the control floating over the view. Ctrl+0 resets to fit
-- PDFs: all pages in one scrolling view, fitted to width when first opened
-- Images: fitted to the pane, and never enlarged past their real size by fitting. When zoomed in, drag to pan. Ctrl+wheel zooms toward the pointer
+- Zoom with Ctrl+wheel, Ctrl+= and Ctrl+-, or the control floating over the view. Ctrl+0 resets to fit. Ctrl+wheel zooms toward the pointer; the others keep the middle of the view in place. The first step out of fit starts from the size shown
+- PDFs: all pages in one scrolling view, fitted to width when first opened. Resizing the window or a pane keeps the page at the top of the view in place. A PDF changed outside Fernanda reloads where you were
+- PDFs in dark mode take the editor's colors: the page is the editor's background, and black text its text color. Other colors keep their hue with their lightness flipped, so red stays red and dark blue becomes light blue. Pictures are flipped too. **Settings → Appearance → PDFs follow dark mode** turns this off for the vault
+- PDF links: click a link to follow it. A web address (`http`, `https`, or `mailto`) opens in the system's browser; other schemes go nowhere. A link to another place in the PDF scrolls there. The pointer is a hand over a link that goes somewhere, and a link shows its address when the pointer rests on it. Right-click a link for **Open link** and **Copy link address**
+- Images: fitted to the pane, and never enlarged past their real size by fitting. When zoomed in, drag to pan
 - Animated GIF and WebP images play
 - Photos are shown the right way up (EXIF orientation is applied)
 - A file that can't be read shows a message in place of a blank view
@@ -484,7 +486,7 @@ Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and a
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
 - **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), markup opacity, new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
-- **Appearance**: text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS)
+- **Appearance**: text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS), PDFs follow dark mode
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
 - **Git**: whether the Git page shows in the sidebar, for a vault in a repository
@@ -530,7 +532,7 @@ Fernanda's menus, settings, and messages are in English and Spanish.
 |---|---|---|
 | `.fernanda/settings.json` | Editor, spelling, status bar, focus timer, Git, and snapshot settings | Yes |
 | `.fernanda/dictionary.txt` | Words added to the vault's dictionary | Yes |
-| `.fernanda/appearance.json` | Font settings, whether tabs show their title bar, and whether the menu bar shows | Yes |
+| `.fernanda/appearance.json` | Font settings, whether tabs show their title bar, whether the menu bar shows, and whether PDFs follow dark mode | Yes |
 | `.fernanda/workspace.json` | Window, pane, and tab layout | No, it is specific to one machine |
 | `.fernanda/history/` | Writing history, one file per computer | Yes |
 | `.fernanda/.gitignore` | Ignores `workspace.json` | Yes |
@@ -558,6 +560,7 @@ Snapshots, backups, and rescue copies are kept outside every vault too, beside t
 | Navigate back / forward in the current tab | Ctrl+Alt+Left / Ctrl+Alt+Right |
 | Zoom in / out / reset (in a text view, the font size) | Ctrl+= / Ctrl+- / Ctrl+0 |
 | Follow a link in Markdown (in a new tab) | Ctrl+click (Ctrl+Shift+click) |
+| Follow a link in a PDF | Click |
 | Switch the sidebar between the files and the Git page | Ctrl+Shift+G |
 | Commit, on the Git page | Ctrl+Enter |
 | Show or hide the menu bar (not on macOS) | Ctrl+M |
@@ -595,6 +598,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **A system language with no dictionary is shown as not installed.** Like Obsidian, a vault's spelling starts in the system's language. Where there's no dictionary for it, Obsidian shows it as chosen and checks nothing; Fernanda lists it as not installed, and checks it once its dictionary is put in the dictionaries folder
 - **TIFF images** are supported. SVG and AVIF are not
 - **Images zoom**, like PDFs
+- **PDFs follow dark mode** unless the vault turns it off. Obsidian's PDF view has "Adapt to theme" in its display options, off until turned on. Fernanda flips pictures' lightness with the rest of the page; Obsidian leaves pictures as they are
 - **File and folder icons** in the file tree
 - **Clicking off the file tree's rows clears its selection.** Obsidian keeps a selection until another entry is clicked
 - **Manage Vaults can list vaults by name.** Obsidian's vault list is always most recently used first

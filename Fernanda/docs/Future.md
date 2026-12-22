@@ -63,7 +63,6 @@ Nothing here is a promise or a schedule.
 ### PDFs and images
 
 - SVG and AVIF images
-- PDF zoom that holds the point under the pointer in place
 - A password prompt for protected PDFs
 
 ### Saving and safety
@@ -162,6 +161,8 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **A setting for receiving betas,** like Obsidian's early access. Today `STABLE_BUILDS_SEE_PRERELEASES` decides, for every user, whether a stable build is offered prereleases. Worth building once there are stable releases
 - **Pairing Markdown syntax,** like Obsidian's "Auto pair Markdown syntax": `*`, `_`, `==`, and the like, paired as brackets are and wrapped around a selection. Most likely for Markdown files only, or Markdown and Fountain, and not plain text, where an asterisk is just an asterisk
 - **Smart quotes:** straight quotes typed as curly ones, opening or closing by what's before them
+- **Leaving pictures as they are in a dark PDF.** Dark mode flips a picture's lightness along with the text; Obsidian's "Adapt to theme" leaves pictures as they are. Telling pictures apart means asking PDFium where each one is on the page, which Qt PDF doesn't offer, so Fernanda would link PDFium itself: a second copy of it to ship, keep updated, and credit. Worth building if flipped pictures prove a real nuisance
+- **Rendering PDF pages ahead.** Pages are rendered as they come into view, so a page scrolled to quickly is blank for a moment, and a resize redraws the pages in view at the new size as it goes. Rendering the pages just above and below ahead of time, and waiting for a resize to settle, would hide both. Worth building if the delay proves noticeable
 - **A confirmation before a folder becomes a vault.** Opening any folder as a vault silently adds `.fernanda/` to it; Obsidian asks first
 - **The focus timer in one window only.** Every vault window shows its own timer's button. It could show only in the window used last, following activation through that window's pop-outs. Worth building if the button in several windows proves distracting
 - **One focus timer for the whole app.** Each vault window runs its own timer, so two can run at once, and moving to another vault's window doesn't carry a running period with it. Starting one timer could reset the others, but that would make several timers act as one without being one. If one timer is what's wanted, it should be one timer, with the question of whose lengths it uses settled. Worth considering if two timers running at once proves confusing

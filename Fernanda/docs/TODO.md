@@ -20,7 +20,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Fix website title in search results
 - [ ] Dev toggle in UiConstants for a hairline above status bar
 - [ ] Hunt for too-narrow tests and remove them if needed
-- [ ] Automatic dark mode conversion for PDF? Possible?
+- [x] Automatic dark mode conversion for PDF? Built: in dark mode, a PDF's pages are recolored to the editor's colors, switched per vault in Settings → Appearance (see "PDFs and images" in [Features.md](Features.md))
 - [x] Update MS Store description and ensure doc aligns
 - [x] Ensure website is linked in MS Store over GitHub (maybe)
 - [x] Add writing history to README, MS Store, and webpage
@@ -33,7 +33,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] Switching to the Git page selected the first changed file. Given the focus, a list with no current row makes its first row current without selecting it, and the page, rebuilding on the fresh status, kept the current row as if it were the selection. It now keeps the selection, and leaves no current row when nothing is selected. Clicking below the files, or on the header beside the count, clears the selection
 - [ ] Have installer(s) remove old or outdated files in app data directory? (Is this wise, on the off chance a user has put their own files in the directory? I would say this is a hard maybe, leaning toward don't do)
 - [ ] Re: menu and context menu items: for items that are not always doable (like Git page's discard, when a hold is active), I'd like to have a consistent rationale (documented) and implementation (visible? enabled vs disabled?)
-- [ ] Re-use Hearth's widget mask (or find better solution) for PDF jitter/flashing (occurs when the window/pane is resized - pretty sure it's unavoidable and normal, but we may want to just mask it)
+- [x] PDF pages flashed white when the window or a pane was resized. QPdfView threw away every rendered page on a resize at fit to width, and drew each page white until it rendered again. `PdfPageView` draws the old render, scaled, until the new one lands
+- [x] Resizing a PDF at fit to width moved the view to another page. Every page above the view resized while the scroll position stayed put, so widening a pane by a tenth in the middle of a long PDF carried the view several pages on. A resize now holds the spot at the top of the view, as a zoom holds its anchor
 - [x] Daily/lifetime words typed per vault. Built as the Writing History dialog (see "Writing history" in [Features.md](Features.md))
 - [ ] Exporting functionality (may be a dialog (saved as config, so setup persists) where user can set a "root" for their export - so it doesn't include notes and the like; would perhaps be a draggable (for custom ordering) list of the files, with checkboxes (unselect = exclude from export), for essentially "compiling" to single file?)
 - [ ] May want to subdivide core folder further (like add "vault"?); possibly ui as well
@@ -324,6 +325,7 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] The installer's update-check choice: the Windows installer writing and removing `install.ini`, and `AppConfig` reading it as the default. A test would have to put a file beside its own executable, in the build folder
 - [ ] A failed write: the buffer stays modified, and `BufferStore::flush` names the file. There is no portable way to make a write fail on demand. For the same reason, neither is a rescue copy made when a last view's save fails, a window closed with copies, or a rescue copy that can't be written. The copies themselves (where they go, at a full path too, what they hold, copying once, copying again when a copy is gone or after a save) are tested (`BufferStoreTest`), as are copies made when a file with unsaved text is deleted or changed outside (`BufferStoreTimedTest`). The failure paths were checked by hand on Linux, on a full and an unmounted disk
 - [ ] `App`'s rescue messages: gathering the store's copies into one message, holding them while quitting, recording them at quit and logout, and the message at the next launch. What `fernanda.json` keeps for it is tested (`AppConfigTest`). Checked by hand
+- [ ] `PdfPageView`: its layout, rendering, links, holding its place on a zoom or a resize, and keeping its place on a reload. The recoloring is tested (`PdfRecolorTest`), as are where its setting is kept (`VaultConfigTest`) and its teardown in a light and a dark palette (`ViewTeardownTest`), and the view was checked by hand
 - [ ] The autosave debounce starting again on each edit. Proving it needs timing tight enough to fail on a slow machine
 - [ ] A successful `Vault::moveToTrash`. It would put a file in the real system trash on every run. The store's part after the trash (`BufferStore::applyRemoval`) is tested
 - [ ] That releasing another vault's tree watches lets a folder operation through on Windows. Linux and macOS watchers don't lock folders, so the tests can show the watches are given back after a failure, not that the release unblocks anything

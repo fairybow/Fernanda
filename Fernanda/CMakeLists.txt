@@ -32,7 +32,7 @@ set(CMAKE_AUTOUIC ON)
 # --- Qt modules ---
 
 find_package(Qt6 6.7 REQUIRED COMPONENTS
-    Core Gui Network PdfWidgets Svg Widgets LinguistTools
+    Concurrent Core Gui Network Pdf Svg Widgets LinguistTools
 )
 
 # NB: Also includes GNUInstallDirs (CMAKE_INSTALL_BINDIR, CMAKE_INSTALL_DATADIR)
@@ -398,7 +398,10 @@ set(APP_HEADERS
     src/views/AbstractFileView.h
     src/views/ImageFileView.h
     src/views/PdfFileView.h
+    src/views/PdfPageView.h
+    src/views/PdfRecolor.h
     src/views/ViewConstants.h
+    src/views/WebLinks.h
     src/views/ZoomControl.h
     src/views/ZoomState.h
 
@@ -485,10 +488,11 @@ target_link_libraries(Fernanda PRIVATE
     Coco::Coco
     hunspell
     miniz
+    Qt6::Concurrent
     Qt6::Core
     Qt6::Gui
     Qt6::Network
-    Qt6::PdfWidgets
+    Qt6::Pdf
     Qt6::Svg
     Qt6::Widgets
 )

@@ -48,7 +48,8 @@ namespace Fernanda::Ui {
 // and Linux, the menu bar, which Ctrl+M also shows and hides, so its switch
 // follows the vault's config (see SettingsPage). Obsidian has no such switch
 // (its menu bar comes with its window frame style), and macOS has none because
-// the system owns the menu bar there
+// the system owns the menu bar there. Last, whether PDFs follow dark mode,
+// which Obsidian keeps in its PDF view's own options ("Adapt to theme")
 class SettingsAppearancePage : public SettingsPage
 {
     Q_OBJECT
@@ -218,6 +219,17 @@ private:
             menu_bar->setChecked(vault()->config().menuBar());
         });
 #endif
+
+        auto* pdf = new ToggleSwitch(content());
+        pdf->setChecked(config.pdfFollowsDarkMode());
+        connect(pdf, &QAbstractButton::toggled, this, [this](bool checked) {
+            vault()->setConfig(&VaultConfig::setPdfFollowsDarkMode, checked);
+        });
+        addRow(
+            tr("PDFs follow dark mode"),
+            tr("In dark mode, show PDF pages in the editor's colors, with "
+               "light text on a dark page. Pictures are recolored too."),
+            pdf);
     }
 };
 

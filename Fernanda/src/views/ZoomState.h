@@ -37,7 +37,7 @@ using namespace Qt::StringLiterals;
 // truth for the RENDERED zoom; this is just the arithmetic the two scaled views
 // share.
 //
-// What Fit means is the view's business — FitToWidth for PDF, contain-and-
+// What Fit means is the view's business — fit to width for PDF, contain-and-
 // never-upscale for an image. This type never computes a fit scale; a view
 // that knows its own passes it into step() as the scale to step from.
 //
@@ -68,9 +68,8 @@ public:
     // under 10%) is refused, so zooming out never enlarges. Returns whether
     // anything changed.
     //
-    // The image view passes its fit scale while in Fit, so leaving Fit starts
-    // from what's on screen. PdfFileView passes factor() even in Fit, since
-    // QPdfView won't report its fit scale: an accepted jump
+    // Both views pass the scale on screen while in Fit, so leaving Fit starts
+    // from what's on screen
     bool step(Direction direction, qreal fromScale)
     {
         // Work in whole steps so the grid is exact; the epsilon keeps a

@@ -18,10 +18,8 @@
 #include <optional>
 
 #include <QEvent>
-#include <QFrame>
 #include <QJsonObject>
 #include <QPdfDocument>
-#include <QPdfView>
 #include <QPoint>
 #include <QScrollBar>
 #include <QShowEvent>
@@ -33,27 +31,30 @@
 #include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
+#include "core/vault/VaultConfig.h"
 #include "models/PdfFileModel.h"
 #include "views/AbstractFileView.h"
+#include "views/PdfPageView.h"
 #include "views/ZoomControl.h"
 #include "views/ZoomState.h"
 
 namespace Fernanda {
 
-// A read-only PDF view over a PdfFileModel: a QPdfView on the model's shared
+// A read-only PDF view over a PdfFileModel: a PdfPageView on the model's shared
 // QPdfDocument, so two views of one PDF, in one window or two, share one parse
 // while each keeps its own scroll and zoom. The document's load status drives
 // the base's failure placeholder, so a corrupt, locked, or password-protected
 // PDF shows a message instead of a blank page.
 //
 // Zoom is a ZoomState, as in ImageFileView, driven by the view.zoom* actions,
-// Ctrl+wheel, and the ZoomControl pill, all through applyZoom_. Fit is
-// QPdfView::FitToWidth, the opening default; Fixed is QPdfView::Custom at
-// 0.1–3.0. Reset returns to Fit, how the PDF opened. QPdfView doesn't update
-// zoomFactor() while fitting, so the first step out of Fit continues from the
-// last tracked factor (1.0 until stepped), not the fitted scale: an accepted
-// jump, since computing the fit scale per page would be disproportionate. Nor
-// is zoom cursor-anchored: QPdfView recenters, and has no anchor to set.
+// Ctrl+wheel, and the ZoomControl pill, all through applyZoom_. Fit is fit to
+// width, the opening default; Fixed is a factor of 0.1–3.0. Reset returns to
+// Fit, how the PDF opened. A step out of Fit starts from the factor on screen
+// (PdfPageView::shownFactor). Ctrl+wheel holds the point under the pointer
+// still; the other zooms hold the middle of the view, as the zoom pill sits
+// over it, as in ImageFileView.
+//
+// Whether pages follow a dark palette is the vault's setting (applyConfig).
 //
 // Zoom and scroll persist in the tab's state. Zoom applies at once; the scroll
 // needs layout, so it applies one tick past the first show, as in
@@ -75,14 +76,28 @@ public:
     // --- AbstractFileView zoom contract ------------------------------
 
     // Each step leaves Fit and moves the clamped factor; reset returns to Fit
-    // at the 1.0 baseline. All three re-apply immediately
-    void zoomIn() override { stepZoom_(ZoomState::Direction::In); }
-    void zoomOut() override { stepZoom_(ZoomState::Direction::Out); }
+    // at the 1.0 baseline. All three re-apply immediately, centered, since the
+    // pointer may be anywhere
+    void zoomIn() override
+    {
+        stepZoom_(ZoomState::Direction::In, viewCenter_());
+    }
+
+    void zoomOut() override
+    {
+        stepZoom_(ZoomState::Direction::Out, viewCenter_());
+    }
 
     void zoomReset() override
     {
         zoom_.reset();
-        applyZoom_();
+        applyZoom_(viewCenter_());
+    }
+
+    // Whether pages are recolored in a dark palette
+    void applyConfig(const VaultConfig& config) override
+    {
+        pageView_->setRecolorsInDark(config.pdfFollowsDarkMode());
     }
 
     // --- AbstractFileView persistence contract ------------------------
@@ -102,7 +117,7 @@ public:
     void readViewState(const QJsonObject& state) override
     {
         zoom_.read(state);
-        applyZoom_();
+        applyZoom_(viewCenter_());
 
         // Both axes ride one optional — either we have a saved position or we
         // don't; applied together on the first show (see showEvent)
@@ -115,21 +130,25 @@ public:
     }
 
 protected:
-    // Ctrl+wheel zooms instead of scrolling; a plain wheel falls through to the
-    // QPdfView's own scrolling. Wheel events are delivered to the scroll area's
-    // viewport, so that's where the filter sits (installed in setup_).
-    // Sign-based stepping — one 0.1 step per notch — matches the discrete
-    // action steps; a high-res trackpad steps per delta, which is accepted
+    // Ctrl+wheel zooms around the pointer instead of scrolling; a plain wheel
+    // falls through to the page view's own scrolling. Wheel events are
+    // delivered to the scroll area's viewport, so that's where the filter sits
+    // (installed in setup_). Sign-based stepping — one 0.1 step per notch —
+    // matches the discrete action steps; a high-res trackpad steps per delta,
+    // which is accepted
     bool eventFilter(QObject* watched, QEvent* event) override
     {
-        if (watched == pdfView_->viewport() && event->type() == QEvent::Wheel) {
+        if (watched == pageView_->viewport() &&
+            event->type() == QEvent::Wheel) {
             auto* wheel = static_cast<QWheelEvent*>(event);
 
             if (wheel->modifiers().testFlag(Qt::ControlModifier)) {
+                auto pointer = wheel->position().toPoint();
+
                 if (wheel->angleDelta().y() > 0) {
-                    zoomIn();
+                    stepZoom_(ZoomState::Direction::In, pointer);
                 } else if (wheel->angleDelta().y() < 0) {
-                    zoomOut();
+                    stepZoom_(ZoomState::Direction::Out, pointer);
                 }
 
                 return true; // consumed — no scroll on a zoom gesture
@@ -155,8 +174,8 @@ protected:
                     return;
                 }
 
-                auto* h = pdfView_->horizontalScrollBar();
-                auto* v = pdfView_->verticalScrollBar();
+                auto* h = pageView_->horizontalScrollBar();
+                auto* v = pageView_->verticalScrollBar();
                 h->setValue(qMin(pendingScroll_->x(), h->maximum()));
                 v->setValue(qMin(pendingScroll_->y(), v->maximum()));
 
@@ -167,7 +186,7 @@ protected:
 
 private:
     PdfFileModel* model_ = nullptr;
-    QPdfView* pdfView_ = nullptr;
+    PdfPageView* pageView_ = nullptr;
     ZoomControl* zoomControl_ = nullptr;
 
     // Fit is the opening default; a step flips to Fixed
@@ -180,22 +199,18 @@ private:
 
     void setup_()
     {
-        // MultiPage = continuous vertical scroll through the whole document.
-        // The zoom mode is NOT set here — applyZoom_ drives it off zoom_ so
-        // there's one source of truth
-        pdfView_ = new QPdfView(this);
-        pdfView_->setPageMode(QPdfView::PageMode::MultiPage);
-        pdfView_->setFrameShape(QFrame::NoFrame); // the view is the pane
-        pdfView_->setDocument(model_->document());
+        // The zoom is NOT set here — applyZoom_ drives it off zoom_ so there's
+        // one source of truth
+        pageView_ = new PdfPageView(model_->document(), this);
 
         // Ctrl+wheel zoom — the filter goes on the viewport, where a scroll
         // area's wheel events are delivered (see eventFilter)
-        pdfView_->viewport()->installEventFilter(this);
+        pageView_->viewport()->installEventFilter(this);
 
         // The floating pill, parented to the view so it overlays the content
         // and hides with it in the failure state. Its intents drive the same
         // zoom paths as the keyboard; applyZoom_ pushes the readout text back
-        zoomControl_ = new ZoomControl(pdfView_);
+        zoomControl_ = new ZoomControl(pageView_);
         connect(
             zoomControl_,
             &ZoomControl::zoomInRequested,
@@ -212,11 +227,12 @@ private:
             this,
             &PdfFileView::toggleFit_);
 
-        applyZoom_(); // seed QPdfView's mode and the readout ("Fit")
+        // Seeds the page view's zoom and the readout ("Fit")
+        applyZoom_(viewCenter_());
 
         // Before the status hookup below: the base's failure placeholder
         // requires the content widget to be set first
-        setWidget(pdfView_);
+        setWidget(pageView_);
 
         // Reflect the document's load status now and on every change. The doc
         // finished loading during openModel (before this view existed), so the
@@ -231,43 +247,46 @@ private:
         onDocumentStatusChanged_(model_->document()->status());
     }
 
-    // A step lands in Fixed at the clamped factor; applyZoom_ then puts
-    // QPdfView in Custom at it. Always from our tracked factor, even in Fit —
-    // QPdfView won't report its fit scale (the class note's accepted jump). A
-    // refused step (in at the max, out at the min) changes nothing
-    void stepZoom_(ZoomState::Direction direction)
+    // A step lands in Fixed at the clamped factor, from the factor on screen,
+    // with anchor (a point in the page view's viewport) held still. A refused
+    // step (in at the max, out at the min) changes nothing
+    void stepZoom_(ZoomState::Direction direction, const QPoint& anchor)
     {
-        if (zoom_.step(direction, zoom_.factor())) {
-            applyZoom_();
+        if (zoom_.step(direction, pageView_->shownFactor())) {
+            applyZoom_(anchor);
         }
     }
 
     // Readout click: Fit<->Fixed. Fixed resumes at the last tracked factor
-    // (ours is authoritative, so a toggle round-trip preserves it — the
-    // QPdfView fit-factor gap doesn't bite here)
+    // (ours is authoritative, so a toggle round-trip preserves it)
     void toggleFit_()
     {
         zoom_.toggleFit();
-        applyZoom_();
+        applyZoom_(viewCenter_());
     }
 
-    // The one place QPdfView's zoom is touched, and the one place the readout
-    // is refreshed — so every entry point (actions, wheel, pill) stays in sync.
-    // Fit → FitToWidth (the factor is ignored — QPdfView computes it and won't
-    // report it back, hence the documented step-out jump); Fixed → Custom at
-    // our factor
-    void applyZoom_()
+    // The one place the page view's zoom is touched, and the one place the
+    // readout is refreshed — so every entry point (actions, wheel, pill) stays
+    // in sync. Fit → fit to width (the factor is ignored); Fixed → our factor.
+    // anchor, a point in the page view's viewport, is held still
+    void applyZoom_(const QPoint& anchor)
     {
         if (zoom_.mode() == ZoomState::Mode::Fit) {
-            pdfView_->setZoomMode(QPdfView::ZoomMode::FitToWidth);
+            pageView_->setFitToWidth(anchor);
         } else {
-            pdfView_->setZoomMode(QPdfView::ZoomMode::Custom);
-            pdfView_->setZoomFactor(zoom_.factor());
+            pageView_->setZoomFactor(zoom_.factor(), anchor);
         }
 
         if (zoomControl_) {
             zoomControl_->setDisplayText(zoom_.displayText());
         }
+    }
+
+    // The middle of the page view's viewport, where a zoom from the keyboard,
+    // the menu, or the zoom pill is held
+    [[nodiscard]] QPoint viewCenter_() const
+    {
+        return pageView_->viewport()->rect().center();
     }
 
     // The live scrollbar value on each axis, for persistence — or the pending
@@ -278,17 +297,17 @@ private:
     [[nodiscard]] int scrollX_() const
     {
         return pendingScroll_ ? pendingScroll_->x()
-                              : pdfView_->horizontalScrollBar()->value();
+                              : pageView_->horizontalScrollBar()->value();
     }
 
     [[nodiscard]] int scrollY_() const
     {
         return pendingScroll_ ? pendingScroll_->y()
-                              : pdfView_->verticalScrollBar()->value();
+                              : pageView_->verticalScrollBar()->value();
     }
 
     // Only Error shows the placeholder; Loading/Ready/everything else shows the
-    // QPdfView (blank while loading, rendered once ready)
+    // page view (blank while loading, rendered once ready)
     void onDocumentStatusChanged_(QPdfDocument::Status status)
     {
         if (status == QPdfDocument::Status::Error) {

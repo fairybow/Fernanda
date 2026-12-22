@@ -33,8 +33,8 @@ namespace Fernanda {
 // right, and only data() / setData() need implementing.
 //
 // The model owns the parsed QPdfDocument — the shared, one-per-file resource,
-// the PDF analogue of TextFileModel's prime. Every view builds its own QPdfView
-// pointing at THIS document, so N views share one parse (and, for a
+// the PDF analogue of TextFileModel's prime. Every view builds its own
+// PdfPageView pointing at THIS document, so N views share one parse (and, for a
 // common-vault PDF, one across every window). QPdfDocument reads lazily from
 // the QBuffer as pages are rendered, so the bytes and the buffer must outlive
 // the document: all three are members. data_ and the buffer COW-share one
@@ -64,8 +64,8 @@ public:
         delete document_;
     }
 
-    // The shared parsed document the views' QPdfViews point at. Views also read
-    // its status/statusChanged to swap in their error placeholder
+    // The shared parsed document the views' PdfPageViews point at. Views also
+    // read its status/statusChanged to swap in their error placeholder
     [[nodiscard]] QPdfDocument* document() const noexcept { return document_; }
 
     // --- AbstractFileModel contract ----------------------------------------
