@@ -155,6 +155,21 @@ git push origin v0.0.0-beta.0
 
 **Changing the font size.** Ctrl+wheel over the text, or Ctrl+= and Ctrl+-, changes the vault's font size one point at a time. Ctrl+0 sets it back to 12.
 
+**Converting between plain text and Markdown.** Right-click a file in a file tree for **Convert to Markdown** or **Convert to plain text**. Open tabs stay open, change extension, restyle, and keep their undo. If a file of the new name already exists, the conversion is refused.
+
+**PDFs in dark mode.** A PDF's pages take the editor's colors: its background for the page, its text color for black text. Other colors keep their hue with their lightness flipped (red stays red, dark blue turns light blue), and pictures are flipped too. Turn it off for a vault in **Settings → Appearance → PDFs follow dark mode**. Switching the system between light and dark recolors open PDFs.
+
+**Links in PDFs.** Click a link to follow it. Web addresses open in your browser, and links to other places in the PDF scroll there. Resting the pointer on a link shows its address, and right-clicking offers **Open link** and **Copy link address**.
+
+**Smoother PDF zoom.**
+
+- Ctrl+wheel zooms toward the pointer, and other zooms hold the middle of the view
+- The first step out of fit starts from the size shown, not from 100%
+- Pages no longer flash white on a resize, and a resize keeps your place
+- A PDF changed outside Fernanda reloads where you were
+
+See [Features.md](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#markdown), [Fountain](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#fountain), and [PDFs and images](https://github.com/fairybow/Fernanda/blob/v0.31.0-beta.0/Fernanda/docs/Features.md#pdfs-and-images) for the details.
+
 ---
 
 # 0.30.0-beta.0 (Snapshots and Backups) - tag v0.30.0-beta.0
