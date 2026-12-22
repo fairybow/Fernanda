@@ -71,15 +71,15 @@ Your text comes back exactly as it went in, line endings and special characters 
 Tabs, split panes, and pop-out windows, with one file open in as many as you like, in sync
 A Common Vault shared by every project, for templates, notes, and reference material
 A file tree and Go to File, with drag-and-drop moves and delete to the Recycle Bin
+Markdown and Fountain screenplays styled as you write, with their marks left in view and the file saved exactly as typed
 Find and replace, with match case and whole word
 Spellcheck as you write, with a dictionary of your own words for each vault
 Files changed by other programs, Git, or a sync service reload in place, as one undo step
 Git built in: see what changed, commit, branch, and sync, using the Git on your computer
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
-PDFs and images open beside your text
-Brackets and quotes pair as you type
-A word counter, fonts chosen for prose, and settings kept per vault
+PDFs and images open beside your text, with PDFs in the editor's colors in dark mode
+A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
 Zipped snapshots of each vault every 15 minutes, and backups whenever you ask
 Rescue copies: changes that can't be saved are copied somewhere safe, so nothing you typed is lost

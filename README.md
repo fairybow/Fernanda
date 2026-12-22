@@ -50,18 +50,19 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **Tabs, split panes, and pop-out windows.** The same file can be open in any number of them, in sync, with one undo history
 - **A Common Vault** shared by every project, for templates, notes, and reference material
 - **A file tree and Go to File** (Ctrl+O), with drag-and-drop moves and delete-to-trash
+- **Markdown and Fountain, styled as you write.** Headings, emphasis, code, and links in Markdown, and scene headings, character cues, and transitions in a screenplay, show their formatting in place, with their marks left in view, faded. Ctrl+click follows a Markdown link
 - **Find and replace** in a file, with match case and whole word
 - **Spellcheck** as you write, with suggestions and a dictionary of your own words for each vault. US and British English are bundled, and other Hunspell dictionaries can be added
 - **Changes made elsewhere are picked up.** A file edited in another program, by Git, or by a sync client reloads in place, as one undo step
 - **Git, built in,** for a vault in a Git repository: see what's changed, with each changed word marked, then commit, discard, switch and make branches, and sync with the remote, as GitHub Desktop does. It uses the Git on your computer, and reaches the remote only when you click
 - **A focus timer** for writing in focus periods, with a short break after each and a longer one after several
 - **Writing history** for each vault: words written, net words, and time spent writing, today and over the vault's life, added up from every computer the vault is synced to
-- **PDFs and images** open read-only beside your text
+- **PDFs and images** open read-only beside your text. In dark mode, PDFs take the editor's colors
 - **Typing helpers** that pair brackets and quotes, and let you step past a closing one with a second space
 - **A word counter**, bundled fonts for prose, and settings kept per vault
 - **English and Spanish,** with Spanish still a draft
 
-Fernanda edits plain text. Markdown files are styled as you write, with their marks left in view and their links followed with Ctrl+click. Fountain screenplays are styled the same way, in Courier Prime. There are no wikilinks, backlinks, tags, or metadata.
+Fernanda edits plain text: styling is only how a file is shown, and the file is written back exactly as you typed it. There are no wikilinks, backlinks, tags, or metadata.
 
 The full list is in [Features.md](Fernanda/docs/Features.md), and what's planned is in [Future.md](Fernanda/docs/Future.md).
 

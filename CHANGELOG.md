@@ -144,7 +144,7 @@ git push origin v0.0.0-beta.0
 
 **Fountain, styled as you write.** `.fountain` screenplays are styled in place the same way, by Fountain 1.1's rules, and shown in Courier Prime.
 
-- Scene headings and sections are bold and in the accent color, character cues and transitions bold, and lyrics italic. The marks are faded in the accent color, and scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed
+- Scene headings and sections are bold and in the accent color, character cues bold, transitions bold and dimmed, and lyrics italic. The marks are faded in the accent color, and scene numbers, cue extensions, parentheticals, synopses, notes, and boneyard are dimmed
 - `*italic*`, `**bold**`, and `_underline_` are styled within a line
 - Spelling isn't checked in a scene heading's prefix, a scene number, or a character's name
 - **Settings → Editor** has a **Style Fountain** switch for each vault, with **Accent color** beneath it, and **Settings → Appearance** a Fountain font, or **Use the text font for Fountain**
