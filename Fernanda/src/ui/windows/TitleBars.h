@@ -17,6 +17,7 @@
 
 #include <QApplication>
 #include <QEvent>
+#include <QGuiApplication>
 #include <QObject>
 #include <QPalette>
 #include <QWidget>
@@ -92,7 +93,13 @@ private:
             return;
         }
 
-        auto dark = widget->palette().color(QPalette::Window).lightness() < 128;
+        // A window colored by a style sheet of its own (the debug log's) isn't
+        // in a theme, so its title bar is the system's
+        const auto& palette = widget->styleSheet().isEmpty()
+                                  ? widget->palette()
+                                  : QGuiApplication::palette();
+
+        auto dark = palette.color(QPalette::Window).lightness() < 128;
         setDark_(widget->internalWinId(), dark);
     }
 

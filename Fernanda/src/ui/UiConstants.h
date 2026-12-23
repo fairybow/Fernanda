@@ -40,16 +40,16 @@ inline constexpr int TAB_ROW_LEFT_MARGIN = 4;
 // or shrink the glyph for more room around it. The glyph is clamped to the
 // button, so ICON_EXTENT larger than EXTENT just fills the button rather than
 // overflowing
-inline constexpr int TAB_BUTTON_EXTENT = 20;
-inline constexpr int TAB_BUTTON_ICON_EXTENT = 12;
+inline constexpr int TAB_BUTTON_EXTENT = 24;
+inline constexpr int TAB_BUTTON_ICON_EXTENT = 16;
 
 // The new-tab + button (NewTabButton), laid beside the bar rather than inside a
 // tab. Same EXTENT/ICON_EXTENT meaning as the close button's pair, but an
 // independent knob: it sits on the TAB_HEIGHT row next to the tabs, not clamped
 // inside a tab, so it can be sized on its own without disturbing the close
 // button. Seeded equal to the close button's values; tune here
-inline constexpr int NEW_TAB_BUTTON_EXTENT = 20;
-inline constexpr int NEW_TAB_BUTTON_ICON_EXTENT = 12;
+inline constexpr int NEW_TAB_BUTTON_EXTENT = 24;
+inline constexpr int NEW_TAB_BUTTON_ICON_EXTENT = 16;
 
 // The space between the last tab and the + button, and between the button and
 // the pane's right edge. The right gap only shows once the tabs fill the row;
@@ -93,7 +93,7 @@ inline constexpr auto CHEVRON_RIGHT_ICON_PATH = ":/lucide/ChevronRight.svg";
 
 // A tab's mark (PageIcon), drawn by the style ahead of the title. Bar-wide:
 // Qt has no per-tab icon size. Seeded to match the close button's glyph
-inline constexpr int TAB_ICON_EXTENT = 12;
+inline constexpr int TAB_ICON_EXTENT = 16;
 
 // The shades of the accent color (ui/widgets/Accent.h), each worked out from
 // whatever the accent is. FADED_ALPHA is the strength of the band behind
@@ -479,24 +479,18 @@ inline constexpr int SETTING_ROW_RULE_WIDTH = 1;
 inline constexpr int SETTING_HEADING_TOP_PADDING = 16;
 inline constexpr int SETTING_HEADING_BOTTOM_PADDING = 8;
 
-// The on/off switch (ToggleSwitch), Material 3-style. WIDTH x HEIGHT is the
-// pill; OUTLINE_WIDTH the off track's outline, which fades into the fill as it
-// turns on. The thumb grows from OFF_THUMB_DIAMETER to ON_THUMB_DIAMETER as it
-// slides across, over ANIMATION_MS. Roles: on, the track is ON_TRACK_ROLE (the
-// accent) with a thumb in the color that reads on it (Accent::textOn); off, the
-// track is OFF_TRACK_ROLE (the window's own color) outlined in
-// OFF_OUTLINE_ROLE, with an OFF_THUMB_ROLE thumb. Every color in between is a
-// blend of the two states
+// The on/off switch (ToggleSwitch), drawn as Obsidian's. WIDTH x HEIGHT is the
+// pill, and the thumb, THUMB_DIAMETER across in THUMB_COLOR, slides over it in
+// ANIMATION_MS. On, the track is ON_TRACK_ROLE (the accent). Off, it's a grey
+// that shows on a light page and a dark one: the window's color moved
+// OFF_TRACK_STRENGTH of the way to its text's. In between, a blend of the two
 inline constexpr int TOGGLE_WIDTH = 40;
 inline constexpr int TOGGLE_HEIGHT = 22;
-inline constexpr qreal TOGGLE_OUTLINE_WIDTH = 1.5;
-inline constexpr qreal TOGGLE_OFF_THUMB_DIAMETER = 10.0;
-inline constexpr qreal TOGGLE_ON_THUMB_DIAMETER = 16.0;
+inline constexpr qreal TOGGLE_THUMB_DIAMETER = 16.0;
+inline constexpr auto TOGGLE_THUMB_COLOR = QColor(255, 255, 255);
 inline constexpr int TOGGLE_ANIMATION_MS = 150;
 inline constexpr auto TOGGLE_ON_TRACK_ROLE = QPalette::Accent;
-inline constexpr auto TOGGLE_OFF_TRACK_ROLE = QPalette::Window;
-inline constexpr auto TOGGLE_OFF_OUTLINE_ROLE = QPalette::Mid;
-inline constexpr auto TOGGLE_OFF_THUMB_ROLE = QPalette::Mid;
+inline constexpr qreal TOGGLE_OFF_TRACK_STRENGTH = 0.15;
 
 // How faded a disabled switch is drawn (1.0 is not at all)
 inline constexpr qreal TOGGLE_DISABLED_OPACITY = 0.4;

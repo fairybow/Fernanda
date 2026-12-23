@@ -131,7 +131,7 @@ private:
     {
         switch (theme) {
         case ThemeChoice::System:
-            return tr("System: light or dark, as your computer is");
+            return tr("Follow system");
         case ThemeChoice::Light:
             return tr("Light");
         case ThemeChoice::Dark:
