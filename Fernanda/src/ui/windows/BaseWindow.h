@@ -40,8 +40,10 @@
 #include "core/app/ActionIds.h"
 #include "core/app/AppActions.h"
 #include "core/dist/Updater.h"
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultConfig.h"
 #include "models/AbstractFileModel.h"
+#include "ui/ThemePalettes.h"
 #include "ui/dialogs/UpdateNotice.h"
 #include "ui/statusbar/CursorPosition.h"
 #include "ui/statusbar/WordCounter.h"
@@ -118,18 +120,22 @@ public:
         return found;
     }
 
-    // The accent color, the status bar's settings, and whether the panes show
-    // their header, from the hosting vault's config. A window doesn't know its
-    // vault — a pop-out has none of its own — so the VaultWindow calls this on
-    // itself and on each pop-out it makes, at construction and on every
-    // Vault::configChanged; the same arrangement, and the same hosting-vault
-    // rule, as the views' applyConfig. With both items switched off the bar
-    // itself hides, giving its strip back to the editor, unless the update
-    // notice is showing. With either on it stays, even over a page that leaves
-    // it empty (see class note)
+    // The themes, the accent color, the status bar's settings, and whether the
+    // panes show their header, from the hosting vault's config. A window
+    // doesn't know its vault — a pop-out has none of its own — so the
+    // VaultWindow calls this on itself and on each pop-out it makes, at
+    // construction and on every Vault::configChanged; the same arrangement, and
+    // the same hosting-vault rule, as the views' applyConfig. With both items
+    // switched off the bar itself hides, giving its strip back to the editor,
+    // unless the update notice is showing. With either on it stays, even over a
+    // page that leaves it empty (see class note)
     void applyConfig(const VaultConfig& config)
     {
-        applyAccent_(config.accentColor());
+        windowTheme_ = config.windowTheme();
+        editorTheme_ = config.editorTheme();
+        accentColor_ = config.accentColor();
+        applyPalettes_();
+
         tree_->setHeadersShown(config.tabHeader());
 
         wordCounter_->applyConfig(config);
@@ -279,6 +285,12 @@ protected:
     {
         auto type = event->type();
 
+        // The system went light or dark, or changed its accent. The event comes
+        // once the application's palette is new
+        if (type == QEvent::ApplicationPaletteChange && watched == qApp) {
+            applyPalettes_();
+        }
+
         if (type != QEvent::MouseButtonPress &&
             type != QEvent::MouseButtonDblClick) {
             return QMainWindow::eventFilter(watched, event);
@@ -315,6 +327,12 @@ private:
     CursorPosition* cursorPosition_ = new CursorPosition(this);
     UpdateNotice* updateNotice_ = new UpdateNotice(updater_, this);
 
+    // The hosting vault's themes and accent, empty for the system's accent
+    // (applyConfig), kept to make the palettes again when the system's change
+    ThemeChoice windowTheme_ = ThemeChoice::System;
+    ThemeChoice editorTheme_ = ThemeChoice::System;
+    QString accentColor_{};
+
     // Whether either item is switched on (applyConfig)
     bool itemsEnabled_ = true;
 
@@ -339,7 +357,8 @@ private:
         adoptAppActions_(appActions);
         setupStatusBar_();
 
-        // For the mouse's back and forward buttons (eventFilter). Qt drops the
+        // For the mouse's back and forward buttons, and a change of the
+        // application's palette (eventFilter). Qt drops the
         // filter when this window is destroyed
         qApp->installEventFilter(this);
     }
@@ -368,21 +387,23 @@ private:
             &BaseWindow::updateStatusBar_);
     }
 
-    // The window's palette holds the accent alone, when its vault has chosen
-    // one, so every other color still comes from the application's palette and
-    // follows a light or dark switch. With none chosen it holds nothing, and
-    // the accent is the application's, the system's. Qt passes the palette on
-    // to every widget in the window, and to its dialogs and menus
-    // (Style::polish), and does nothing when it's unchanged
-    void applyAccent_(const QString& color)
+    // The window's palette holds what its vault has chosen and nothing more: a
+    // light or dark theme's colors, an accent. The rest comes from the
+    // application's palette, so a window that follows the system changes with
+    // it. Qt passes the palette on to every widget in the window, and to its
+    // dialogs and menus (Style::polish), and does nothing when it's unchanged.
+    // The editor's own colors go to the panes
+    void applyPalettes_()
     {
-        QPalette palette{};
+        auto palette = ThemePalettes::window(windowTheme_);
 
-        if (!color.isEmpty()) {
-            Accent::apply(palette, QColor(color));
+        if (!accentColor_.isEmpty()) {
+            Accent::apply(palette, QColor(accentColor_));
         }
 
         setPalette(palette);
+        tree_->setEditorPalette(
+            ThemePalettes::editor(editorTheme_, windowTheme_));
     }
 
     void updateStatusBar_()

@@ -26,20 +26,22 @@
 
 #include <Coco/Path.h>
 
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultConfig.h"
 
 using namespace Qt::StringLiterals;
+using Fernanda::ThemeChoice;
 using Fernanda::VaultConfig;
 
 // The spelling language a vault checks until one is chosen
 // (core/vault/VaultConfig.h): British English for an English locale outside the
 // United States, US English in it or with no locale, and the locale's own name
 // for any other language. The locale is given here, not read from the system,
-// which differs from machine to machine. And how the accent color is kept,
-// where the tab header's switch is kept, how the snapshot settings are kept and
-// bounded, and how the Markdown and Fountain fonts, the Markdown and Fountain
-// switches, the markup opacity, and the new-file type are kept, in a vault's
-// files in a temporary folder.
+// which differs from machine to machine. And how the themes and the accent
+// color are kept, where the tab header's switch is kept, how the snapshot
+// settings are kept and bounded, and how the Markdown and Fountain fonts, the
+// Markdown and Fountain switches, the markup opacity, and the new-file type are
+// kept, in a vault's files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -84,6 +86,52 @@ private slots:
         QCOMPARE(
             VaultConfig::defaultSpellcheckLanguage(QLocale(locale)),
             expected);
+    }
+
+    void theThemesAreTheSystemsUntilChosen()
+    {
+        VaultConfig config{};
+
+        QCOMPARE(config.windowTheme(), ThemeChoice::System);
+        QCOMPARE(config.editorTheme(), ThemeChoice::System);
+        QVERIFY(!config.setWindowTheme(ThemeChoice::System));
+        QVERIFY(config.setWindowTheme(ThemeChoice::Dark));
+        QVERIFY(!config.setWindowTheme(ThemeChoice::Dark));
+        QCOMPARE(config.windowTheme(), ThemeChoice::Dark);
+        QCOMPARE(config.editorTheme(), ThemeChoice::System);
+    }
+
+    // Each in appearance.json by name. A name that isn't one is ignored
+    void theThemesAreKeptInAppearance()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QVERIFY(config.setWindowTheme(ThemeChoice::Dark));
+        QVERIFY(config.setEditorTheme(ThemeChoice::Light));
+        QVERIFY(config.save(root));
+
+        QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        auto appearance = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        QCOMPARE(appearance.value(u"windowTheme"_s).toString(), u"dark"_s);
+        QCOMPARE(appearance.value(u"editorTheme"_s).toString(), u"light"_s);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.windowTheme(), ThemeChoice::Dark);
+        QCOMPARE(loaded.editorTheme(), ThemeChoice::Light);
+
+        appearance[u"windowTheme"_s] = u"sepia"_s;
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QJsonDocument(appearance).toJson());
+        file.close();
+
+        VaultConfig edited{};
+        edited.load(root);
+        QCOMPARE(edited.windowTheme(), ThemeChoice::System);
     }
 
     void theAccentIsTheSystemsUntilChosen()

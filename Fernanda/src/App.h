@@ -60,6 +60,7 @@
 #include "ui/dialogs/BetaAlert.h"
 #include "ui/dialogs/RescueNotice.h"
 #include "ui/windows/ManageVaults.h"
+#include "ui/windows/TitleBars.h"
 #include "ui/windows/VaultWindow.h"
 
 namespace Fernanda {
@@ -317,6 +318,7 @@ private:
         // Before any window, so every widget is made in Fernanda's style. It
         // replaces whatever style a -style argument asked for
         setStyle(new Ui::Style);
+        new Ui::TitleBars(this);
 
         setQuitOnLastWindowClosed(false);
 

@@ -104,6 +104,20 @@ inline constexpr qreal ACCENT_FADED_ALPHA = 0.35;
 inline constexpr int ACCENT_HOVERED_LIGHTER = 108;
 inline constexpr int ACCENT_PRESSED_DARKER = 115;
 
+// The themes' control in the settings (ThemePicker): a circle for each choice,
+// EXTENT across with SPACING between two. The circle is RING_MARGIN inside
+// that, leaving room for the chosen one's ring, RING_WIDTH thick. LIGHT and
+// DARK are the editor's own page colors in the two (ThemePalettes), fixed,
+// since a circle shows a choice rather than what's in use. EXTENT and
+// RING_MARGIN match the accent's swatch below them
+inline constexpr int THEME_SWATCH_EXTENT = 30;
+inline constexpr qreal THEME_SWATCH_RING_MARGIN = 3.0;
+inline constexpr qreal THEME_SWATCH_RING_WIDTH = 1.5;
+inline constexpr int THEME_PICKER_SPACING = 6;
+inline constexpr auto THEME_SWATCH_LIGHT = QColor(255, 255, 255);
+inline constexpr auto THEME_SWATCH_DARK = QColor(45, 45, 45);
+inline constexpr auto THEME_SWATCH_OUTLINE_ROLE = QPalette::PlaceholderText;
+
 // The accent color's control in the settings (AccentColorPicker): a round
 // swatch SWATCH_EXTENT across, its color SWATCH_FOCUS_MARGIN inside that to
 // leave room for the focus ring, and SPACING before it the reset button, whose

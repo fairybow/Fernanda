@@ -274,6 +274,7 @@ set(APP_HEADERS
 
     src/core/vault/BufferStore.h
     src/core/vault/Rescue.h
+    src/core/vault/ThemeChoice.h
     src/core/vault/Vault.h
     src/core/vault/VaultArchiver.h
     src/core/vault/VaultArchives.h
@@ -331,6 +332,7 @@ set(APP_HEADERS
     src/ui/settings/SettingsPage.h
     src/ui/settings/SettingsSnapshotsPage.h
     src/ui/settings/SettingsStatusBarPage.h
+    src/ui/settings/ThemePicker.h
 
     src/ui/sidebar/Drawer.h
     src/ui/sidebar/FocusTimerButton.h
@@ -376,12 +378,14 @@ set(APP_HEADERS
     src/ui/windows/FileSwitcher.h
     src/ui/windows/ManageVaults.h
     src/ui/windows/PopoutWindow.h
+    src/ui/windows/TitleBars.h
     src/ui/windows/VaultOrderButton.h
     src/ui/windows/VaultWindow.h
 
     src/ui/FileImport.h
     src/ui/OpenMode.h
     src/ui/Style.h
+    src/ui/ThemePalettes.h
     src/ui/UiConstants.h
     src/ui/UiUtility.h
     src/ui/WorkspaceFile.h
@@ -498,6 +502,11 @@ target_link_libraries(Fernanda PRIVATE
     Qt6::Svg
     Qt6::Widgets
 )
+
+# For the title bars' light or dark (ui/windows/TitleBars.h)
+if(WIN32)
+    target_link_libraries(Fernanda PRIVATE dwmapi)
+endif()
 
 # --- Compiler options ---
 

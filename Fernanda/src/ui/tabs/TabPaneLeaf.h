@@ -20,6 +20,7 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QMenu>
+#include <QPalette>
 #include <QPoint>
 #include <QSizePolicy>
 #include <QSpacerItem>
@@ -295,6 +296,35 @@ public:
         }
     }
 
+    // Give the editor its own colors: the pages, the header over them, and the
+    // current tab, which is drawn as part of its page. The rest of the tab row
+    // is the window's. Empty gives the editor the window's colors too.
+    //
+    // The style fills the current tab with Base and draws its title in Text,
+    // and uses neither for the other tabs, so the bar takes those two from the
+    // editor and everything else from the window
+    void setEditorPalette(const QPalette& palette)
+    {
+        editorPalette_ = palette;
+        pageArea_->setPalette(palette);
+
+        QPalette bar_palette{};
+        for (auto group :
+             { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+            for (auto role : { QPalette::Base, QPalette::Text }) {
+                if (palette.isBrushSet(group, role)) {
+                    bar_palette.setBrush(
+                        group,
+                        role,
+                        palette.brush(group, role));
+                }
+            }
+        }
+        bar_->setPalette(bar_palette);
+
+        applyTabColors_();
+    }
+
 signals:
     // The + button was clicked. VaultWindow makes a NewTabPage and adds it —
     // the leaf stays ignorant of page types
@@ -348,9 +378,7 @@ protected:
         if (event->type() == QEvent::PaletteChange ||
             event->type() == QEvent::StyleChange ||
             event->type() == QEvent::ActivationChange) {
-            for (auto i = 0; i < bar_->count(); ++i) {
-                applyPageIcon_(i, pageAt(i));
-            }
+            applyTabColors_();
         }
     }
 
@@ -363,10 +391,13 @@ private:
     QStackedWidget* pageStack_ = new QStackedWidget(pageArea_);
     QWidget* underlay_ = new QWidget(this);
 
+    // The editor's own colors, or empty for the window's (setEditorPalette)
+    QPalette editorPalette_{};
+
     // The window's setting for the header (setHeaderShown)
     bool headerShown_ = true;
 
-    // Every mark today is the same glyph, so one slot serves every tab
+    // One glyph and color are kept, those of the last mark drawn
     Glyph::Cache markGlyph_{};
 
     // Which tab side the close/unpin button occupies — set in setup_ from the
@@ -383,6 +414,11 @@ private:
         underlay_->setAttribute(Qt::WA_StyledBackground); // QSS target later
         mainStack_->addWidget(underlay_);                 // index 0
         mainStack_->addWidget(pageArea_);                 // index 1
+
+        // The page's color behind every page, for one that doesn't fill itself
+        // (the new tab's, a message shown in a page's place)
+        pageArea_->setBackgroundRole(QPalette::Base);
+        pageArea_->setAutoFillBackground(true);
 
         auto* page_area = new QVBoxLayout(pageArea_);
         page_area->setContentsMargins(0, 0, 0, 0);
@@ -588,17 +624,34 @@ private:
             onCloseButtonClicked_(button);
         });
         bar_->setTabButton(index, closeSide_, button);
+        applyTabColors_();
+    }
+
+    // Color each tab's button and mark for what it sits on: the current tab is
+    // the editor's color, the others the window's. Called when either's colors
+    // change, when another tab becomes current, and when a tab gains its button
+    void applyTabColors_()
+    {
+        for (auto i = 0; i < bar_->count(); ++i) {
+            if (auto* button = closeButtonAt_(i)) {
+                button->setPalette(
+                    i == bar_->currentIndex() ? editorPalette_ : QPalette{});
+            }
+
+            applyPageIcon_(i, pageAt(i));
+        }
     }
 
     // Draw the page's tab mark (PageIcon), or clear the tab's icon if it has
     // none, so a replaced marked page leaves nothing behind. Called wherever a
-    // tab gains a page (addPage, replacePage), for every tab when the colors
-    // change (changeEvent), and for one page when its mark changes
+    // tab gains a page (addPage, replacePage), for every tab when its colors
+    // change (applyTabColors_), and for one page when its mark changes
     // (refreshPageIcon). The leaf never asks what a mark means.
     //
     // The color is read from the leaf, not the bar, though they share it: a
     // palette change reaches a parent before its children, so changeEvent
-    // runs this while the bar still holds the old palette
+    // runs this while the bar still holds the old palette. The current tab's is
+    // the editor's, when it has colors of its own
     void applyPageIcon_(int index, QWidget* page)
     {
         if (index < 0 || index >= bar_->count()) {
@@ -612,12 +665,17 @@ private:
             return;
         }
 
+        auto group = palette().currentColorGroup();
+        auto on_editor = index == bar_->currentIndex() &&
+                         editorPalette_.isBrushSet(group, TAB_MARK_ICON_ROLE);
+        const auto& colors = on_editor ? editorPalette_ : palette();
+
         bar_->setTabIcon(
             index,
             markGlyph_.icon(
                 path,
                 TAB_ICON_EXTENT,
-                palette().color(TAB_MARK_ICON_ROLE),
+                colors.color(group, TAB_MARK_ICON_ROLE),
                 devicePixelRatioF()));
     }
 
@@ -697,6 +755,8 @@ private:
 
     void onCurrentChanged_(int index)
     {
+        applyTabColors_();
+
         if (index < 0) {
             setFocusProxy(nullptr);
             header_->showPage(nullptr, QString{});

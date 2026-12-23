@@ -175,33 +175,13 @@ public:
         painter->restore();
     }
 
-    using QProxyStyle::polish;
-    using QProxyStyle::unpolish;
-
-    // The accent goes in first (Accent::apply), from the system's. Selected
-    // text keeps the text's own color, which reads on the faded accent behind
-    // it.
-    //
-    // In a light palette, the window's color is lightened toward the page's,
-    // as the platforms' greys are heavier than Fernanda wants beside white text
+    // In a light palette, the window's color is lightened toward the page's, as
+    // the platforms' greys are heavier than Fernanda wants beside white text
     // pages. A dark palette is left as it is: there, moving the window toward
-    // the page would only blur the line between the sidebar and the text. Qt
-    // runs the application's palette through this whenever it builds it,
-    // including after an OS light or dark switch, so every surface that uses
-    // the window's color (the sidebar, the tab bar, dialogs) follows
-    void polish(QPalette& palette) override
+    // the page would only blur the line between the sidebar and the text.
+    // Public so Fernanda's own light palette (ThemePalettes) gets the same
+    static void softenWindow(QPalette& palette)
     {
-        QProxyStyle::polish(palette);
-        Accent::apply(palette, systemAccent_(palette));
-
-        for (auto group :
-             { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
-            palette.setColor(
-                group,
-                QPalette::HighlightedText,
-                palette.color(group, QPalette::Text));
-        }
-
         if (palette.color(QPalette::Window).lightness() < 128) {
             return;
         }
@@ -216,6 +196,32 @@ public:
                     palette.color(group, QPalette::Base),
                     STYLE_WINDOW_TOWARD_BASE));
         }
+    }
+
+    using QProxyStyle::polish;
+    using QProxyStyle::unpolish;
+
+    // The accent goes in first (Accent::apply), from the system's. Selected
+    // text keeps the text's own color, which reads on the faded accent behind
+    // it.
+    //
+    // Then the window's color is softened. Qt runs the application's palette
+    // through this whenever it builds it, including after an OS light or dark
+    // switch, so every surface follows
+    void polish(QPalette& palette) override
+    {
+        QProxyStyle::polish(palette);
+        Accent::apply(palette, systemAccent_(palette));
+
+        for (auto group :
+             { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+            palette.setColor(
+                group,
+                QPalette::HighlightedText,
+                palette.color(group, QPalette::Text));
+        }
+
+        softenWindow(palette);
     }
 
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll
@@ -624,7 +630,16 @@ public:
                 // the current one
                 QStyleOptionTab copy(*tab);
                 copy.rect.setTop(copy.rect.top() + STYLE_TAB_TOP_GAP);
-                if (!(tab->state & State_Selected)) {
+
+                // The current tab is filled with Base, so its title is in the
+                // color text has there, which isn't the window's when the
+                // editor's theme differs
+                if (tab->state & State_Selected) {
+                    setAllGroups_(
+                        copy.palette,
+                        QPalette::WindowText,
+                        tab->palette.color(QPalette::Text));
+                } else {
                     setAllGroups_(
                         copy.palette,
                         QPalette::WindowText,

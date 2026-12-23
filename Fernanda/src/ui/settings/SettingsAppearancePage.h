@@ -22,21 +22,24 @@
 
 #include <Coco/Debug.h>
 
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
 #include "ui/settings/AccentColorPicker.h"
 #include "ui/settings/FontFamilyBox.h"
 #include "ui/settings/SettingsPage.h"
+#include "ui/settings/ThemePicker.h"
 #include "ui/widgets/DisplaySlider.h"
 #include "ui/widgets/ToggleSwitch.h"
 
 namespace Fernanda::Ui {
 
-// The settings dialog's Appearance page, Obsidian's Appearance tab: the accent
-// color, the fonts, and whether tabs show their header. The column, and how a
-// page talks to its Vault, are SettingsPage's.
+// The settings dialog's Appearance page, Obsidian's Appearance tab: the themes
+// and the accent color, the fonts, and whether tabs show their header. The
+// column, and how a page talks to its Vault, are SettingsPage's.
 //
-// The Color section, first as in Obsidian, has the accent color.
+// The Color section, first as in Obsidian, has a theme for the window and one
+// for the editor, which Obsidian has as one, and the accent color.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
 // font's family, then Markdown's and Fountain's (each a switch to use the text
@@ -79,6 +82,15 @@ private:
     {
         addHeading(tr("Color"));
 
+        addTheme_(
+            tr("Window theme"),
+            vault()->config().windowTheme(),
+            &VaultConfig::setWindowTheme);
+        addTheme_(
+            tr("Editor theme"),
+            vault()->config().editorTheme(),
+            &VaultConfig::setEditorTheme);
+
         auto* accent =
             new AccentColorPicker(vault()->config().accentColor(), content());
         connect(
@@ -93,6 +105,40 @@ private:
             tr("The color of buttons, switches, links, and selected text. "
                "Follows the system's until you choose one."),
             accent);
+    }
+
+    // A theme: its circles, with the chosen one's name under the row's own,
+    // so what a circle means is written out
+    void addTheme_(
+        const QString& name,
+        ThemeChoice theme,
+        bool (VaultConfig::*setter)(ThemeChoice))
+    {
+        auto* picker = new ThemePicker(theme, content());
+        auto* row = addRow(name, themeText_(theme), picker);
+
+        connect(
+            picker,
+            &ThemePicker::themeChosen,
+            row,
+            [this, row, setter](ThemeChoice chosen) {
+                row->setDescription(themeText_(chosen));
+                vault()->setConfig(setter, chosen);
+            });
+    }
+
+    [[nodiscard]] static QString themeText_(ThemeChoice theme)
+    {
+        switch (theme) {
+        case ThemeChoice::System:
+            return tr("System: light or dark, as your computer is");
+        case ThemeChoice::Light:
+            return tr("Light");
+        case ThemeChoice::Dark:
+            return tr("Dark");
+        }
+
+        return {};
     }
 
     void setupFontSection_()
@@ -252,7 +298,8 @@ private:
         });
         addRow(
             tr("PDFs follow dark mode"),
-            tr("In dark mode, show PDF pages with light text on a dark page. "
+            tr("When the editor is dark, show PDF pages with light text on a "
+               "dark page. "
                "Pictures are recolored too."),
             pdf);
     }

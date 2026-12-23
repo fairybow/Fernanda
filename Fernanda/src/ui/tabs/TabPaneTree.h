@@ -31,6 +31,7 @@
 #include <QJsonValue>
 #include <QList>
 #include <QMimeData>
+#include <QPalette>
 #include <QPixmap>
 #include <QPoint>
 #include <QRect>
@@ -174,6 +175,18 @@ public:
     {
         if (auto* leaf = leafFor_(page)) {
             leaf->refreshPageIcon(page);
+        }
+    }
+
+    // Give every pane's editor its own colors, now and in every pane made
+    // later: the vault's editor theme, from the window (BaseWindow). Empty
+    // gives it the window's
+    void setEditorPalette(const QPalette& palette)
+    {
+        editorPalette_ = palette;
+
+        for (auto* leaf : leaves_()) {
+            leaf->setEditorPalette(palette);
         }
     }
 
@@ -516,6 +529,9 @@ private:
     // still points at the old subtree until the swap, so isEmpty_() reads stale
     bool restoring_ = false;
 
+    // The editor's own colors (setEditorPalette), for each new leaf
+    QPalette editorPalette_{};
+
     // Whether panes show their header (setHeadersShown), for each new leaf
     bool headersShown_ = true;
 
@@ -553,6 +569,7 @@ private:
     {
         auto* leaf = new TabPaneLeaf; // parented on insertion into a splitter
         leaf->setHeaderShown(headersShown_);
+        leaf->setEditorPalette(editorPalette_);
 
         // "+" -> make this leaf active, then re-emit as intent
         connect(leaf, &TabPaneLeaf::addPageRequested, this, [this, leaf] {

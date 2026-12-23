@@ -16,9 +16,11 @@
 #pragma once
 
 #include <optional>
+#include <utility>
 
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QLatin1StringView>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QString>
@@ -28,6 +30,7 @@
 
 #include "core/files/Io.h"
 #include "core/files/JsonIo.h"
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultDotDir.h"
 
 // Per-vault configuration: the committed files in <vaultRoot>/.fernanda/, the
@@ -45,11 +48,11 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the accent color, the text, Markdown, and
-// Fountain fonts, whether tabs show their header, as Obsidian's does, whether
-// the window shows its menu bar, and whether PDFs follow dark mode;
-// settings.json (Obsidian's app.json) holds the rest. load and save handle
-// both.
+// Two files: appearance.json holds the themes, the accent color, the text,
+// Markdown, and Fountain fonts, whether tabs show their header, as Obsidian's
+// does, whether the window shows its menu bar, and whether PDFs follow dark
+// mode; settings.json (Obsidian's app.json) holds the rest. load and save
+// handle both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -66,6 +69,10 @@ class VaultConfig
 {
 public:
     // --- Defaults ------------------------------------------------------------
+
+    // The window and the editor are both the system's until chosen otherwise
+    static constexpr auto DEFAULT_WINDOW_THEME = ThemeChoice::System;
+    static constexpr auto DEFAULT_EDITOR_THEME = ThemeChoice::System;
 
     // The accent color has no constant: none chosen means the system's, which
     // only the palette knows (Ui::Accent).
@@ -248,6 +255,17 @@ public:
     VaultConfig() = default;
 
     // --- Getters -------------------------------------------------------------
+
+    [[nodiscard]] ThemeChoice windowTheme() const
+    {
+        return windowTheme_.value_or(DEFAULT_WINDOW_THEME);
+    }
+
+    // The theme of the current tab and the page under it
+    [[nodiscard]] ThemeChoice editorTheme() const
+    {
+        return editorTheme_.value_or(DEFAULT_EDITOR_THEME);
+    }
 
     // The vault's accent color as "#rrggbb", or empty to follow the system's
     [[nodiscard]] QString accentColor() const { return accentColor_; }
@@ -515,6 +533,16 @@ public:
 
     // Each returns whether the resolved value changed (see class note). Memory
     // only; the Vault decides when to save
+
+    [[nodiscard]] bool setWindowTheme(ThemeChoice theme)
+    {
+        return setTheme_(windowTheme_, windowTheme(), theme);
+    }
+
+    [[nodiscard]] bool setEditorTheme(ThemeChoice theme)
+    {
+        return setTheme_(editorTheme_, editorTheme(), theme);
+    }
 
     // Empty goes back to the system's. Anything else that isn't "#rrggbb" is
     // refused
@@ -862,6 +890,9 @@ public:
     {
         auto appearance = JsonIo::read(appearancePath_(vaultRoot));
 
+        readTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
+        readTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
+
         if (auto color = appearance.value(ACCENT_COLOR_KEY_).toString();
             isColor_(color)) {
             accentColor_ = color;
@@ -1028,6 +1059,9 @@ public:
 
         QJsonObject appearance{};
 
+        writeTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
+        writeTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
+
         if (!accentColor_.isEmpty()) {
             appearance[ACCENT_COLOR_KEY_] = accentColor_;
         }
@@ -1157,6 +1191,8 @@ private:
     // ours is points. Obsidian has no menu bar switch, so showMenuBar is named
     // to match showViewHeader
     static inline const QString APPEARANCE_FILE_NAME_ = u"appearance.json"_s;
+    static inline const QString WINDOW_THEME_KEY_ = u"windowTheme"_s;
+    static inline const QString EDITOR_THEME_KEY_ = u"editorTheme"_s;
     static inline const QString ACCENT_COLOR_KEY_ = u"accentColor"_s;
     static inline const QString TEXT_FONT_FAMILY_KEY_ = u"textFontFamily"_s;
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
@@ -1230,6 +1266,8 @@ private:
     static inline const QString SNAPSHOTS_KEPT_KEY_ = u"snapshotsKept"_s;
 
     // Empty / nullopt == unset; the getter substitutes the default
+    std::optional<ThemeChoice> windowTheme_{};
+    std::optional<ThemeChoice> editorTheme_{};
     QString accentColor_{};
     QString textFontFamily_{};
     std::optional<int> textFontSize_{};
@@ -1286,6 +1324,53 @@ private:
     std::optional<bool> snapshotsEnabled_{};
     std::optional<int> snapshotInterval_{};
     std::optional<int> snapshotsKept_{};
+
+    // The names the themes are written by
+    static constexpr std::pair<ThemeChoice, QLatin1StringView>
+        THEME_NAMES_[] = {
+            { ThemeChoice::System, QLatin1StringView("system") },
+            { ThemeChoice::Light,  QLatin1StringView("light")  },
+            { ThemeChoice::Dark,   QLatin1StringView("dark")   }
+    };
+
+    [[nodiscard]] static bool setTheme_(
+        std::optional<ThemeChoice>& stored,
+        ThemeChoice current,
+        ThemeChoice theme)
+    {
+        if (theme == current) {
+            return false;
+        }
+
+        stored = theme;
+        return true;
+    }
+
+    static void readTheme_(
+        const QJsonObject& json,
+        const QString& key,
+        std::optional<ThemeChoice>& stored)
+    {
+        auto written = json.value(key).toString();
+
+        for (const auto& [theme, name] : THEME_NAMES_) {
+            if (written == name) {
+                stored = theme;
+            }
+        }
+    }
+
+    static void writeTheme_(
+        QJsonObject& json,
+        const QString& key,
+        const std::optional<ThemeChoice>& stored)
+    {
+        for (const auto& [theme, name] : THEME_NAMES_) {
+            if (stored == theme) {
+                json[key] = QString(name);
+            }
+        }
+    }
 
     // "#rrggbb": the one form written, and the only one taken from a
     // hand-edited file

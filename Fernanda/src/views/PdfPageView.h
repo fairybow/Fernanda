@@ -277,7 +277,9 @@ protected:
             return;
         }
 
-        QMenu menu(this);
+        // The window's, not the page's: a menu takes its parent's palette
+        // (Style::polish), and this one isn't in the editor's colors
+        QMenu menu(window());
         QAction* open_link = nullptr;
         QAction* copy_link = nullptr;
 
