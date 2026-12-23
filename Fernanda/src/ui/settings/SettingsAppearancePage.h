@@ -17,12 +17,14 @@
 
 #include <QAbstractButton>
 #include <QComboBox>
+#include <QString>
 #include <QWidget>
 
 #include <Coco/Debug.h>
 
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
+#include "ui/settings/AccentColorPicker.h"
 #include "ui/settings/FontFamilyBox.h"
 #include "ui/settings/SettingsPage.h"
 #include "ui/widgets/DisplaySlider.h"
@@ -30,9 +32,11 @@
 
 namespace Fernanda::Ui {
 
-// The settings dialog's Appearance page, Obsidian's Appearance tab: where the
-// fonts live, and whether tabs show their header. The column, and how a
+// The settings dialog's Appearance page, Obsidian's Appearance tab: the accent
+// color, the fonts, and whether tabs show their header. The column, and how a
 // page talks to its Vault, are SettingsPage's.
+//
+// The Color section, first as in Obsidian, has the accent color.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
 // font's family, then Markdown's and Fountain's (each a switch to use the text
@@ -66,8 +70,29 @@ public:
 private:
     void setup_()
     {
+        setupColorSection_();
         setupFontSection_();
         setupInterfaceSection_();
+    }
+
+    void setupColorSection_()
+    {
+        addHeading(tr("Color"));
+
+        auto* accent =
+            new AccentColorPicker(vault()->config().accentColor(), content());
+        connect(
+            accent,
+            &AccentColorPicker::colorChosen,
+            this,
+            [this](const QString& color) {
+                vault()->setConfig(&VaultConfig::setAccentColor, color);
+            });
+        addRow(
+            tr("Accent color"),
+            tr("The color of buttons, switches, links, and selected text. "
+               "Follows the system's until you choose one."),
+            accent);
     }
 
     void setupFontSection_()

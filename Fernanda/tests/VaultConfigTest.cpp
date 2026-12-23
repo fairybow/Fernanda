@@ -35,10 +35,11 @@ using Fernanda::VaultConfig;
 // (core/vault/VaultConfig.h): British English for an English locale outside the
 // United States, US English in it or with no locale, and the locale's own name
 // for any other language. The locale is given here, not read from the system,
-// which differs from machine to machine. And where the tab header's switch is
-// kept, how the snapshot settings are kept and bounded, and how the Markdown
-// and Fountain fonts, the Markdown and Fountain switches, the markup opacity,
-// and the new-file type are kept, in a vault's files in a temporary folder.
+// which differs from machine to machine. And how the accent color is kept,
+// where the tab header's switch is kept, how the snapshot settings are kept and
+// bounded, and how the Markdown and Fountain fonts, the Markdown and Fountain
+// switches, the markup opacity, and the new-file type are kept, in a vault's
+// files in a temporary folder.
 //
 // Qt Test runs every private slot as a test. A slot named <test>_data fills a
 // table, and <test> then runs once per row, reported under the row's name
@@ -83,6 +84,62 @@ private slots:
         QCOMPARE(
             VaultConfig::defaultSpellcheckLanguage(QLocale(locale)),
             expected);
+    }
+
+    void theAccentIsTheSystemsUntilChosen()
+    {
+        VaultConfig config{};
+
+        QCOMPARE(config.accentColor(), QString{});
+        QVERIFY(!config.setAccentColor(QString{}));
+        QVERIFY(config.setAccentColor(u"#8b5cf6"_s));
+        QVERIFY(!config.setAccentColor(u"#8b5cf6"_s));
+        QCOMPARE(config.accentColor(), u"#8b5cf6"_s);
+
+        QVERIFY(config.setAccentColor(QString{}));
+        QCOMPARE(config.accentColor(), QString{});
+    }
+
+    void anAccentThatIsNotAColorIsRefused()
+    {
+        VaultConfig config{};
+
+        for (const auto& text :
+             { u"purple"_s, u"#8b5"_s, u"8b5cf6"_s, u"#8b5cf6\n"_s }) {
+            QVERIFY(!config.setAccentColor(text));
+        }
+
+        QCOMPARE(config.accentColor(), QString{});
+    }
+
+    // In appearance.json, under Obsidian's own key, with no key at all for the
+    // system's
+    void theAccentIsKeptInAppearance()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        auto saved_appearance = [&folder] {
+            QFile file(folder.filePath(u".fernanda/appearance.json"_s));
+            return file.open(QIODevice::ReadOnly)
+                       ? QJsonDocument::fromJson(file.readAll()).object()
+                       : QJsonObject{};
+        };
+
+        VaultConfig config{};
+        QVERIFY(config.setAccentColor(u"#8b5cf6"_s));
+        QVERIFY(config.save(root));
+        QCOMPARE(
+            saved_appearance().value(u"accentColor"_s).toString(),
+            u"#8b5cf6"_s);
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.accentColor(), u"#8b5cf6"_s);
+
+        QVERIFY(loaded.setAccentColor(QString{}));
+        QVERIFY(loaded.save(root));
+        QVERIFY(!saved_appearance().contains(u"accentColor"_s));
     }
 
     void theTabHeaderIsShownUntilSwitchedOff()

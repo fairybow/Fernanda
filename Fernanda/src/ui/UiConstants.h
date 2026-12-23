@@ -104,6 +104,19 @@ inline constexpr qreal ACCENT_FADED_ALPHA = 0.35;
 inline constexpr int ACCENT_HOVERED_LIGHTER = 108;
 inline constexpr int ACCENT_PRESSED_DARKER = 115;
 
+// The accent color's control in the settings (AccentColorPicker): a round
+// swatch SWATCH_EXTENT across, its color SWATCH_FOCUS_MARGIN inside that to
+// leave room for the focus ring, and SPACING before it the reset button, whose
+// EXTENT/ICON_EXTENT mean what the tab buttons' pair means. ICON_ROLE is one
+// whose Disabled color differs, so the button greys while there's nothing to
+// reset
+inline constexpr int ACCENT_SWATCH_EXTENT = 30;
+inline constexpr qreal ACCENT_SWATCH_FOCUS_MARGIN = 3.0;
+inline constexpr int ACCENT_PICKER_SPACING = 6;
+inline constexpr int ACCENT_RESET_BUTTON_EXTENT = 28;
+inline constexpr int ACCENT_RESET_BUTTON_ICON_EXTENT = 16;
+inline constexpr auto ACCENT_RESET_BUTTON_ICON_ROLE = QPalette::ButtonText;
+
 // Glyph tints: the palette role each Lucide glyph is recolored from, one knob
 // per glyph so any two can be matched or set apart. Folder and FolderOpen
 // share a role (one folder, two states), as do the tree's ChevronDown and

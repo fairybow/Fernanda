@@ -13,11 +13,18 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <initializer_list>
+
+#include <QApplication>
 #include <QColor>
+#include <QDialog>
 #include <QGuiApplication>
+#include <QMenu>
 #include <QObject>
 #include <QPalette>
+#include <QPushButton>
 #include <QTest>
+#include <QWidget>
 
 #include "ui/Style.h"
 #include "ui/widgets/Accent.h"
@@ -27,7 +34,8 @@ using Fernanda::Ui::Style;
 
 // The accent's shades (ui/widgets/Accent.h), and the palette the style makes
 // with them (Style::polish): one accent, as strong in an inactive window as in
-// the active one.
+// the active one. And a window's own accent, which its dialogs and menus share
+// and follow (Style::polish).
 //
 // Qt Test runs every private slot as a test
 class AccentTest : public QObject
@@ -53,6 +61,49 @@ private:
     }
 
 private slots:
+    // As App does, before any widget is made
+    void initTestCase() { qApp->setStyle(new Style); }
+
+    // A dialog, a widget in it, and a menu, open while the window's accent
+    // changes, then goes back to the application's. Their other colors stay the
+    // application's throughout
+    void dialogsAndMenusFollowTheirWindowsAccent()
+    {
+        QWidget window{};
+        auto* dialog = new QDialog(&window);
+        auto* button = new QPushButton(dialog);
+        auto* menu = new QMenu(&window);
+
+        window.show();
+        dialog->show();
+        menu->popup({ 0, 0 });
+
+        for (const auto& accent :
+             { QColor(139, 92, 246), QColor(247, 99, 12) }) {
+            QPalette palette{};
+            Accent::apply(palette, accent);
+            window.setPalette(palette);
+
+            for (const auto* widget : std::initializer_list<QWidget*>{ &window,
+                                                                       dialog,
+                                                                       button,
+                                                                       menu }) {
+                QCOMPARE(widget->palette().color(QPalette::Accent), accent);
+                QCOMPARE(
+                    widget->palette().color(QPalette::Highlight),
+                    Accent::faded(accent));
+                QCOMPARE(
+                    widget->palette().color(QPalette::Text),
+                    QGuiApplication::palette().color(QPalette::Text));
+            }
+        }
+
+        window.setPalette(QPalette{});
+        QCOMPARE(
+            button->palette().color(QPalette::Accent),
+            QGuiApplication::palette().color(QPalette::Accent));
+    }
+
     void textOnAnAccentIsWhiteUntilTheAccentIsLight()
     {
         QCOMPARE(Accent::textOn(Qt::black), QColor(Qt::white));

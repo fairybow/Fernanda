@@ -20,6 +20,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QString>
 #include <QtMinMax>
 
@@ -44,10 +45,11 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the text, Markdown, and Fountain fonts,
-// whether tabs show their header, as Obsidian's does, whether the window
-// shows its menu bar, and whether PDFs follow dark mode; settings.json
-// (Obsidian's app.json) holds the rest. load and save handle both.
+// Two files: appearance.json holds the accent color, the text, Markdown, and
+// Fountain fonts, whether tabs show their header, as Obsidian's does, whether
+// the window shows its menu bar, and whether PDFs follow dark mode;
+// settings.json (Obsidian's app.json) holds the rest. load and save handle
+// both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -65,6 +67,9 @@ class VaultConfig
 public:
     // --- Defaults ------------------------------------------------------------
 
+    // The accent color has no constant: none chosen means the system's, which
+    // only the palette knows (Ui::Accent).
+    //
     // Literata is bundled (BundledFonts), so the default renders the same on
     // every machine. Sizes are in points, as QFont takes them, so they scale
     // with the display like the rest of the UI. The MIN/MAX bounds are the
@@ -243,6 +248,9 @@ public:
     VaultConfig() = default;
 
     // --- Getters -------------------------------------------------------------
+
+    // The vault's accent color as "#rrggbb", or empty to follow the system's
+    [[nodiscard]] QString accentColor() const { return accentColor_; }
 
     [[nodiscard]] QString textFontFamily() const
     {
@@ -507,6 +515,18 @@ public:
 
     // Each returns whether the resolved value changed (see class note). Memory
     // only; the Vault decides when to save
+
+    // Empty goes back to the system's. Anything else that isn't "#rrggbb" is
+    // refused
+    [[nodiscard]] bool setAccentColor(const QString& color)
+    {
+        if (color == accentColor_ || (!color.isEmpty() && !isColor_(color))) {
+            return false;
+        }
+
+        accentColor_ = color;
+        return true;
+    }
 
     [[nodiscard]] bool setTextFontFamily(const QString& family)
     {
@@ -842,6 +862,11 @@ public:
     {
         auto appearance = JsonIo::read(appearancePath_(vaultRoot));
 
+        if (auto color = appearance.value(ACCENT_COLOR_KEY_).toString();
+            isColor_(color)) {
+            accentColor_ = color;
+        }
+
         if (auto value = appearance.value(TEXT_FONT_FAMILY_KEY_);
             value.isString() && !value.toString().isEmpty()) {
             textFontFamily_ = value.toString();
@@ -1003,6 +1028,10 @@ public:
 
         QJsonObject appearance{};
 
+        if (!accentColor_.isEmpty()) {
+            appearance[ACCENT_COLOR_KEY_] = accentColor_;
+        }
+
         if (!textFontFamily_.isEmpty()) {
             appearance[TEXT_FONT_FAMILY_KEY_] = textFontFamily_;
         }
@@ -1121,12 +1150,14 @@ public:
     }
 
 private:
-    // Named once because load and save both use each one. Obsidian's own key
+    // Named once because load and save both use each one. accentColor is
+    // Obsidian's own key, and holds a color as Obsidian's does. Obsidian's key
     // for the family is textFontFamily, and for its tab title bar
     // showViewHeader; its size is baseFontSize (in px), not mirrored here since
     // ours is points. Obsidian has no menu bar switch, so showMenuBar is named
     // to match showViewHeader
     static inline const QString APPEARANCE_FILE_NAME_ = u"appearance.json"_s;
+    static inline const QString ACCENT_COLOR_KEY_ = u"accentColor"_s;
     static inline const QString TEXT_FONT_FAMILY_KEY_ = u"textFontFamily"_s;
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
     static inline const QString TEXT_FONT_BOLD_KEY_ = u"textFontBold"_s;
@@ -1199,6 +1230,7 @@ private:
     static inline const QString SNAPSHOTS_KEPT_KEY_ = u"snapshotsKept"_s;
 
     // Empty / nullopt == unset; the getter substitutes the default
+    QString accentColor_{};
     QString textFontFamily_{};
     std::optional<int> textFontSize_{};
     std::optional<bool> textFontBold_{};
@@ -1254,6 +1286,14 @@ private:
     std::optional<bool> snapshotsEnabled_{};
     std::optional<int> snapshotInterval_{};
     std::optional<int> snapshotsKept_{};
+
+    // "#rrggbb": the one form written, and the only one taken from a
+    // hand-edited file
+    [[nodiscard]] static bool isColor_(const QString& text)
+    {
+        static const QRegularExpression color(u"^#[0-9A-Fa-f]{6}\\z"_s);
+        return color.match(text).hasMatch();
+    }
 
     static Coco::Path appearancePath_(const Coco::Path& vaultRoot)
     {

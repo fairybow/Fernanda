@@ -777,7 +777,9 @@ private:
     // from the viewport
     void onEditorContextMenuRequested_(const QPoint& pos)
     {
-        QMenu menu(editor_);
+        // The window's, not the editor's: a menu takes its parent's font and
+        // palette (Style::polish), and this one isn't in the text's font
+        QMenu menu(window());
 
         auto link = editor_->linkDestinationAt(pos);
         QAction* open_link = nullptr;

@@ -124,7 +124,9 @@ protected:
     // work here, through the widget's own keys
     void contextMenuEvent(QContextMenuEvent* event) override
     {
-        QMenu menu(this);
+        // The window's, not the diff's: a menu takes its parent's font and
+        // palette (Style::polish), and this one isn't in the text's font
+        QMenu menu(window());
 
         auto* copy =
             menu.addAction(MenuText::withKey(tr("Copy"), QKeySequence::Copy));

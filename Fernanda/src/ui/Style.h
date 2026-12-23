@@ -227,10 +227,21 @@ public:
     // be see-through (Qt::WA_TranslucentBackground), and a popup must say it's
     // frameless, so the flag goes first. A combo box's list gets the same
     // (isComboPopup_), since Qt fills it with the menu panel, which an opaque
-    // square window would show inside a second edge
+    // square window would show inside a second edge.
+    //
+    // A dialog, a menu, or a drop-down list takes the palette of the widget it
+    // belongs to, so it has its vault window's accent and follows a change
+    // while it's open. Qt passes a palette down to child widgets but stops at a
+    // window unless it's asked not to. A tooltip keeps the palette Qt gives
+    // every tooltip
     void polish(QWidget* widget) override
     {
         QProxyStyle::polish(widget);
+
+        if (inheritsPalette_(widget)) {
+            widget->setAttribute(Qt::WA_WindowPropagation, true);
+        }
+
         setHoverTracked_(widget, true);
 
         // An item view's frame paints its background, rounded
@@ -252,6 +263,10 @@ public:
         if (qobject_cast<QMenu*>(widget) || isComboPopup_(widget)) {
             widget->setAttribute(Qt::WA_TranslucentBackground, false);
             widget->setWindowFlags(widget->windowFlags() & ~MENU_WINDOW_FLAGS_);
+        }
+
+        if (inheritsPalette_(widget)) {
+            widget->setAttribute(Qt::WA_WindowPropagation, false);
         }
 
         setHoverTracked_(widget, false);
@@ -777,6 +792,13 @@ private:
 
         auto* combo = qobject_cast<const QComboBox*>(widget->parentWidget());
         return combo && !combo->isEditable();
+    }
+
+    // A window that belongs to another widget, tooltips aside
+    [[nodiscard]] static bool inheritsPalette_(const QWidget* widget)
+    {
+        return widget->isWindow() && widget->parentWidget() &&
+               widget->windowType() != Qt::ToolTip;
     }
 
     static void setHoverTracked_(QWidget* widget, bool on)
