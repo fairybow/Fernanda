@@ -9,6 +9,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Ability to set window and editor to system, dark, light, or custom, separately
 - [ ] Re: the above: how to choose when to use PDF dark mode?
 - [ ] Maybe: A global settings window which can be used to overwrite all vaults' settings? Or simply supplant them without overwriting?
+- [ ] Go through Fernanda's code for functions general enough to belong in Coco, such as the color ones in `ui/widgets/Accent.h`
 - [ ] JP UI text
 - [x] Merriweather and Merriweather Sans looked thin and blocky at the 12 pt default on a 100% display, the tops of curved letters most of all. Google's builds carry no hinting, so nothing snaps a thin stroke to the pixel grid at 16 pixels, and Merriweather thins its strokes where a curve meets a stem. Replaced by Literata, which keeps its joins at full weight, and Lato, which is hinted (see "Rejected approaches" in [Architecture.md](Architecture.md))
 - [x] Change branding/site font when decided. Literata stays the brand's typeface, and the text default

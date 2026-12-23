@@ -85,12 +85,11 @@ inline constexpr auto LINE_HIGHLIGHT_LIGHT = QColor(0, 120, 215, 46);
 inline constexpr auto LINE_HIGHLIGHT_DARK = QColor(230, 70, 70, 72);
 inline constexpr auto LINE_HIGHLIGHT_ROLE = QPalette::AlternateBase;
 
-// What a search found, tinted over the text (TextEditor): this role's color
-// at ALPHA of 255, light enough to read the text through. The match the
-// search is on is the editor's own selection, so it is drawn as one and
-// stands apart from the rest
+// What a search found, tinted over the text (TextEditor): this role's color,
+// the selection's, faded again (Accent::faded). The match the search is on is
+// the editor's own selection, so it is drawn as one and stands apart from the
+// rest
 inline constexpr auto SEARCH_MATCH_ROLE = QPalette::Highlight;
-inline constexpr int SEARCH_MATCH_ALPHA = 64;
 
 // A misspelled word's underline (TextEditor): a wave in COLOR, WIDTH thick,
 // rising and falling AMPLITUDE either side of a line GAP below the text's
@@ -154,7 +153,7 @@ inline constexpr auto FIND_BAR_COUNT_ROLE = QPalette::PlaceholderText;
 // HIT_RADIUS, around the bulb's center, is the area that grabs the handle:
 // larger than the bulb, to be easy to catch, and a click on text within it
 // takes the handle instead
-inline constexpr auto SELECTION_HANDLE_FILL_ROLE = QPalette::Highlight;
+inline constexpr auto SELECTION_HANDLE_FILL_ROLE = QPalette::Accent;
 inline constexpr auto SELECTION_HANDLE_BORDER_ROLE = QPalette::Base;
 inline constexpr qreal SELECTION_HANDLE_BORDER_WIDTH = 1.0;
 inline constexpr qreal SELECTION_HANDLE_RADIUS = 7.0;

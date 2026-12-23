@@ -31,6 +31,7 @@
 #include <Coco/Path.h>
 
 #include "ui/UiConstants.h"
+#include "ui/widgets/Accent.h"
 #include "ui/widgets/ButtonWash.h"
 #include "ui/widgets/Glyph.h"
 
@@ -49,7 +50,7 @@ namespace Fernanda::Ui {
 //
 // A checkable button, while checked, fills its panel with
 // GLYPH_BUTTON_CHECKED_PANEL_ROLE (the accent) and draws its glyph in
-// GLYPH_BUTTON_CHECKED_ICON_ROLE, with the hover and press wash over the fill.
+// the color that reads on it, with the hover and press wash over the fill.
 //
 // It only emits clicked(); the owner wires what a click means, as QTabBar
 // handles close in the bar, not the button. Its size is fixed from the
@@ -122,12 +123,12 @@ protected:
             return;
         }
 
-        auto role = isChecked() ? GLYPH_BUTTON_CHECKED_ICON_ROLE : glyphRole();
-        auto pixmap = glyph_.pixmap(
-            glyphPath(),
-            extent,
-            palette().color(role),
-            devicePixelRatioF());
+        auto tint = isChecked()
+                        ? Accent::textOn(
+                              palette().color(GLYPH_BUTTON_CHECKED_PANEL_ROLE))
+                        : palette().color(glyphRole());
+        auto pixmap =
+            glyph_.pixmap(glyphPath(), extent, tint, devicePixelRatioF());
 
         auto x = (width() - extent) / 2;
         auto y = (height() - extent) / 2;

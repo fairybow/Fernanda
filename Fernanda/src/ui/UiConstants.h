@@ -17,11 +17,8 @@
 
 #include <QColor>
 #include <QPalette>
-#include <QString>
 
 namespace Fernanda::Ui {
-
-using namespace Qt::StringLiterals;
 
 // TODO: Layout spacing (e.g., V_LAYOUT_SPACING_1 = 12)
 
@@ -98,6 +95,15 @@ inline constexpr auto CHEVRON_RIGHT_ICON_PATH = ":/lucide/ChevronRight.svg";
 // Qt has no per-tab icon size. Seeded to match the close button's glyph
 inline constexpr int TAB_ICON_EXTENT = 12;
 
+// The shades of the accent color (ui/widgets/Accent.h), each worked out from
+// whatever the accent is. FADED_ALPHA is the strength of the band behind
+// selected text and of the wash over a drop target; faded a second time, it
+// tints what a search found. A filled button is HOVERED_LIGHTER percent as
+// light under the pointer, and PRESSED_DARKER percent as dark held down
+inline constexpr qreal ACCENT_FADED_ALPHA = 0.35;
+inline constexpr int ACCENT_HOVERED_LIGHTER = 108;
+inline constexpr int ACCENT_PRESSED_DARKER = 115;
+
 // Glyph tints: the palette role each Lucide glyph is recolored from, one knob
 // per glyph so any two can be matched or set apart. Folder and FolderOpen
 // share a role (one folder, two states), as do the tree's ChevronDown and
@@ -127,7 +133,7 @@ inline constexpr auto SETTINGS_BUTTON_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto FOCUS_TIMER_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto VAULT_ORDER_BUTTON_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto TAB_CLOSE_ICON_ROLE = QPalette::WindowText;
-inline constexpr auto TAB_PIN_ICON_ROLE = QPalette::PlaceholderText;
+inline constexpr auto TAB_PIN_ICON_ROLE = QPalette::Accent;
 inline constexpr auto NEW_TAB_ICON_ROLE = QPalette::WindowText;
 inline constexpr auto TAB_MARK_ICON_ROLE = QPalette::PlaceholderText;
 // The header's arrows are greyed while disabled, which only a role whose
@@ -150,10 +156,10 @@ inline constexpr int DEFAULT_POPOUT_WINDOW_HEIGHT = 600;
 
 inline constexpr int MAX_DRAG_PIXMAP_WIDTH = 220;
 
-// The translucent wash painted over a drop target — an editor leaf for a tab or
-// file drop, the destination folder for an entry move. One literal, two widgets
-inline const QString DROP_OVERLAY_QSS =
-    u"background: rgba(80, 140, 240, 60);"_s;
+// The wash painted over a drop target — an editor leaf for a tab or file drop,
+// the destination folder for an entry move. Highlight is the faded accent
+// (ui/widgets/Accent.h). One role, two widgets
+inline constexpr auto DROP_OVERLAY_ROLE = QPalette::Highlight;
 
 // How long a collapsed folder must be hovered before it opens under a drag.
 // Fed to QTreeView::setAutoExpandDelay, whose own timer does the expanding
@@ -450,9 +456,10 @@ inline constexpr int SETTING_HEADING_BOTTOM_PADDING = 8;
 // pill; OUTLINE_WIDTH the off track's outline, which fades into the fill as it
 // turns on. The thumb grows from OFF_THUMB_DIAMETER to ON_THUMB_DIAMETER as it
 // slides across, over ANIMATION_MS. Roles: on, the track is ON_TRACK_ROLE (the
-// accent) with an ON_THUMB_ROLE thumb; off, the track is OFF_TRACK_ROLE (the
-// window's own color) outlined in OFF_OUTLINE_ROLE, with an OFF_THUMB_ROLE
-// thumb. Every color in between is a blend of the two states
+// accent) with a thumb in the color that reads on it (Accent::textOn); off, the
+// track is OFF_TRACK_ROLE (the window's own color) outlined in
+// OFF_OUTLINE_ROLE, with an OFF_THUMB_ROLE thumb. Every color in between is a
+// blend of the two states
 inline constexpr int TOGGLE_WIDTH = 40;
 inline constexpr int TOGGLE_HEIGHT = 22;
 inline constexpr qreal TOGGLE_OUTLINE_WIDTH = 1.5;
@@ -460,7 +467,6 @@ inline constexpr qreal TOGGLE_OFF_THUMB_DIAMETER = 10.0;
 inline constexpr qreal TOGGLE_ON_THUMB_DIAMETER = 16.0;
 inline constexpr int TOGGLE_ANIMATION_MS = 150;
 inline constexpr auto TOGGLE_ON_TRACK_ROLE = QPalette::Accent;
-inline constexpr auto TOGGLE_ON_THUMB_ROLE = QPalette::HighlightedText;
 inline constexpr auto TOGGLE_OFF_TRACK_ROLE = QPalette::Window;
 inline constexpr auto TOGGLE_OFF_OUTLINE_ROLE = QPalette::Mid;
 inline constexpr auto TOGGLE_OFF_THUMB_ROLE = QPalette::Mid;
@@ -513,11 +519,9 @@ inline constexpr int UPDATE_NOTICE_ICON_EXTENT = 14;
 inline constexpr auto UPDATE_NOTICE_ICON_ROLE = QPalette::Accent;
 
 // A checkable GlyphButton while it's checked: its panel filled with
-// CHECKED_PANEL_ROLE, and its glyph in CHECKED_ICON_ROLE in place of its own
-// tint, the pen that reads on the accent (as a toggle switch's thumb does)
+// CHECKED_PANEL_ROLE, and its glyph in the color that reads on that
+// (Accent::textOn) in place of its own tint
 inline constexpr auto GLYPH_BUTTON_CHECKED_PANEL_ROLE = QPalette::Accent;
-inline constexpr auto GLYPH_BUTTON_CHECKED_ICON_ROLE =
-    QPalette::HighlightedText;
 
 // Fernanda's style (Style). Shades the palette has no role for are its text
 // color at an alpha, drawn over whatever is behind them: HOVER under the
@@ -597,11 +601,11 @@ inline constexpr int STYLE_TEXT_BOX_FRAME_WIDTH = 3;
 // Checkboxes (Style), a QCheckBox's and an item view's: a rounded square,
 // CHECKBOX_RADIUS at its corners. Off, it's the page's color inside a field's
 // border. On, or partly on, it's filled with CHECKBOX_ON_ROLE, and holds a
-// check, or a dash, in CHECKBOX_MARK_ROLE, CHECKBOX_MARK_WIDTH thick. A
-// disabled one is drawn at CHECKBOX_DISABLED_OPACITY
+// check, or a dash, in the color that reads on that (Accent::textOn),
+// CHECKBOX_MARK_WIDTH thick. A disabled one is drawn at
+// CHECKBOX_DISABLED_OPACITY
 inline constexpr int STYLE_CHECKBOX_RADIUS = 3;
 inline constexpr auto STYLE_CHECKBOX_ON_ROLE = QPalette::Accent;
-inline constexpr auto STYLE_CHECKBOX_MARK_ROLE = QPalette::HighlightedText;
 inline constexpr qreal STYLE_CHECKBOX_MARK_WIDTH = 1.5;
 inline constexpr qreal STYLE_CHECKBOX_DISABLED_OPACITY = 0.4;
 inline constexpr int STYLE_COMBO_ARROW_INSET = 2;

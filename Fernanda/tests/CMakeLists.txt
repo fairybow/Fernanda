@@ -114,6 +114,7 @@ function(app_add_test name)
     )
 endfunction()
 
+app_add_test(AccentTest)
 app_add_test(AppConfigTest)
 app_add_test(BreadcrumbFitTest)
 app_add_test(BufferStoreTest)

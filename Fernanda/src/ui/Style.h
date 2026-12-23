@@ -23,6 +23,7 @@
 #include <QColor>
 #include <QComboBox>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QLineF>
 #include <QMenu>
 #include <QPaintDevice>
@@ -47,6 +48,7 @@
 
 #include "ui/UiConstants.h"
 #include "ui/tabs/TabBar.h"
+#include "ui/widgets/Accent.h"
 
 namespace Fernanda::Ui {
 
@@ -176,6 +178,10 @@ public:
     using QProxyStyle::polish;
     using QProxyStyle::unpolish;
 
+    // The accent goes in first (Accent::apply), from the system's. Selected
+    // text keeps the text's own color, which reads on the faded accent behind
+    // it.
+    //
     // In a light palette, the window's color is lightened toward the page's,
     // as the platforms' greys are heavier than Fernanda wants beside white text
     // pages. A dark palette is left as it is: there, moving the window toward
@@ -186,6 +192,15 @@ public:
     void polish(QPalette& palette) override
     {
         QProxyStyle::polish(palette);
+        Accent::apply(palette, systemAccent_(palette));
+
+        for (auto group :
+             { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+            palette.setColor(
+                group,
+                QPalette::HighlightedText,
+                palette.color(group, QPalette::Text));
+        }
 
         if (palette.color(QPalette::Window).lightness() < 128) {
             return;
@@ -500,7 +515,7 @@ public:
 
         case PE_IndicatorCheckBox:
         case PE_IndicatorItemViewItemCheck:
-            drawCheckIndicator_(option, painter, widget);
+            drawCheckIndicator_(option, painter);
             return;
 
         case PE_PanelLineEdit:
@@ -631,7 +646,8 @@ public:
                     setAllGroups_(
                         copy.palette,
                         QPalette::ButtonText,
-                        button->palette.color(QPalette::HighlightedText));
+                        Accent::textOn(
+                            button->palette.color(QPalette::Accent)));
                     QProxyStyle::drawControl(element, &copy, painter, widget);
                     return;
                 }
@@ -720,6 +736,33 @@ public:
 private:
     static constexpr auto MENU_WINDOW_FLAGS_ =
         Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint;
+
+    // The accent chosen in the system's settings, from a palette Qt built. On
+    // Windows, Qt keeps that color in Highlight, and in Accent a shade of it,
+    // darker in light mode and lighter in dark. Elsewhere it's in Accent. Made
+    // opaque, since polishing leaves Highlight faded, and a palette may be
+    // polished twice.
+    //
+    // A platform may also give one kind of widget (buttons, item views) a
+    // palette of its own, and KDE's set everything but the accent, which is
+    // then black. Such a palette takes the application's, already polished
+    [[nodiscard]] static QColor systemAccent_(const QPalette& palette)
+    {
+        if (palette.isBrushSet(QPalette::Active, QPalette::Highlight) &&
+            !palette.isBrushSet(QPalette::Active, QPalette::Accent)) {
+            return QGuiApplication::palette().color(
+                QPalette::Active,
+                QPalette::Accent);
+        }
+
+#if defined(Q_OS_WINDOWS)
+        auto accent = palette.color(QPalette::Active, QPalette::Highlight);
+#else
+        auto accent = palette.color(QPalette::Active, QPalette::Accent);
+#endif
+        accent.setAlpha(255);
+        return accent;
+    }
 
     // A combo box's drop-down list: the popup window Qt makes for it, as a
     // child of the combo box. Its class is private to Qt, so it's known by
@@ -833,11 +876,11 @@ private:
         auto hovered = option->state & State_MouseOver;
 
         if (button && isDefaultButton_(button)) {
-            auto accent = option->palette.color(QPalette::Highlight);
+            auto accent = option->palette.color(QPalette::Accent);
             if (pressed) {
-                accent = accent.darker(115);
+                accent = Accent::pressed(accent);
             } else if (hovered) {
-                accent = accent.lighter(108);
+                accent = Accent::hovered(accent);
             }
             drawBordered_(painter, option->rect, accent, accent);
             return;
@@ -865,7 +908,7 @@ private:
             painter,
             option->rect,
             palette.brush(QPalette::Button),
-            focused ? palette.color(QPalette::Highlight)
+            focused ? palette.color(QPalette::Accent)
                     : wash_(palette, STYLE_CONTROL_BORDER_ALPHA));
 
         if (pressed || hovered) {
@@ -890,23 +933,13 @@ private:
 
     // A checkbox, a QCheckBox's or an item view's, in the indicator's rect:
     // a rounded square, bordered as a field when off, and filled with the
-    // accent and holding a check (on) or a dash (partly on) otherwise.
-    //
-    // The accent follows the window: an inactive window's is muted, and only
-    // then. The window is asked directly. A QCheckBox's palette is set to its
-    // window's group, but an item view leaves its rows' palettes active, and
-    // clears State_Active from its rows whenever the view itself lacks focus,
-    // as it dims a selection; read from either, a list's checkboxes would
-    // stay in the accent in an inactive window, or grey in an active one
-    static void drawCheckIndicator_(
-        const QStyleOption* option,
-        QPainter* painter,
-        const QWidget* widget)
+    // accent and holding a check (on) or a dash (partly on) otherwise. A
+    // disabled one is the same, faded, so its fill is the active accent's
+    static void
+    drawCheckIndicator_(const QStyleOption* option, QPainter* painter)
     {
         const auto& palette = option->palette;
-        auto active = widget ? widget->isActiveWindow()
-                             : option->state.testFlag(State_Active);
-        auto group = active ? QPalette::Active : QPalette::Inactive;
+        auto fill = palette.color(QPalette::Active, STYLE_CHECKBOX_ON_ROLE);
         auto side = qMin(option->rect.width(), option->rect.height());
         QRectF box(
             option->rect.x() + (option->rect.width() - side) / 2.0,
@@ -937,13 +970,13 @@ private:
         }
 
         painter->setPen(Qt::NoPen);
-        painter->setBrush(palette.color(group, STYLE_CHECKBOX_ON_ROLE));
+        painter->setBrush(fill);
         painter->drawRoundedRect(
             box,
             STYLE_CHECKBOX_RADIUS,
             STYLE_CHECKBOX_RADIUS);
 
-        QPen mark(palette.color(group, STYLE_CHECKBOX_MARK_ROLE));
+        QPen mark(Accent::textOn(fill));
         mark.setWidthF(STYLE_CHECKBOX_MARK_WIDTH);
         mark.setCapStyle(Qt::RoundCap);
         mark.setJoinStyle(Qt::RoundJoin);
@@ -988,7 +1021,7 @@ private:
             painter,
             option->rect,
             palette.brush(QPalette::Base),
-            focused ? palette.color(QPalette::Highlight)
+            focused ? palette.color(QPalette::Accent)
                     : wash_(palette, STYLE_CONTROL_BORDER_ALPHA));
         return true;
     }
@@ -1058,7 +1091,7 @@ private:
             painter,
             filled,
             radius,
-            enabled ? palette.color(QPalette::Highlight)
+            enabled ? palette.color(QPalette::Accent)
                     : wash_(palette, STYLE_PRESSED_ALPHA));
 
         qreal diameter = STYLE_SLIDER_HANDLE_DIAMETER;
@@ -1375,7 +1408,7 @@ private:
                 painter,
                 indicator,
                 STYLE_LIST_INDICATOR_WIDTH / 2.0,
-                item->palette.color(QPalette::Highlight));
+                item->palette.color(QPalette::Accent));
         }
     }
 

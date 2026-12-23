@@ -1238,7 +1238,8 @@ private:
 
         overlay_ = new QWidget(this);
         overlay_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        overlay_->setStyleSheet(DROP_OVERLAY_QSS);
+        overlay_->setBackgroundRole(DROP_OVERLAY_ROLE);
+        overlay_->setAutoFillBackground(true);
         overlay_->hide();
     }
 

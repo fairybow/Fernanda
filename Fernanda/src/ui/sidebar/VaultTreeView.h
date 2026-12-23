@@ -535,10 +535,11 @@ private:
 
         // Parented to the viewport so its geometry is in viewport coords, the
         // same space visualRect and indexAt speak. Same look as the tab drop
-        // overlay (TabPaneTree): one constant, two widgets
+        // overlay (TabPaneTree): one role, two widgets
         overlay_ = new QWidget(viewport());
         overlay_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        overlay_->setStyleSheet(DROP_OVERLAY_QSS);
+        overlay_->setBackgroundRole(DROP_OVERLAY_ROLE);
+        overlay_->setAutoFillBackground(true);
         overlay_->hide();
     }
 

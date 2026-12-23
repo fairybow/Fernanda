@@ -65,6 +65,7 @@
 #include "core/spell/SpellChecker.h"
 #include "core/spell/SpellWords.h"
 #include "core/spell/WordList.h"
+#include "ui/widgets/Accent.h"
 #include "views/ViewConstants.h"
 #include "views/text/MarkdownLinks.h"
 #include "views/text/MarkdownSyntax.h"
@@ -1203,8 +1204,7 @@ private:
 
         QPainter painter(viewport());
 
-        auto tint = palette().color(SEARCH_MATCH_ROLE);
-        tint.setAlpha(SEARCH_MATCH_ALPHA);
+        auto tint = Ui::Accent::faded(palette().color(SEARCH_MATCH_ROLE));
 
         auto selection = textCursor();
         auto selection_start = selection.selectionStart();

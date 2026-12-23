@@ -35,6 +35,7 @@
 
 #include "ui/Style.h"
 #include "ui/UiConstants.h"
+#include "ui/widgets/Accent.h"
 
 namespace Fernanda::Ui {
 
@@ -43,14 +44,13 @@ namespace Fernanda::Ui {
 // Space, tab order, and accessibility are inherited; it only paints.
 //
 // The look follows Material 3: on, the track is the accent with a large thumb
-// in the accent's text color at the right; off, the track is the window's
+// in the color that reads on it at the right; off, the track is the window's
 // color, outlined, with a smaller thumb in the outline's color at the left. A
 // light thumb would vanish on an off track in a light theme, hence the
 // difference.
 //
 // Every color is a palette role (UiConstants) in the current color group, so a
-// disabled switch dims and a theme change restyles it. The accent is
-// QPalette::Accent, which the Windows 11 style fills from the system's.
+// disabled switch dims and a theme change restyles it.
 //
 // One progress value, 0 to 1, animates a flip, and every part (thumb position
 // and size, each color blended) is drawn from it. A change while hidden jumps
@@ -131,7 +131,7 @@ protected:
         painter.setBrush(
             Style::blend(
                 colors.color(TOGGLE_OFF_THUMB_ROLE),
-                colors.color(TOGGLE_ON_THUMB_ROLE),
+                Accent::textOn(colors.color(TOGGLE_ON_TRACK_ROLE)),
                 p));
         painter.drawEllipse(center, diameter / 2.0, diameter / 2.0);
 
