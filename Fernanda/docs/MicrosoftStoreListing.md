@@ -42,9 +42,11 @@ Fernanda is an independent project and isn't affiliated with or endorsed by Obsi
 
 Update per release. Summarize CHANGELOG entry.
 
-Last uploaded version: 0.31.0-beta.0
+Last uploaded version: 0.32.0-beta.0
 
 ```
+OLD:
+
 New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and links show their formatting in place, with the marks left in view, faded. Ctrl+click a link to follow it.
 
 New: Fountain screenplays, styled the same way: scene headings, character cues, transitions, and more.

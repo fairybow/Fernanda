@@ -126,6 +126,14 @@ git push origin v0.0.0-beta.0
 
 <a id="releases"></a>
 
+# 0.32.0-beta.0 (Themes) - tag v0.32.0-beta.0
+
+## What's New?
+
+- ...
+
+---
+
 # 0.31.0-beta.0 (Markup Styling and PDF Dark Mode) - tag v0.31.0-beta.0
 
 ## What's New?
