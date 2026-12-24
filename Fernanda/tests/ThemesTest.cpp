@@ -194,6 +194,30 @@ private slots:
         QVERIFY(changed.wait());
         QCOMPARE(themes.names(ThemePart::Window), { u"Night"_s });
     }
+
+    // The user can make the folder by hand, with a theme in it, while Fernanda
+    // runs. Asking for the folder finds the theme, and watches it
+    void aFolderMadeByHandIsReadWhenAskedFor()
+    {
+        QTemporaryDir parent{};
+        Themes themes({}, pathOf_(parent) / ".themes");
+
+        QVERIFY(QDir(parent.path()).mkdir(u".themes"_s));
+        write_(
+            parent,
+            u".themes/Night.json"_s,
+            theme_(u"window"_s, u"#101010"_s));
+
+        themes.ensureUserFolder();
+        QCOMPARE(themes.names(ThemePart::Window), { u"Night"_s });
+
+        QSignalSpy changed(&themes, &Themes::changed);
+        write_(
+            parent,
+            u".themes/Night.json"_s,
+            theme_(u"window"_s, u"#202020"_s));
+        QVERIFY(changed.wait());
+    }
 };
 
 QTEST_MAIN(ThemesTest)

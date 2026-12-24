@@ -21,7 +21,6 @@
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QMessageBox>
-#include <QWidget>
 
 // The warning a beta build shows at launch: not to trust writing entirely to
 // a beta, and to keep backups. Its box mutes it for the running version only,
@@ -29,15 +28,19 @@
 // (App::maybeShowBetaAlert_). A free function, as LossyOpenPrompt is
 namespace Fernanda::BetaAlert {
 
-// Window-modal over parent, opened rather than run, so launch carries on
-// beneath it. It deletes itself when closed. muted runs when it closes with
-// its box checked
-inline void open(QWidget* parent, std::function<void()> muted)
+// The app's own message, not a vault's: it has no parent, so it's in the
+// system's colors and Qt centers it on the screen. It blocks every window until
+// it's closed.
+//
+// Shown rather than run, so launch carries on beneath it. show(), not open(),
+// which would make it window-modal and, with no parent, block nothing. It
+// deletes itself when closed. muted runs when it closes with its box checked
+inline void open(std::function<void()> muted)
 {
-    auto* box = new QMessageBox(parent);
+    auto* box = new QMessageBox;
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->setIcon(QMessageBox::Warning);
-    box->setWindowModality(parent ? Qt::WindowModal : Qt::ApplicationModal);
+    box->setWindowModality(Qt::ApplicationModal);
     box->setTextFormat(Qt::PlainText);
 
     box->setWindowTitle(
@@ -68,7 +71,7 @@ inline void open(QWidget* parent, std::function<void()> muted)
             }
         });
 
-    box->open();
+    box->show();
 }
 
 } // namespace Fernanda::BetaAlert

@@ -54,8 +54,7 @@ inline constexpr qreal MIN_WHITE_CONTRAST_ = 3.0;
 } // namespace Internal
 
 // A color at ACCENT_FADED_ALPHA of its own strength, so what's behind it shows
-// through and it suits a light page and a dark one. Fading twice gives a
-// fainter step of the same color
+// through and it suits a light page and a dark one
 [[nodiscard]] inline QColor faded(QColor color)
 {
     color.setAlphaF(color.alphaF() * static_cast<float>(ACCENT_FADED_ALPHA));

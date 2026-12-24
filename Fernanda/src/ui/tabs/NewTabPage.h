@@ -88,9 +88,8 @@ private:
         layout->addLayout(center_row);
         layout->addStretch(1);
 
-        // Primary action: in the accent, and the focus target, so a freshly
-        // opened new-tab page is keyboard-ready
-        create->setDefault(true);
+        // Primary action doubles as the focus target, so a freshly opened
+        // new-tab page is keyboard-ready
         setFocusProxy(create);
 
         setPageHidesHeader(this, !TAB_HEADER_ON_NEW_TAB_PAGE);

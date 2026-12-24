@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <QContextMenuEvent>
 #include <QFont>
 #include <QFrame>
 #include <QMetaObject>
@@ -25,6 +26,7 @@
 #include <Coco/Debug.h>
 
 #include "ui/ThemePalettes.h"
+#include "ui/widgets/ReadOnlyTextMenu.h"
 
 namespace Fernanda {
 
@@ -72,6 +74,12 @@ public:
     {
         TRACER;
         Coco::Debug::setLogSink(nullptr);
+    }
+
+protected:
+    void contextMenuEvent(QContextMenuEvent* event) override
+    {
+        Ui::ReadOnlyTextMenu::open(this, event->globalPos());
     }
 };
 

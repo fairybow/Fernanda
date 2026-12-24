@@ -80,10 +80,11 @@ inline constexpr int TEXT_SIDE_PADDING = 20;
 inline constexpr auto LINE_HIGHLIGHT_ROLE = QPalette::AlternateBase;
 
 // What a search found, tinted over the text (TextEditor): this role's color,
-// the selection's, faded again (Accent::faded). The match the search is on is
-// the editor's own selection, so it is drawn as one and stands apart from the
-// rest
+// the selection's, at this alpha whatever its own is. The match the search is
+// on is the editor's own selection, so it is drawn as one and stands apart from
+// the rest
 inline constexpr auto SEARCH_MATCH_ROLE = QPalette::Highlight;
+inline constexpr qreal SEARCH_MATCH_ALPHA = 0.25;
 
 // A misspelled word's underline (TextEditor): a wave in COLOR, WIDTH thick,
 // rising and falling AMPLITUDE either side of a line GAP below the text's

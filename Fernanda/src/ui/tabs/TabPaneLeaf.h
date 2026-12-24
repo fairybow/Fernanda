@@ -660,8 +660,12 @@ private:
 
         auto path = pageIconPath(page);
 
+        // Setting an icon where there was none, or none where there was one,
+        // lays the whole bar out again, even when both are none
         if (path.isEmpty()) {
-            bar_->setTabIcon(index, QIcon{});
+            if (!bar_->tabIcon(index).isNull()) {
+                bar_->setTabIcon(index, QIcon{});
+            }
             return;
         }
 

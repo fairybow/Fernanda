@@ -118,8 +118,9 @@ public:
         return part == ThemePart::Window ? theme.window : theme.editor;
     }
 
-    // Make the user's folder if it isn't there, and watch it from then on. It's
-    // made when it's asked for, not at startup, as the folders beside it are
+    // Make the user's folder if it isn't there, and read and watch it from then
+    // on. It's made when it's asked for, not at startup, as the folders beside
+    // it are. The user may have made it by hand, with themes already in it
     void ensureUserFolder()
     {
         if (!userFolder_.isDir() && !Coco::mkpath(userFolder_)) {
@@ -127,7 +128,7 @@ public:
             return;
         }
 
-        watch_();
+        readUsers_();
     }
 
 signals:

@@ -28,6 +28,7 @@
 #include <QList>
 #include <QListWidget>
 #include <QPlainTextEdit>
+#include <QPoint>
 #include <QString>
 #include <QStringList>
 #include <QVBoxLayout>
@@ -37,6 +38,7 @@
 #include <Coco/Debug.h>
 
 #include "ui/UiConstants.h"
+#include "ui/widgets/ReadOnlyTextMenu.h"
 
 namespace Fernanda::Ui {
 
@@ -117,6 +119,16 @@ private:
 
         text_->setReadOnly(true);
         text_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        text_->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(
+            text_,
+            &QWidget::customContextMenuRequested,
+            this,
+            [this](const QPoint& pos) {
+                ReadOnlyTextMenu::open(
+                    text_,
+                    text_->viewport()->mapToGlobal(pos));
+            });
 
         auto* details = new QVBoxLayout;
         details->addWidget(name_);

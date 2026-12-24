@@ -23,10 +23,8 @@
 #include <QFont>
 #include <QFontMetricsF>
 #include <QFrame>
-#include <QKeySequence>
 #include <QList>
 #include <QMargins>
-#include <QMenu>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPlainTextEdit>
@@ -50,7 +48,7 @@
 
 #include "core/git/GitDiff.h"
 #include "ui/UiConstants.h"
-#include "ui/widgets/MenuText.h"
+#include "ui/widgets/ReadOnlyTextMenu.h"
 
 namespace Fernanda::Ui {
 
@@ -119,32 +117,9 @@ public:
     }
 
 protected:
-    // As TextFileView's menu, for a view that can't be edited. Each shortcut
-    // is a display-only hint (MenuText::withKey): Ctrl+C and Ctrl+A already
-    // work here, through the widget's own keys
     void contextMenuEvent(QContextMenuEvent* event) override
     {
-        // The window's, not the diff's: a menu takes its parent's font and
-        // palette (Style::polish), and this one isn't in the text's font
-        QMenu menu(window());
-
-        auto* copy =
-            menu.addAction(MenuText::withKey(tr("Copy"), QKeySequence::Copy));
-        copy->setEnabled(textCursor().hasSelection());
-
-        menu.addSeparator();
-
-        auto* select_all = menu.addAction(
-            MenuText::withKey(tr("Select All"), QKeySequence::SelectAll));
-        select_all->setEnabled(!document()->isEmpty());
-
-        auto* chosen = menu.exec(event->globalPos());
-
-        if (chosen == copy) {
-            this->copy();
-        } else if (chosen == select_all) {
-            selectAll();
-        }
+        ReadOnlyTextMenu::open(this, event->globalPos());
     }
 
     void resizeEvent(QResizeEvent* event) override

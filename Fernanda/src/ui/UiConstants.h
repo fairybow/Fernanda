@@ -99,9 +99,9 @@ inline constexpr int TAB_ICON_EXTENT = 16;
 
 // The shades of the accent color (ui/widgets/Accent.h), each worked out from
 // whatever the accent is. FADED_ALPHA is the strength of the band behind
-// selected text and of the wash over a drop target; faded a second time, it
-// tints what a search found. A filled button is HOVERED_LIGHTER percent as
-// light under the pointer, and PRESSED_DARKER percent as dark held down
+// selected text and of the wash over a drop target. A filled button is
+// HOVERED_LIGHTER percent as light under the pointer, and PRESSED_DARKER
+// percent as dark held down
 inline constexpr qreal ACCENT_FADED_ALPHA = 0.35;
 inline constexpr int ACCENT_HOVERED_LIGHTER = 108;
 inline constexpr int ACCENT_PRESSED_DARKER = 115;
