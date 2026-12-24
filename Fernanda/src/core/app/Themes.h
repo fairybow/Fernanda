@@ -45,18 +45,18 @@ enum class ThemePart
 
 // One part's colors, as a theme's file gives them. background and text are
 // always there; any other may be invalid, which leaves it to be worked out from
-// those two (Ui::ThemePalettes).
+// those two (Ui::ThemePalettes). Without an accent, it has the system's.
 //
-// fields (boxes to type in, menus, lists) and accent are the window's alone,
-// and selection, selectedText, and lineHighlight the editor's
+// fields (boxes to type in, menus, lists) is the window's alone, and selection,
+// selectedText, and lineHighlight the editor's
 struct ThemeColors
 {
     QColor background{};
     QColor text{};
     QColor mutedText{};
+    QColor accent{};
 
     QColor fields{};
-    QColor accent{};
 
     QColor selection{};
     QColor selectedText{};
@@ -251,8 +251,8 @@ private:
         ThemeColors colors{ .background = color_(json, u"background"_s),
                             .text = color_(json, u"text"_s),
                             .mutedText = color_(json, u"mutedText"_s),
-                            .fields = color_(json, u"fields"_s),
                             .accent = color_(json, u"accent"_s),
+                            .fields = color_(json, u"fields"_s),
                             .selection = color_(json, u"selection"_s),
                             .selectedText = color_(json, u"selectedText"_s),
                             .lineHighlight = color_(json, u"lineHighlight"_s) };

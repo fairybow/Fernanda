@@ -8,6 +8,7 @@
     "editor": {
         "background": "#f2ebdb",
         "text": "#222126",
+        "accent": "#704214",
         "lineHighlight": "#e8dec7"
     }
 }

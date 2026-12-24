@@ -157,18 +157,23 @@ private slots:
         QCOMPARE(loaded.customEditorTheme(), config.customEditorTheme());
     }
 
-    void theAccentIsTheSystemsUntilChosen()
+    void eachAccentIsItsThemesUntilChosen()
     {
         VaultConfig config{};
 
-        QCOMPARE(config.accentColor(), QString{});
-        QVERIFY(!config.setAccentColor(QString{}));
-        QVERIFY(config.setAccentColor(u"#8b5cf6"_s));
-        QVERIFY(!config.setAccentColor(u"#8b5cf6"_s));
-        QCOMPARE(config.accentColor(), u"#8b5cf6"_s);
+        QCOMPARE(config.windowAccent(), QString{});
+        QCOMPARE(config.editorAccent(), QString{});
+        QVERIFY(!config.setWindowAccent(QString{}));
 
-        QVERIFY(config.setAccentColor(QString{}));
-        QCOMPARE(config.accentColor(), QString{});
+        QVERIFY(config.setWindowAccent(u"#8b5cf6"_s));
+        QVERIFY(!config.setWindowAccent(u"#8b5cf6"_s));
+        QCOMPARE(config.windowAccent(), u"#8b5cf6"_s);
+        QCOMPARE(config.editorAccent(), QString{});
+
+        QVERIFY(config.setEditorAccent(u"#ff0000"_s));
+        QVERIFY(config.setWindowAccent(QString{}));
+        QCOMPARE(config.windowAccent(), QString{});
+        QCOMPARE(config.editorAccent(), u"#ff0000"_s);
     }
 
     void anAccentThatIsNotAColorIsRefused()
@@ -177,15 +182,16 @@ private slots:
 
         for (const auto& text :
              { u"purple"_s, u"#8b5"_s, u"8b5cf6"_s, u"#8b5cf6\n"_s }) {
-            QVERIFY(!config.setAccentColor(text));
+            QVERIFY(!config.setWindowAccent(text));
+            QVERIFY(!config.setEditorAccent(text));
         }
 
-        QCOMPARE(config.accentColor(), QString{});
+        QCOMPARE(config.windowAccent(), QString{});
+        QCOMPARE(config.editorAccent(), QString{});
     }
 
-    // In appearance.json, under Obsidian's own key, with no key at all for the
-    // system's
-    void theAccentIsKeptInAppearance()
+    // In appearance.json, with no key at all for one that isn't chosen
+    void theAccentsAreKeptInAppearance()
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
@@ -198,19 +204,25 @@ private slots:
         };
 
         VaultConfig config{};
-        QVERIFY(config.setAccentColor(u"#8b5cf6"_s));
+        QVERIFY(config.setWindowAccent(u"#8b5cf6"_s));
         QVERIFY(config.save(root));
         QCOMPARE(
-            saved_appearance().value(u"accentColor"_s).toString(),
+            saved_appearance().value(u"windowAccent"_s).toString(),
             u"#8b5cf6"_s);
+        QVERIFY(!saved_appearance().contains(u"editorAccent"_s));
+
+        QVERIFY(config.setEditorAccent(u"#ff0000"_s));
+        QVERIFY(config.save(root));
 
         VaultConfig loaded{};
         loaded.load(root);
-        QCOMPARE(loaded.accentColor(), u"#8b5cf6"_s);
+        QCOMPARE(loaded.windowAccent(), u"#8b5cf6"_s);
+        QCOMPARE(loaded.editorAccent(), u"#ff0000"_s);
 
-        QVERIFY(loaded.setAccentColor(QString{}));
+        QVERIFY(loaded.setWindowAccent(QString{}));
         QVERIFY(loaded.save(root));
-        QVERIFY(!saved_appearance().contains(u"accentColor"_s));
+        QVERIFY(!saved_appearance().contains(u"windowAccent"_s));
+        QVERIFY(saved_appearance().contains(u"editorAccent"_s));
     }
 
     void theTabHeaderIsShownUntilSwitchedOff()

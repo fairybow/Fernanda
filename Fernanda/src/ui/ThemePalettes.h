@@ -39,9 +39,10 @@
 // background and a text color, and whatever else the file sets. The rest is
 // worked out from those two.
 //
-// Only a custom theme's window may set an accent. A palette holds what it sets
-// and takes the rest from its widget's parent, so an editor always has its
-// window's accent, and a window with none has the system's
+// A palette holds what it sets and takes the rest from its widget's parent. So
+// a window sets an accent only when it has one of its own, and otherwise has
+// the system's, while an editor always sets one: left unset, it would be the
+// window's
 namespace Fernanda::Ui::ThemePalettes {
 
 namespace Internal {
@@ -138,18 +139,18 @@ custom_(const ThemeColors& theme, const QColor& base)
                                      theme.text,
                                      THEME_FIELDS_STRENGTH));
 
-    if (theme.accent.isValid()) {
-        Accent::apply(palette, theme.accent);
-    }
-
     return palette;
 }
 
 // Selected text is the accent's, faded, unless the theme sets its own. Its
 // text color alone is ignored: it's chosen to read on the theme's band
-[[nodiscard]] inline QPalette customEditor_(const ThemeColors& theme)
+[[nodiscard]] inline QPalette
+customEditor_(const ThemeColors& theme, const QColor& accent)
 {
     auto palette = custom_(theme, theme.background);
+
+    // Before the selection, whose band this sets too
+    Accent::apply(palette, accent);
 
     palette.setColor(
         QPalette::AlternateBase,
@@ -170,25 +171,13 @@ custom_(const ThemeColors& theme, const QColor& base)
     return palette;
 }
 
-// The application's palette with every color set, apart from the accent's, for
-// an editor that follows the system in a window that doesn't: left unset, they
-// would come from the window
+// The application's palette with every color set, for an editor that follows
+// the system in a window that doesn't: left unset, they would come from the
+// window
 [[nodiscard]] inline QPalette pinnedSystem_()
 {
-    auto system = QGuiApplication::palette();
-    QPalette palette{};
-
-    for (auto group : GROUPS_) {
-        for (auto i = 0; i < QPalette::NColorRoles; ++i) {
-            auto role = static_cast<QPalette::ColorRole>(i);
-
-            if (role != QPalette::NoRole && role != QPalette::Accent &&
-                role != QPalette::Highlight && role != QPalette::Link) {
-                palette.setBrush(group, role, system.brush(group, role));
-            }
-        }
-    }
-
+    auto palette = QGuiApplication::palette();
+    palette.setResolveMask(~QPalette::ResolveMask{ 0 });
     return palette;
 }
 
@@ -237,47 +226,84 @@ inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
                                                     : choice;
 }
 
-// The palette for a window: empty when it follows the system. custom is the
-// colors of the vault's custom theme for windows, used only when that's chosen
-[[nodiscard]] inline QPalette
-window(ThemeChoice choice, const std::optional<ThemeColors>& custom)
+// The accent of a window or an editor: the one chosen for it, else its custom
+// theme's, else the system's. chosen is invalid when there's none
+[[nodiscard]] inline QColor accent(
+    ThemeChoice choice,
+    const std::optional<ThemeColors>& custom,
+    const QColor& chosen)
 {
-    switch (inUse(choice, custom)) {
-    case ThemeChoice::System:
-        return {};
-    case ThemeChoice::Light:
-        return light();
-    case ThemeChoice::Dark:
-        return dark();
-    case ThemeChoice::Custom:
-        return Internal::customWindow_(*custom);
+    if (chosen.isValid()) {
+        return chosen;
     }
 
-    return {};
+    if (inUse(choice, custom) == ThemeChoice::Custom &&
+        custom->accent.isValid()) {
+        return custom->accent;
+    }
+
+    return QGuiApplication::palette().color(QPalette::Active, QPalette::Accent);
+}
+
+// The palette for a window: empty when it follows the system and has no accent
+// chosen. custom is the colors of the vault's custom theme for windows, used
+// only when that's chosen
+[[nodiscard]] inline QPalette window(
+    ThemeChoice choice,
+    const std::optional<ThemeColors>& custom,
+    const QColor& chosenAccent)
+{
+    auto in_use = inUse(choice, custom);
+    QPalette palette{};
+
+    switch (in_use) {
+    case ThemeChoice::System:
+        break;
+    case ThemeChoice::Light:
+        palette = light();
+        break;
+    case ThemeChoice::Dark:
+        palette = dark();
+        break;
+    case ThemeChoice::Custom:
+        palette = Internal::customWindow_(*custom);
+        break;
+    }
+
+    if (chosenAccent.isValid() ||
+        (in_use == ThemeChoice::Custom && custom->accent.isValid())) {
+        Accent::apply(palette, accent(choice, custom, chosenAccent));
+    }
+
+    return palette;
 }
 
 // The palette for the editor in a window. windowChoice is the window's choice
-// in use (inUse). Empty when both are the system's, or light, or dark, since
-// the editor then takes the window's. For an editor that follows the system in
-// a window that doesn't, it's a copy of the application's palette, so it's
-// asked for again whenever that changes
+// in use (inUse). When both are the system's, or light, or dark, it sets the
+// accent alone, since the rest is the window's. It may hold the application's
+// colors, so it's asked for again whenever those change
 [[nodiscard]] inline QPalette editor(
     ThemeChoice choice,
     const std::optional<ThemeColors>& custom,
+    const QColor& chosenAccent,
     ThemeChoice windowChoice)
 {
     auto in_use = inUse(choice, custom);
+    auto own_accent = accent(choice, custom, chosenAccent);
 
     if (in_use == ThemeChoice::Custom) {
-        return Internal::customEditor_(*custom);
+        return Internal::customEditor_(*custom, own_accent);
     }
 
-    if (in_use == windowChoice) {
-        return {};
+    QPalette palette{};
+
+    if (in_use != windowChoice) {
+        palette = in_use == ThemeChoice::System ? Internal::pinnedSystem_()
+                                                : window(in_use, {}, {});
     }
 
-    return in_use == ThemeChoice::System ? Internal::pinnedSystem_()
-                                         : window(in_use, {});
+    Accent::apply(palette, own_accent);
+    return palette;
 }
 
 } // namespace Fernanda::Ui::ThemePalettes

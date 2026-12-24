@@ -49,7 +49,6 @@
 #include "ui/statusbar/CursorPosition.h"
 #include "ui/statusbar/WordCounter.h"
 #include "ui/tabs/TabPaneTree.h"
-#include "ui/widgets/Accent.h"
 #include "ui/widgets/MenuText.h"
 #include "views/AbstractFileView.h"
 #include "views/text/TextFileView.h"
@@ -138,7 +137,8 @@ public:
         editorTheme_ = config.editorTheme();
         customWindowTheme_ = config.customWindowTheme();
         customEditorTheme_ = config.customEditorTheme();
-        accentColor_ = config.accentColor();
+        windowAccent_ = config.windowAccent();
+        editorAccent_ = config.editorAccent();
         applyPalettes_();
 
         tree_->setHeadersShown(config.tabHeader());
@@ -334,13 +334,14 @@ private:
     CursorPosition* cursorPosition_ = new CursorPosition(this);
     UpdateNotice* updateNotice_ = new UpdateNotice(updater_, this);
 
-    // The hosting vault's themes and accent, empty for the system's accent
+    // The hosting vault's themes and accents, empty for the theme's accent
     // (applyConfig), kept to make the palettes again when the system's change
     ThemeChoice windowTheme_ = ThemeChoice::System;
     ThemeChoice editorTheme_ = ThemeChoice::System;
     QString customWindowTheme_{};
     QString customEditorTheme_{};
-    QString accentColor_{};
+    QString windowAccent_{};
+    QString editorAccent_{};
 
     // Whether either item is switched on (applyConfig)
     bool itemsEnabled_ = true;
@@ -408,17 +409,17 @@ private:
     {
         auto window_colors =
             themes_->colors(ThemePart::Window, customWindowTheme_);
-        auto palette = ThemePalettes::window(windowTheme_, window_colors);
 
-        if (!accentColor_.isEmpty()) {
-            Accent::apply(palette, QColor(accentColor_));
-        }
-
-        setPalette(palette);
+        setPalette(
+            ThemePalettes::window(
+                windowTheme_,
+                window_colors,
+                QColor(windowAccent_)));
         tree_->setEditorPalette(
             ThemePalettes::editor(
                 editorTheme_,
                 themes_->colors(ThemePart::Editor, customEditorTheme_),
+                QColor(editorAccent_),
                 ThemePalettes::inUse(windowTheme_, window_colors)));
     }
 

@@ -41,9 +41,8 @@ using namespace Qt::StringLiterals;
 
 namespace Internal {
 
-// The round swatch, filled with the accent in use. It reads the palette, as
-// everything accented does, so it shows the system's accent while none is
-// chosen, and a new one the moment the window has it
+// The round swatch, filled with the accent in its palette, which the picker
+// sets (setColorInUse)
 class AccentSwatch_ : public QAbstractButton
 {
     Q_OBJECT
@@ -98,7 +97,7 @@ private:
     }
 };
 
-// The arrow that goes back to the system's accent. Reached by Tab, unlike most
+// The arrow that goes back to the theme's accent. Reached by Tab, unlike most
 // glyph buttons, since nothing else in the window does what it does
 class AccentResetButton_ : public GlyphButton
 {
@@ -130,8 +129,8 @@ protected:
 
 } // namespace Internal
 
-// The control for the accent color, Obsidian's: a swatch that opens a color
-// dialog, and a reset button before it that goes back to the system's accent,
+// The control for an accent color, Obsidian's: a swatch that opens a color
+// dialog, and a reset button before it that goes back to the theme's accent,
 // greyed while that's what is used.
 //
 // The dialog is Qt's own on every platform, so it's drawn as the rest of
@@ -142,7 +141,7 @@ class AccentColorPicker : public QWidget
     Q_OBJECT
 
 public:
-    // color is the chosen accent as "#rrggbb", or empty for the system's
+    // color is the chosen accent as "#rrggbb", or empty for the theme's
     AccentColorPicker(const QString& color, QWidget* parent)
         : QWidget(parent)
     {
@@ -150,6 +149,15 @@ public:
     }
 
     ~AccentColorPicker() override { TRACER; }
+
+    // The accent to show, chosen or not. It isn't read from the window, since
+    // it may be the editor's
+    void setColorInUse(const QColor& color)
+    {
+        QPalette palette{};
+        palette.setColor(QPalette::Accent, color);
+        swatch_->setPalette(palette);
+    }
 
 signals:
     // The user chose a color, given as "#rrggbb", or reset it, given as empty
@@ -162,7 +170,7 @@ private:
 
     void setup_(const QString& color)
     {
-        reset_->setToolTip(tr("Use the system's accent color"));
+        reset_->setToolTip(tr("Use the theme's accent color"));
         reset_->setAccessibleName(reset_->toolTip());
         reset_->setEnabled(!color.isEmpty());
 
@@ -193,8 +201,9 @@ private:
 
     void openColorDialog_()
     {
-        auto* dialog =
-            new QColorDialog(palette().color(QPalette::Accent), window());
+        auto* dialog = new QColorDialog(
+            swatch_->palette().color(QPalette::Accent),
+            window());
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->setOption(QColorDialog::DontUseNativeDialog);
         dialog->setWindowTitle(tr("Accent color"));

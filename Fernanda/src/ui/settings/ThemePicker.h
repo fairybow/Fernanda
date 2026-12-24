@@ -202,7 +202,7 @@ private:
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(THEME_PICKER_SPACING);
 
-        addSwatch_(ThemeChoice::System, tr("Follow system"));
+        addSwatch_(ThemeChoice::System, tr("System"));
         addSwatch_(ThemeChoice::Light, tr("Light"));
         addSwatch_(ThemeChoice::Dark, tr("Dark"));
         addSwatch_(ThemeChoice::Custom, tr("Custom"));

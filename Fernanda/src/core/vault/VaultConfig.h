@@ -48,7 +48,7 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the themes, the accent color, the text,
+// Two files: appearance.json holds the themes, the accent colors, the text,
 // Markdown, and Fountain fonts, whether tabs show their header, as Obsidian's
 // does, whether the window shows its menu bar, and whether PDFs follow dark
 // mode; settings.json (Obsidian's app.json) holds the rest. load and save
@@ -78,8 +78,8 @@ public:
     // one at once. One of the shipped ones (resources/themes/)
     static constexpr auto DEFAULT_CUSTOM_THEME = "Cuttlefish";
 
-    // The accent color has no constant: none chosen means the system's, which
-    // only the palette knows (Ui::Accent).
+    // The accent colors have no constant: none chosen means the theme's, or
+    // the system's, which only the palettes know (Ui::ThemePalettes).
     //
     // Literata is bundled (BundledFonts), so the default renders the same on
     // every machine. Sizes are in points, as QFont takes them, so they scale
@@ -286,8 +286,10 @@ public:
             QString::fromLatin1(DEFAULT_CUSTOM_THEME));
     }
 
-    // The vault's accent color as "#rrggbb", or empty to follow the system's
-    [[nodiscard]] QString accentColor() const { return accentColor_; }
+    // The accent colors chosen for the window and the editor as "#rrggbb", or
+    // empty to follow that part's theme
+    [[nodiscard]] QString windowAccent() const { return windowAccent_; }
+    [[nodiscard]] QString editorAccent() const { return editorAccent_; }
 
     [[nodiscard]] QString textFontFamily() const
     {
@@ -573,16 +575,16 @@ public:
         return setCustomTheme_(customEditorTheme_, customEditorTheme(), name);
     }
 
-    // Empty goes back to the system's. Anything else that isn't "#rrggbb" is
+    // Empty goes back to the theme's. Anything else that isn't "#rrggbb" is
     // refused
-    [[nodiscard]] bool setAccentColor(const QString& color)
+    [[nodiscard]] bool setWindowAccent(const QString& color)
     {
-        if (color == accentColor_ || (!color.isEmpty() && !isColor_(color))) {
-            return false;
-        }
+        return setAccent_(windowAccent_, color);
+    }
 
-        accentColor_ = color;
-        return true;
+    [[nodiscard]] bool setEditorAccent(const QString& color)
+    {
+        return setAccent_(editorAccent_, color);
     }
 
     [[nodiscard]] bool setTextFontFamily(const QString& family)
@@ -930,10 +932,8 @@ public:
             CUSTOM_EDITOR_THEME_KEY_,
             customEditorTheme_);
 
-        if (auto color = appearance.value(ACCENT_COLOR_KEY_).toString();
-            isColor_(color)) {
-            accentColor_ = color;
-        }
+        readAccent_(appearance, WINDOW_ACCENT_KEY_, windowAccent_);
+        readAccent_(appearance, EDITOR_ACCENT_KEY_, editorAccent_);
 
         if (auto value = appearance.value(TEXT_FONT_FAMILY_KEY_);
             value.isString() && !value.toString().isEmpty()) {
@@ -1107,8 +1107,12 @@ public:
             appearance[CUSTOM_EDITOR_THEME_KEY_] = *customEditorTheme_;
         }
 
-        if (!accentColor_.isEmpty()) {
-            appearance[ACCENT_COLOR_KEY_] = accentColor_;
+        if (!windowAccent_.isEmpty()) {
+            appearance[WINDOW_ACCENT_KEY_] = windowAccent_;
+        }
+
+        if (!editorAccent_.isEmpty()) {
+            appearance[EDITOR_ACCENT_KEY_] = editorAccent_;
         }
 
         if (!textFontFamily_.isEmpty()) {
@@ -1229,12 +1233,11 @@ public:
     }
 
 private:
-    // Named once because load and save both use each one. accentColor is
-    // Obsidian's own key, and holds a color as Obsidian's does. Obsidian's key
-    // for the family is textFontFamily, and for its tab title bar
-    // showViewHeader; its size is baseFontSize (in px), not mirrored here since
-    // ours is points. Obsidian has no menu bar switch, so showMenuBar is named
-    // to match showViewHeader
+    // Named once because load and save both use each one. An accent is held as
+    // Obsidian's one accentColor is, "#rrggbb". Obsidian's key for the family
+    // is textFontFamily, and for its tab title bar showViewHeader; its size is
+    // baseFontSize (in px), not mirrored here since ours is points. Obsidian
+    // has no menu bar switch, so showMenuBar is named to match showViewHeader
     static inline const QString APPEARANCE_FILE_NAME_ = u"appearance.json"_s;
     static inline const QString WINDOW_THEME_KEY_ = u"windowTheme"_s;
     static inline const QString EDITOR_THEME_KEY_ = u"editorTheme"_s;
@@ -1242,7 +1245,8 @@ private:
         u"customWindowTheme"_s;
     static inline const QString CUSTOM_EDITOR_THEME_KEY_ =
         u"customEditorTheme"_s;
-    static inline const QString ACCENT_COLOR_KEY_ = u"accentColor"_s;
+    static inline const QString WINDOW_ACCENT_KEY_ = u"windowAccent"_s;
+    static inline const QString EDITOR_ACCENT_KEY_ = u"editorAccent"_s;
     static inline const QString TEXT_FONT_FAMILY_KEY_ = u"textFontFamily"_s;
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
     static inline const QString TEXT_FONT_BOLD_KEY_ = u"textFontBold"_s;
@@ -1319,7 +1323,8 @@ private:
     std::optional<ThemeChoice> editorTheme_{};
     std::optional<QString> customWindowTheme_{};
     std::optional<QString> customEditorTheme_{};
-    QString accentColor_{};
+    QString windowAccent_{};
+    QString editorAccent_{};
     QString textFontFamily_{};
     std::optional<int> textFontSize_{};
     std::optional<bool> textFontBold_{};
@@ -1418,6 +1423,24 @@ private:
     {
         if (auto name = json.value(key).toString(); !name.isEmpty()) {
             stored = name;
+        }
+    }
+
+    [[nodiscard]] static bool setAccent_(QString& stored, const QString& color)
+    {
+        if (color == stored || (!color.isEmpty() && !isColor_(color))) {
+            return false;
+        }
+
+        stored = color;
+        return true;
+    }
+
+    static void
+    readAccent_(const QJsonObject& json, const QString& key, QString& stored)
+    {
+        if (auto color = json.value(key).toString(); isColor_(color)) {
+            stored = color;
         }
     }
 

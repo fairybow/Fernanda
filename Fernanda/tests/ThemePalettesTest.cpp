@@ -13,6 +13,8 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <optional>
+
 #include <QApplication>
 #include <QColor>
 #include <QGuiApplication>
@@ -56,7 +58,7 @@ private slots:
     void aThemeThatFollowsTheSystemSetsNothing()
     {
         QCOMPARE(
-            ThemePalettes::window(ThemeChoice::System, {}).resolveMask(),
+            ThemePalettes::window(ThemeChoice::System, {}, {}).resolveMask(),
             QPalette{}.resolveMask());
     }
 
@@ -81,14 +83,10 @@ private slots:
         QVERIFY(isDark_(ThemePalettes::dark().color(QPalette::Base)));
     }
 
-    void lightDarkAndSystemSetNoAccent()
+    void lightAndDarkSetNoAccent()
     {
-        for (const auto& palette : { ThemePalettes::light(),
-                                     ThemePalettes::dark(),
-                                     ThemePalettes::editor(
-                                         ThemeChoice::System,
-                                         {},
-                                         ThemeChoice::Dark) }) {
+        for (const auto& palette :
+             { ThemePalettes::light(), ThemePalettes::dark() }) {
             for (auto role :
                  { QPalette::Accent, QPalette::Highlight, QPalette::Link }) {
                 QVERIFY(!palette.isBrushSet(QPalette::Active, role));
@@ -97,13 +95,43 @@ private slots:
         }
     }
 
-    void anEditorInItsWindowsThemeSetsNothing()
+    // The chosen one, then the custom theme's, then the system's. A custom
+    // theme's counts only while it's the choice
+    void anAccentIsTheChosenOneThenTheThemesThenTheSystems()
+    {
+        QColor chosen(139, 92, 246);
+        ThemeColors colors{ .background = QColor(29, 2, 2),
+                            .text = QColor(255, 0, 0),
+                            .accent = QColor(255, 80, 80) };
+        auto systems = QGuiApplication::palette().color(QPalette::Accent);
+
+        QCOMPARE(
+            ThemePalettes::accent(ThemeChoice::Custom, colors, chosen),
+            chosen);
+        QCOMPARE(
+            ThemePalettes::accent(ThemeChoice::Custom, colors, {}),
+            colors.accent);
+        QCOMPARE(ThemePalettes::accent(ThemeChoice::Dark, colors, {}), systems);
+        QCOMPARE(ThemePalettes::accent(ThemeChoice::Custom, {}, {}), systems);
+
+        colors.accent = QColor{};
+        QCOMPARE(
+            ThemePalettes::accent(ThemeChoice::Custom, colors, {}),
+            systems);
+    }
+
+    void anEditorInItsWindowsThemeSetsOnlyItsAccent()
     {
         for (auto theme :
              { ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark }) {
-            QCOMPARE(
-                ThemePalettes::editor(theme, {}, theme).resolveMask(),
-                QPalette{}.resolveMask());
+            QPalette accented{};
+            Accent::apply(
+                accented,
+                QGuiApplication::palette().color(QPalette::Accent));
+
+            auto editor = ThemePalettes::editor(theme, {}, {}, theme);
+            QCOMPARE(editor, accented);
+            QCOMPARE(editor.resolveMask(), accented.resolveMask());
         }
     }
 
@@ -113,7 +141,7 @@ private slots:
         ThemeColors colors{ .background = QColor(230, 220, 198),
                             .text = QColor(34, 33, 38) };
 
-        auto window = ThemePalettes::window(ThemeChoice::Custom, colors);
+        auto window = ThemePalettes::window(ThemeChoice::Custom, colors, {});
         QCOMPARE(window.color(QPalette::Window), colors.background);
         QCOMPARE(window.color(QPalette::WindowText), colors.text);
         QVERIFY(!window.isBrushSet(QPalette::Active, QPalette::Accent));
@@ -121,11 +149,14 @@ private slots:
         auto editor = ThemePalettes::editor(
             ThemeChoice::Custom,
             colors,
+            {},
             ThemeChoice::System);
         QCOMPARE(editor.color(QPalette::Base), colors.background);
         QCOMPARE(editor.color(QPalette::Text), colors.text);
         QCOMPARE(editor.color(QPalette::HighlightedText), colors.text);
-        QVERIFY(!editor.isBrushSet(QPalette::Active, QPalette::Highlight));
+        QCOMPARE(
+            editor.color(QPalette::Highlight),
+            Accent::faded(QGuiApplication::palette().color(QPalette::Accent)));
 
         for (const auto& palette : { window, editor }) {
             for (auto role : { QPalette::PlaceholderText,
@@ -142,13 +173,13 @@ private slots:
         ThemeColors colors{ .background = QColor(182, 188, 159),
                             .text = QColor(27, 33, 27),
                             .mutedText = QColor(80, 80, 80),
-                            .fields = QColor(200, 200, 180),
                             .accent = QColor(59, 70, 55),
+                            .fields = QColor(200, 200, 180),
                             .selection = QColor(27, 33, 27),
                             .selectedText = QColor(182, 188, 159),
                             .lineHighlight = QColor(200, 205, 183) };
 
-        auto window = ThemePalettes::window(ThemeChoice::Custom, colors);
+        auto window = ThemePalettes::window(ThemeChoice::Custom, colors, {});
         QCOMPARE(window.color(QPalette::Accent), colors.accent);
         QCOMPARE(window.color(QPalette::Base), colors.fields);
         QCOMPARE(window.color(QPalette::PlaceholderText), colors.mutedText);
@@ -157,11 +188,25 @@ private slots:
         auto editor = ThemePalettes::editor(
             ThemeChoice::Custom,
             colors,
+            {},
             ThemeChoice::Custom);
         QCOMPARE(editor.color(QPalette::Highlight), colors.selection);
         QCOMPARE(editor.color(QPalette::HighlightedText), colors.selectedText);
         QCOMPARE(editor.color(QPalette::AlternateBase), colors.lineHighlight);
-        QVERIFY(!editor.isBrushSet(QPalette::Active, QPalette::Accent));
+        QCOMPARE(editor.color(QPalette::Accent), colors.accent);
+        QCOMPARE(editor.color(QPalette::Link), colors.accent);
+
+        // Without a selection of its own, the band is its accent's
+        colors.selection = QColor{};
+        editor = ThemePalettes::editor(
+            ThemeChoice::Custom,
+            colors,
+            {},
+            ThemeChoice::Custom);
+        QCOMPARE(
+            editor.color(QPalette::Highlight),
+            Accent::faded(colors.accent));
+        QCOMPARE(editor.color(QPalette::HighlightedText), colors.text);
     }
 
     void aCustomThemeThatIsMissingIsTheSystems()
@@ -170,50 +215,78 @@ private slots:
             ThemePalettes::inUse(ThemeChoice::Custom, {}),
             ThemeChoice::System);
         QCOMPARE(
-            ThemePalettes::window(ThemeChoice::Custom, {}).resolveMask(),
+            ThemePalettes::window(ThemeChoice::Custom, {}, {}).resolveMask(),
             QPalette{}.resolveMask());
         QCOMPARE(
-            ThemePalettes::editor(ThemeChoice::Custom, {}, ThemeChoice::System)
-                .resolveMask(),
-            QPalette{}.resolveMask());
+            ThemePalettes::editor(
+                ThemeChoice::Custom,
+                {},
+                {},
+                ThemeChoice::System),
+            ThemePalettes::editor(
+                ThemeChoice::System,
+                {},
+                {},
+                ThemeChoice::System));
     }
 
     // A light page in a dark window, then a page that follows the system in
-    // it, then one in the window's own theme. The accent is the window's
-    // throughout
-    void anEditorHasItsOwnColorsAndItsWindowsAccent()
+    // it, one in the window's own theme, and a custom theme's
+    void anEditorTakesNoColorFromAWindowInAnotherTheme()
     {
-        constexpr auto accent = QColor(139, 92, 246);
+        constexpr auto windows = QColor(139, 92, 246);
+        auto systems = QGuiApplication::palette().color(QPalette::Accent);
 
         QWidget window{};
-        auto palette = ThemePalettes::dark();
-        Accent::apply(palette, accent);
-        window.setPalette(palette);
+        window.setPalette(
+            ThemePalettes::window(ThemeChoice::Dark, {}, windows));
 
         auto* leaf = new TabPaneLeaf;
         leaf->setParent(&window);
         auto* page = new QWidget;
         leaf->addPage(page, u"Page"_s);
 
-        leaf->setEditorPalette(
-            ThemePalettes::editor(ThemeChoice::Light, {}, ThemeChoice::Dark));
+        auto show_editor = [leaf](
+                               ThemeChoice theme,
+                               const std::optional<ThemeColors>& custom,
+                               const QColor& accent) {
+            leaf->setEditorPalette(
+                ThemePalettes::editor(
+                    theme,
+                    custom,
+                    accent,
+                    ThemeChoice::Dark));
+        };
+
+        show_editor(ThemeChoice::Light, {}, {});
         QCOMPARE(page->palette().color(QPalette::Base), QColor(Qt::white));
         QCOMPARE(page->palette().color(QPalette::Text), QColor(Qt::black));
-        QCOMPARE(page->palette().color(QPalette::Accent), accent);
+        QCOMPARE(page->palette().color(QPalette::Accent), systems);
         QVERIFY(isDark_(leaf->palette().color(QPalette::Window)));
+        QCOMPARE(leaf->palette().color(QPalette::Accent), windows);
 
-        leaf->setEditorPalette(
-            ThemePalettes::editor(ThemeChoice::System, {}, ThemeChoice::Dark));
+        show_editor(ThemeChoice::System, {}, {});
         QCOMPARE(
             page->palette().color(QPalette::Base),
             QGuiApplication::palette().color(QPalette::Base));
-        QCOMPARE(page->palette().color(QPalette::Accent), accent);
+        QCOMPARE(page->palette().color(QPalette::Accent), systems);
 
-        leaf->setEditorPalette(
-            ThemePalettes::editor(ThemeChoice::Dark, {}, ThemeChoice::Dark));
+        show_editor(ThemeChoice::Dark, {}, {});
         QCOMPARE(
             page->palette().color(QPalette::Base),
             ThemePalettes::dark().color(QPalette::Base));
+        QCOMPARE(page->palette().color(QPalette::Accent), systems);
+
+        ThemeColors colors{ .background = QColor(29, 2, 2),
+                            .text = QColor(255, 0, 0),
+                            .accent = QColor(255, 80, 80) };
+
+        show_editor(ThemeChoice::Custom, colors, {});
+        QCOMPARE(page->palette().color(QPalette::Accent), colors.accent);
+
+        show_editor(ThemeChoice::Custom, colors, QColor(0, 128, 0));
+        QCOMPARE(page->palette().color(QPalette::Accent), QColor(0, 128, 0));
+        QCOMPARE(leaf->palette().color(QPalette::Accent), windows);
     }
 };
 

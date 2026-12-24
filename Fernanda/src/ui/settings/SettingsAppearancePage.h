@@ -16,8 +16,12 @@
 #pragma once
 
 #include <QAbstractButton>
+#include <QApplication>
+#include <QColor>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QEvent>
+#include <QObject>
 #include <QPushButton>
 #include <QString>
 #include <QUrl>
@@ -29,6 +33,7 @@
 #include "core/vault/ThemeChoice.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
+#include "ui/ThemePalettes.h"
 #include "ui/settings/AccentColorPicker.h"
 #include "ui/settings/FontFamilyBox.h"
 #include "ui/settings/SettingsPage.h"
@@ -39,12 +44,13 @@
 namespace Fernanda::Ui {
 
 // The settings dialog's Appearance page, Obsidian's Appearance tab: the themes
-// and the accent color, the fonts, and whether tabs show their header. The
+// and the accent colors, the fonts, and whether tabs show their header. The
 // column, and how a page talks to its Vault, are SettingsPage's.
 //
-// The Color section, first as in Obsidian, has a theme for the window and one
-// for the editor, which Obsidian has as one, the accent color, and the folder
-// of the user's own themes.
+// The Color section, first as in Obsidian, has a theme and an accent color for
+// the window and the same for the editor, where Obsidian has one of each, and
+// the folder of the user's own themes. The two parts are apart: neither takes
+// anything from the other.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
 // font's family, then Markdown's and Fountain's (each a switch to use the text
@@ -80,8 +86,25 @@ public:
 
     ~SettingsAppearancePage() override { TRACER; }
 
+protected:
+    // The system's accent may have changed. The event comes once the
+    // application's palette is new, as in BaseWindow
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::ApplicationPaletteChange &&
+            watched == qApp) {
+            updateAccents_();
+        }
+
+        return SettingsPage::eventFilter(watched, event);
+    }
+
 private:
     Themes* themes_;
+    AccentColorPicker* windowAccent_ =
+        new AccentColorPicker(vault()->config().windowAccent(), content());
+    AccentColorPicker* editorAccent_ =
+        new AccentColorPicker(vault()->config().editorAccent(), content());
 
     void setup_()
     {
@@ -107,6 +130,12 @@ private:
             config.windowTheme(),
             &VaultConfig::setWindowTheme,
             &VaultConfig::setCustomWindowTheme);
+        addAccent_(
+            tr("Window accent"),
+            tr("The color of buttons, switches, and pins. Follows the theme "
+               "until you choose one."),
+            windowAccent_,
+            &VaultConfig::setWindowAccent);
         addTheme_(
             tr("Editor theme"),
             new ThemePicker(
@@ -119,20 +148,25 @@ private:
             &VaultConfig::setEditorTheme,
             &VaultConfig::setCustomEditorTheme);
 
-        auto* accent = new AccentColorPicker(config.accentColor(), content());
+        addAccent_(
+            tr("Editor accent"),
+            tr("The color of headings, links, and selected text. Follows the "
+               "theme until you choose one."),
+            editorAccent_,
+            &VaultConfig::setEditorAccent);
+
+        updateAccents_();
         connect(
-            accent,
-            &AccentColorPicker::colorChosen,
+            vault(),
+            &Vault::configChanged,
             this,
-            [this](const QString& color) {
-                vault()->setConfig(&VaultConfig::setAccentColor, color);
-            });
-        addRow(
-            tr("Accent color"),
-            tr("The color of buttons, switches, links, and selected text. "
-               "Follows the window's theme, or the system, until you choose "
-               "one."),
-            accent);
+            &SettingsAppearancePage::updateAccents_);
+        connect(
+            themes_,
+            &Themes::changed,
+            this,
+            &SettingsAppearancePage::updateAccents_);
+        qApp->installEventFilter(this);
 
         // The folder is made here, so there's always one to show
         auto* show_folder = new QPushButton(tr("Show folder"), content());
@@ -178,11 +212,46 @@ private:
             });
     }
 
+    void addAccent_(
+        const QString& name,
+        const QString& description,
+        AccentColorPicker* picker,
+        bool (VaultConfig::*setter)(const QString&))
+    {
+        connect(
+            picker,
+            &AccentColorPicker::colorChosen,
+            this,
+            [this, setter](const QString& color) {
+                vault()->setConfig(setter, color);
+            });
+
+        addRow(name, description, picker);
+    }
+
+    // Show each part's accent, which changes with its theme, its theme's file,
+    // and the system
+    void updateAccents_()
+    {
+        const auto& config = vault()->config();
+
+        windowAccent_->setColorInUse(
+            ThemePalettes::accent(
+                config.windowTheme(),
+                themes_->colors(ThemePart::Window, config.customWindowTheme()),
+                QColor(config.windowAccent())));
+        editorAccent_->setColorInUse(
+            ThemePalettes::accent(
+                config.editorTheme(),
+                themes_->colors(ThemePart::Editor, config.customEditorTheme()),
+                QColor(config.editorAccent())));
+    }
+
     [[nodiscard]] static QString themeText_(ThemeChoice theme)
     {
         switch (theme) {
         case ThemeChoice::System:
-            return tr("Follow system");
+            return tr("System");
         case ThemeChoice::Light:
             return tr("Light");
         case ThemeChoice::Dark:

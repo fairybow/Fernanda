@@ -8,6 +8,7 @@
     "editor": {
         "background": "#1d0202",
         "text": "#ff0000",
+        "accent": "#ff0000",
         "selection": "#ff0000",
         "selectedText": "#1d0202",
         "lineHighlight": "#3d0404"
