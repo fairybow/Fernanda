@@ -94,8 +94,8 @@ COCO_BOOL(CreateDirs)
 
 // QSaveFile writes to a temp file and renames on commit, so a crash mid-write
 // never truncates the original. NB: that rename drops the path from
-// QFileSystemWatcher, so the Vault re-adds the path after its own write and
-// recognizes the resulting change event as its own (Vault::writeModel_)
+// QFileSystemWatcher, so BufferStore re-adds the path after its own write and
+// recognizes the resulting change event as its own (BufferStore::writeModel_)
 //
 // createDirs has no default: whether a write may invent missing folders is a
 // real choice at each call site. Config files say Yes (.fernanda/ or appData()

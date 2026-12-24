@@ -134,7 +134,7 @@ private:
 // Ctrl is held, wherever focus is. What a destination leads to is the view's.
 // The editor alone sets the viewport's pointer (updatePointer_).
 //
-// See docs/Architecture.md, "Windows and views".
+// See docs/Architecture.md, "The text editor".
 class TextEditor : public QPlainTextEdit
 {
     Q_OBJECT
@@ -902,6 +902,12 @@ private:
 
     // The link hand, as the application's override pointer, pushed once and
     // popped once on any way out (hidden, destroyed, the app left).
+    //
+    // The viewport's own pointer won't do. Qt shows a widget's pointer only
+    // while it believes the mouse is in that widget, and it loses track when a
+    // widget under a pressed mouse is replaced, as following a link does: Enter
+    // and Leave stop coming, and the old widget's pointer stays on screen. For
+    // the same reason, refreshPointer_ asks where the pointer is.
     //
     // Override pointers are a stack, and a pop takes whichever is on top.
     // Nothing else may push one while the hand can be up, or lowering the hand

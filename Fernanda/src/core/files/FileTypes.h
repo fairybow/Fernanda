@@ -25,9 +25,9 @@
 // The one authority on which files Fernanda opens, and as what.
 // Extension-based, like Obsidian's own dispatch: no IO decides a type. Free
 // functions in core so both sides of the GUI line can ask the same question —
-// Vault::makeModel_ dispatches on typeOf, and VaultTreeModel leaves out
+// BufferStore::makeModel_ dispatches on typeOf, and VaultTreeModel leaves out
 // whatever typeOf calls Unsupported. isHiddenName is the other half of what the
-// listings show. One table, so what the tree shows and what the Vault will open
+// listings show. One table, so what the tree shows and what the store will open
 // can't drift apart.
 //
 // "Text" means LISTED as text — not "anything that isn't a PDF". An unlisted
