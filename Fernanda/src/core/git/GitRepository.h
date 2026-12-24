@@ -314,11 +314,12 @@ public:
     //
     // Every modified buffer in the repository is saved first; if one can't be,
     // nothing is committed. Untracked files are added first, since a commit
-    // takes only files git knows. Then commit --only takes the given paths as
-    // they are on disk, so whatever is staged for other files stays staged and
-    // out of the commit. A renamed file's old path goes in too, so its removal
-    // is committed with it. Git refuses this during a merge, and says so. The
-    // paths go on git's standard input, so there's no limit on how many
+    // takes only files git knows, and stay added if the commit then fails. Then
+    // commit --only takes the given paths as they are on disk, so whatever is
+    // staged for other files stays staged and out of the commit. A renamed
+    // file's old path goes in too, so its removal is committed with it. Git
+    // refuses this during a merge, and says so. The paths go on git's standard
+    // input, so there's no limit on how many
     void commit(
         const QList<GitStatus::Entry>& entries,
         const QString& summary,

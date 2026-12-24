@@ -132,7 +132,8 @@ public:
         maybeShowLastExitRescues_();
 
         // The Store updates its own version, and allows no other way to
-        // update, so the Store version never checks
+        // update, so the Store version never checks. The setting is left as it
+        // was, for a downloaded version sharing fernanda.json
         if (!Msix::runsFromPackage()) {
             updater_.start(
                 appConfig_.checksForUpdates(),
