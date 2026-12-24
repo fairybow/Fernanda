@@ -120,9 +120,10 @@ public:
     // On; Obsidian's "Adapt to theme" is off until switched on
     static constexpr bool DEFAULT_PDF_FOLLOWS_DARK_MODE = true;
 
-    // Whether those are the editor theme's colors, and a light custom theme's
-    // are used too. Obsidian's are always plain
-    static constexpr bool DEFAULT_PDF_USES_THEME_COLORS = true;
+    // Whether PDF pages take a custom editor theme's colors, a light one's
+    // included. Off, as Obsidian's are plain in any theme, and colored text can
+    // be hard to read in a strongly colored one
+    static constexpr bool DEFAULT_PDF_USES_THEME_COLORS = false;
 
     // The status bar. The word counter is on, showing what Obsidian's shows
     // (words and characters) plus selection counts; the cursor position is

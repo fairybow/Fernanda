@@ -95,17 +95,18 @@ public:
         applyZoom_(viewCenter_());
     }
 
-    // Which pages are recolored. A light page is only in a custom theme's
-    // colors: the system's light mode and the Light theme leave a PDF as it is
+    // Which pages are recolored. Light ones are only in a custom theme's
+    // colors, and only when the vault uses those. Dark ones match the editor,
+    // unless it has a custom theme whose colors the vault doesn't use
     void applyConfig(const VaultConfig& config) override
     {
-        auto theme_colors = config.pdfUsesThemeColors();
+        auto custom = config.editorTheme() == ThemeChoice::Custom;
+        auto uses_custom = config.pdfUsesThemeColors();
 
         pageView_->setRecoloring(
             { .inDark = config.pdfFollowsDarkMode(),
-              .inLight =
-                  theme_colors && config.editorTheme() == ThemeChoice::Custom,
-              .themeColors = theme_colors });
+              .inLight = custom && uses_custom,
+              .themeColors = !custom || uses_custom });
     }
 
     // --- AbstractFileView persistence contract ------------------------

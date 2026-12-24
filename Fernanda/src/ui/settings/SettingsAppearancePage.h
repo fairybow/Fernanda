@@ -69,8 +69,9 @@ namespace Fernanda::Ui {
 // (its menu bar comes with its window frame style), and macOS has none because
 // the system owns the menu bar there. Last, whether PDFs follow dark mode,
 // which Obsidian keeps in its PDF view's own options ("Adapt to theme"), and
-// whether they use the theme's colors, which Obsidian has no setting for. The
-// two are apart: with the first off, a light custom theme's are still used
+// whether they use a custom theme's colors, which Obsidian has no setting for.
+// The second isn't disabled by the first: with that off, a light theme's colors
+// are still used
 class SettingsAppearancePage : public SettingsPage
 {
     Q_OBJECT
@@ -424,9 +425,8 @@ private:
             &VaultConfig::setPdfFollowsDarkMode);
         addSwitch(
             tr("Use theme colors in PDFs"),
-            tr("Show PDF pages in the editor theme's colors, a light custom "
-               "theme's included. When off, dark pages are white on dark grey, "
-               "and light ones are left as they are."),
+            tr("Show PDF pages in a custom editor theme's colors. With a dark "
+               "theme, this needs \"PDFs follow dark mode\" to be on too."),
             config.pdfUsesThemeColors(),
             &VaultConfig::setPdfUsesThemeColors);
     }

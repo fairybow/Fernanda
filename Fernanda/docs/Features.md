@@ -334,10 +334,10 @@ Read-only views.
 
 - Zoom with Ctrl+wheel, Ctrl+= and Ctrl+-, or the control floating over the view. Ctrl+0 resets to fit. Ctrl+wheel zooms toward the pointer; the others keep the middle of the view in place. The first step out of fit starts from the size shown
 - PDFs: all pages in one scrolling view, fitted to width when first opened. Resizing the window or a pane keeps the page at the top of the view in place. A PDF changed outside Fernanda reloads where you were
-- PDFs are recolored to match the editor's theme when it's dark, or is a custom theme, light or dark: white paper becomes the theme's background, and black text the theme's text color. The Light theme, and the system's light mode, leave PDFs as they are. Other colors keep their hue. In a dark theme their lightness is flipped, so red stays red and dark blue becomes light blue. Pictures are recolored with the rest of the page
+- PDFs are recolored when the editor's theme is dark: white paper becomes dark grey, and black text becomes white. A light theme leaves them as they are. Other colors keep their hue. Their lightness is flipped, so red stays red and dark blue becomes light blue. Pictures are recolored with the rest of the page
 - Two switches in **Settings → Appearance** change this for the vault:
-  - **PDFs follow dark mode**, when off, leaves PDFs as they are in any dark theme
-  - **Use theme colors in PDFs**, when off, shows dark pages in white on dark grey, whatever the theme, and leaves PDFs as they are in a light custom theme. Colored text can be hard to read in a strongly colored dark theme, such as Snooze, and this makes it clearer
+  - **PDFs follow dark mode** is on to begin with. Off, it leaves PDFs as they are in any dark theme
+  - **Use theme colors in PDFs** is off to begin with. On, PDFs take a custom editor theme's background and text colors instead. A light custom theme's always show. A dark one's show only while **PDFs follow dark mode** is on too, since that switch decides whether a dark theme changes PDFs at all. Colored text can be hard to read in a strongly colored dark theme, such as Snooze
 - PDF links: click a link to follow it. A web address (`http`, `https`, or `mailto`) opens in the system's browser; other schemes go nowhere. A link to another place in the PDF scrolls there. The pointer is a hand over a link that goes somewhere, and a link shows its address when the pointer rests on it. Right-click a link for **Open link** and **Copy link address**
 - Images: fitted to the pane, and never enlarged past their real size by fitting. When zoomed in, drag to pan
 - Animated GIF and WebP images play
@@ -517,7 +517,7 @@ Fernanda comes with nine:
 |---|---|---|
 | Cuttlefish | Purple-black ink on white paper | Window and editor |
 | Lapis | Beige and gold on deep blue | Window and editor |
-| Papyrus | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
+| Limestone | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
 | Pocket | An early handheld game's screen, grey-green | Window and editor |
 | Pocket (Alt) | The same, bright green | Window and editor |
 | Pocket Shell | The handheld's grey plastic, to go around either | Window |
@@ -683,7 +683,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **A system language with no dictionary is shown as not installed.** Like Obsidian, a vault's spelling starts in the system's language. Where there's no dictionary for it, Obsidian shows it as chosen and checks nothing; Fernanda lists it as not installed, and checks it once its dictionary is put in the dictionaries folder
 - **TIFF images** are supported. SVG and AVIF are not
 - **Images zoom**, like PDFs
-- **PDFs follow dark mode** unless the vault turns it off. Obsidian's PDF view has "Adapt to theme" in its display options, off until turned on, which makes them plain dark whatever the theme. Fernanda uses the theme's own colors, a light custom theme's too, unless the vault turns that off. Fernanda flips pictures' lightness with the rest of the page; Obsidian leaves pictures as they are
+- **PDFs follow dark mode** unless the vault turns it off. Obsidian's PDF view has "Adapt to theme" in its display options, off until turned on, which makes them plain dark whatever the theme. Fernanda can use a custom theme's own colors instead, light or dark. Fernanda flips pictures' lightness with the rest of the page; Obsidian leaves pictures as they are
 - **File and folder icons** in the file tree
 - **Clicking off the file tree's rows clears its selection.** Obsidian keeps a selection until another entry is clicked
 - **Manage Vaults can list vaults by name.** Obsidian's vault list is always most recently used first

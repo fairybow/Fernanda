@@ -65,6 +65,10 @@ using namespace Qt::StringLiterals;
 class AppConfig
 {
 public:
+    // Whether Fernanda checks for a newer version on its own, where neither the
+    // user nor the installer has said (checksForUpdates)
+    static constexpr bool DEFAULT_CHECKS_FOR_UPDATES = true;
+
     AppConfig() = default;
 
     // The Common Vault: one of the known vaults, whose files every window
@@ -436,8 +440,8 @@ private:
 
     // Written only when it differs from the install's default. An unwritten
     // value follows that default, including one a later install changes
-    bool checksForUpdates_ = true;
-    bool installChecksForUpdates_ = true;
+    bool checksForUpdates_ = DEFAULT_CHECKS_FOR_UPDATES;
+    bool installChecksForUpdates_ = DEFAULT_CHECKS_FOR_UPDATES;
     QString dismissedUpdate_{};
     QString betaAlertMutedFor_{};
     QString language_{};
@@ -537,13 +541,16 @@ private:
     // The Windows installer's "Check for updates automatically" box, for
     // everyone who uses this install. The installer (WindowsInstaller.iss)
     // records it beside the executable, in install.ini, only when unchecked.
-    // No file or no key, as on macOS, Linux, and a build run in place, is on
+    // No file or no key, as on macOS, Linux, and a build run in place, is the
+    // default
     static bool readInstallChecksForUpdates_()
     {
         auto path = Coco::Path::AppDir("install.ini");
         QSettings ini(path.toQString(), QSettings::IniFormat);
 
-        return ini.value(u"Updates/CheckAutomatically"_s, true).toBool();
+        return ini
+            .value(u"Updates/CheckAutomatically"_s, DEFAULT_CHECKS_FOR_UPDATES)
+            .toBool();
     }
 
     // Only overwrite the target when the key is present and non-empty, so a

@@ -20,6 +20,9 @@
 #include <QColor>
 #include <QPalette>
 
+// Values tuned in code, and constants shared by more than one class, for the
+// parts in ui/. Not settings: a setting's default is with the setting, a
+// vault's in VaultConfig and the app's in AppConfig
 namespace Fernanda::Ui {
 
 // TODO: Layout spacing (e.g., V_LAYOUT_SPACING_1 = 12)

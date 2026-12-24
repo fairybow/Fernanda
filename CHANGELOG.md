@@ -35,7 +35,7 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 - The Spanish translation is an unreviewed draft
 - On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
 - On macOS and Linux, a window's title bar isn't matched to its theme
-- In a strongly colored dark theme, such as Snooze, colored text in a PDF can be hard to read. Turn off **Use theme colors in PDFs** in **Settings → Appearance** to see it in white on dark grey
+- With **Use theme colors in PDFs** on, colored text in a PDF can be hard to read in a strongly colored dark theme, such as Snooze
 - File paths, and web addresses without `http://`, `https://`, or `www.`, are spellchecked piece by piece, so parts like "github" and "com" are marked
 - Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Pop-out windows can reopen behind their vault window
@@ -137,7 +137,7 @@ git push origin v0.0.0-beta.0
 **Nine custom themes.** Choose **Custom**, then pick one from the list beside it.
 
 - **Cuttlefish** is purple-black ink on white paper
-- **Lapis** is beige and gold on deep blue, and **Papyrus** is its light counterpart, deep blue and brown on beige
+- **Lapis** is beige and gold on deep blue, and **Limestone** is its light counterpart, deep blue and brown on beige
 - **Pocket** and **Pocket (Alt)** are an early handheld game's screen, in grey-green and bright green
 - **Snooze** and **Snooze (Alt)** are an alarm clock's display, in amber and red
 - **Pocket Shell** and **Snooze Shell** are for the window only: the handheld's grey plastic and the clock's wooden case, to go around their screens
@@ -150,7 +150,7 @@ git push origin v0.0.0-beta.0
 - Each follows its theme, or your system's accent if the theme has none, until you choose one. The arrow beside the color goes back to the theme's
 - Accents and selected text no longer fade when another window is in front
 
-**PDFs follow the editor's theme.** PDF pages are now recolored when the editor's theme is dark, whatever your system is set to, and take on a custom theme's own colors, light or dark. In **Settings → Appearance**, **PDFs follow dark mode** still leaves them as they are in a dark theme when it's off, and **Use theme colors in PDFs**, which is new, switches between the theme's colors and the regular dark ones.
+**PDFs follow the editor's theme.** PDF pages are now recolored when the editor's theme is dark, whatever your system is set to. **PDFs follow dark mode**, in **Settings → Appearance**, still turns this off. A new switch under it, **Use theme colors in PDFs**, shows them in a custom theme's own colors, light or dark. It's off to begin with, and a dark theme needs both switches on.
 
 **Easier to see.** The pin, close, and new tab buttons are larger, and pins are in the accent color. Switches that are off are easier to make out in dark mode.
 

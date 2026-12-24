@@ -1140,8 +1140,8 @@
         <translation type="unfinished">Usar los colores del tema en los PDF</translation>
     </message>
     <message>
-        <source>Show PDF pages in the editor theme&apos;s colors, a light custom theme&apos;s included. When off, dark pages are white on dark grey, and light ones are left as they are.</source>
-        <translation type="unfinished">Mostrar las páginas de los PDF en los colores del tema del editor, también con un tema personalizado claro. Si se desactiva, las páginas oscuras se ven en blanco sobre gris oscuro, y las claras se dejan como están.</translation>
+        <source>Show PDF pages in a custom editor theme&apos;s colors. With a dark theme, this needs &quot;PDFs follow dark mode&quot; to be on too.</source>
+        <translation type="unfinished">Mostrar las páginas de los PDF en los colores de un tema personalizado del editor. Con un tema oscuro, también tiene que estar activado &quot;Los PDF siguen el modo oscuro&quot;.</translation>
     </message>
     <message>
         <source>Italic</source>

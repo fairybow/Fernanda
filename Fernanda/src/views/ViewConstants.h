@@ -20,12 +20,12 @@
 #include <QPalette>
 #include <QtTypes>
 
+// Values tuned in code, and constants shared by more than one class, for the
+// parts in views/: the text editor (TextEditor), its selection handles
+// (SelectionHandles), the zoom control (ZoomControl), and the PDF page view
+// (PdfPageView), among others. Not settings: a setting's default is with the
+// setting, a vault's in VaultConfig and the app's in AppConfig
 namespace Fernanda {
-
-// Values tuned by hand for the parts the views are built from: the text editor
-// (TextEditor), its selection handles (SelectionHandles), the zoom control
-// (ZoomControl), and the PDF page view (PdfPageView). The views' counterpart of
-// ui/UiConstants.h
 
 // The floating zoom overlay on scaled document views (ZoomControl), bottom-
 // right over the content. ICON_COLOR tints the - and + glyphs and

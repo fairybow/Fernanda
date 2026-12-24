@@ -17,6 +17,9 @@
 
 #include <QtTypes>
 
+// Values tuned in code, and constants shared by more than one class, for the
+// parts in core/. Not settings: a setting's default is with the setting, a
+// vault's in VaultConfig and the app's in AppConfig
 namespace Fernanda {
 
 inline constexpr auto WORKSPACE_FILE_NAME = "workspace.json";
