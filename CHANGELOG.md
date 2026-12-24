@@ -36,7 +36,7 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 - On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
 - On macOS and Linux, a window's title bar isn't matched to its theme
 - In a strongly colored dark theme, such as Snooze, colored text in a PDF can be hard to read. Turn off **PDFs follow dark mode** in **Settings → Appearance** to see the page as it is
-- Web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked. With **Style Markdown** on, a Markdown file's links, web addresses, and code aren't checked
+- File paths, and web addresses without `http://`, `https://`, or `www.`, are spellchecked piece by piece, so parts like "github" and "com" are marked
 - Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Pop-out windows can reopen behind their vault window
 - Closing all windows at once from the Windows taskbar reopens only one vault on the next launch
@@ -152,6 +152,13 @@ git push origin v0.0.0-beta.0
 **PDFs follow the editor's theme.** PDF pages are now recolored when the editor's theme is dark, whatever your system is set to, and take on a dark custom theme's own colors. **PDFs follow dark mode**, in **Settings → Appearance**, still turns this off.
 
 **Easier to see.** The pin, close, and new tab buttons are larger, and pins are in the accent color. Switches that are off are easier to make out in dark mode.
+
+**Web addresses aren't spellchecked** in plain text and Fountain files, or in Markdown with styling off, as they already weren't in styled Markdown. An address starts with `http://`, `https://`, or `www.`
+
+**Smaller fixes.**
+
+- The beta warning, and the message about rescue copies from the last time Fernanda closed, open in the middle of the screen, and Fernanda's other windows wait until you close them. Before, they could open off to one side of a maximized window
+- Right-click menus in text boxes have no icons, like Fernanda's other menus
 
 See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) and [Custom themes](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#custom-themes) for the details.
 

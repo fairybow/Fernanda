@@ -257,7 +257,7 @@ Plain text. Markdown files and Fountain screenplays are styled as you write, wit
 - List markers (`-`, `*`, `+`, `1.`) are bold and in the accent color, and task boxes (`[ ]`, `[x]`) in the link color. A nested item's are styled after any indent, by tabs or spaces, as are quote marks. Rules (`***`, `---`) are faded
 - A link or image's brackets and text are in the link color, and its address, in `(...)`, is the link color faded. A web address in `<...>`, brackets included, or bare (`https://…`, `www.…`) is in the link color too
 - Emphasis follows CommonMark's rules: `snake_case` stays as typed, as do stars with spaces on both sides
-- Spelling isn't checked in code, in a link's address, or in a bare web address
+- Spelling isn't checked in code or in a link's address
 - **Settings → Editor → Style Markdown** turns styling off for the vault, leaving Markdown files plain. **Large headings** and **Accent color** turn off the larger sizes and the color; with the color off, the marks are the text's color, faded, and list markers and task boxes are faded like them. **Markup opacity** sets how strongly the marks show, 40% unless changed, for Markdown and Fountain alike
 - Markdown files are shown in their own font (see [Editor](#editor)), styled or not
 - **Convert to Markdown** and **Convert to plain text**, in a file tree's right-click menu, change a file between `.txt` and `.md` (a `.markdown` file becomes `.txt`). The text is untouched, open tabs stay open and restyle, and undo is kept. A conversion is refused if a file of the new name is already there
@@ -320,7 +320,8 @@ Misspelled words are underlined with a red wave as you write. Spelling is checke
 - A word added in lowercase is also accepted capitalized and in capitals. One added with capitals is accepted as written and in capitals only
 - An added or ignored word is accepted as a possessive too, and as a part of a hyphenated word: with "Pangloss" added, so are "Pangloss's" and "Pangloss-like"
 - "don't" and "well-known" are each checked as one word. A hyphenated word is accepted when each of its parts is
-- Words with a digit in them aren't checked, and neither is Chinese or Japanese text. In styled Markdown, words in code and in a link's address aren't checked either
+- Words with a digit in them aren't checked, and neither is Chinese or Japanese text
+- A web address isn't checked, in any file: one that starts with `http://`, `https://`, or `www.`. One without, like `github.com`, and a file path are checked piece by piece. In styled Markdown, words in code and in a link's address aren't checked either
 - A vault's dictionary is `.fernanda/dictionary.txt`, one word per line, and can be edited by hand. A hand edit takes effect when the vault is next opened, or when a word is next added from the menu
 - Checking can be turned off, and the language chosen, per vault in Settings
 - Until a language is chosen, a vault checks your system's language. English anywhere but the United States (the United Kingdom, Singapore, Australia, India, Canada, and so on) is British English. Another language whose dictionary isn't in the dictionaries folder is listed as not installed, and nothing is checked until its dictionary is added; it is then used without choosing it. Such a vault follows the computer it's opened on, so the same vault can check British English on one computer and US English on another. Choosing a language keeps it in the vault; to keep the one already shown, choose another and then switch back
@@ -491,7 +492,7 @@ Each theme is one of four choices, shown as circles:
 
 An accent color marks what's on, chosen, or a link:
 
-- The **window's**: a dialog's default button, switches, checked boxes, sliders, a focused text field, the bar beside a selected row, pins, the focus timer's ring, and the update notice
+- The **window's**: a dialog's default button, switches, checked boxes, sliders, a focused text field, the bar beside a selected row, pins, the focus timer's ring, the update notice, and the highlight where a dragged tab or file will land
 - The **editor's**: headings, links, and the other styling of Markdown and Fountain, selected text, search matches, selection handles, and the current tab's pin
 
 Each accent is the first of these there is:
@@ -519,7 +520,7 @@ Fernanda comes with eight:
 | Snooze (Alt) | The same, red | Window and editor |
 | Snooze Shell | The clock's wooden case, to go around either | Window |
 
-To add your own, put a theme file in `Documents/Fernanda/.themes`. **Show folder**, in Settings → Appearance, opens the folder, and makes it the first time. Its themes are offered in every vault.
+To add your own, put a theme file in `Documents/Fernanda/.themes`. **Show folder**, in Settings → Appearance, opens the folder, and makes it the first time. If you make the folder yourself while Fernanda is open, click **Show folder** once so Fernanda reads it. Its themes are offered in every vault.
 
 A theme is a `.json` file, and the file's name is the theme's name:
 
@@ -543,14 +544,15 @@ It can have a `window` section, an `editor` section, or both, and is offered for
 | Color | In | Is | Left out |
 |---|---|---|---|
 | `background` | Both | What's behind everything | The section isn't used |
-| `text` | Both | Text and icons | The section isn't used |
-| `mutedText` | Both | Quieter text, such as descriptions, folder names, and other tabs' titles | Between the background and the text |
+| `text` | Both | Text, and a few icons, such as a tab's close button | The section isn't used |
+| `mutedText` | Both | Quieter text, such as descriptions and folder names, and most icons | Between the background and the text |
 | `accent` | Both | That part's accent color | The system's accent |
 | `fields` | `window` | Boxes to type in, menus, and drop-down lists | Close to the background |
 | `selection` | `editor` | The band behind selected text, and, fainter, behind search matches | The editor's accent, faded |
 | `selectedText` | `editor` | Selected text. Used only with `selection` | The same as `text` |
 | `lineHighlight` | `editor` | The current line highlight | Close to the background |
 
+- The titles of tabs that aren't the current one are the window's `text`, faded
 - Colors are written `#rrggbb`. One written any other way is ignored, as if it were left out
 - A theme that sets `selection` keeps it whatever accent you choose
 - A change to a theme file shows as soon as it's saved. If a save leaves neither section usable, the theme keeps the colors it had until the file is fixed

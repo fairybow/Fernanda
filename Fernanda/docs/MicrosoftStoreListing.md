@@ -45,19 +45,15 @@ Update per release. Summarize CHANGELOG entry.
 Last uploaded version: 0.32.0-beta.0
 
 ```
-OLD:
+New: Themes. The window and the editor each have one, chosen separately for each vault: follow your system, stay light, stay dark, or pick a custom theme.
 
-New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and links show their formatting in place, with the marks left in view, faded. Ctrl+click a link to follow it.
+New: Eight custom themes, from ink on paper (Cuttlefish) and gold on deep blue (Lapis) to an early handheld game's screen (Pocket) and an alarm clock's display (Snooze).
 
-New: Fountain screenplays, styled the same way: scene headings, character cues, transitions, and more.
+New: Make your own theme. It's a short file of colors, and your changes show as soon as you save it.
 
-New: Markdown and Fountain have fonts of their own, Lato and Courier Prime by default, set in Settings > Appearance.
+New: Accent colors for the window and the editor. Each follows its theme until you choose one.
 
-New: PDFs are recolored in dark mode, with light text on a dark page. Switch it off per vault in Settings > Appearance.
-
-New: Click a link in a PDF to follow it. Web addresses open in your browser.
-
-Markdown can be the type for new files, in Settings > Editor. Convert a file between plain text and Markdown from the file tree's right-click menu. Ctrl+wheel over the text changes the font size. In a PDF, it zooms toward the pointer, and pages no longer flash white while resizing.
+PDFs now follow the editor's theme, and take on a dark custom theme's colors. Web addresses are no longer spellchecked in any file. The pin, close, and new tab buttons are larger and easier to see.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
@@ -74,13 +70,13 @@ Tabs, split panes, and pop-out windows, with one file open in as many as you lik
 A Common Vault shared by every project, for templates, notes, and reference material
 A file tree and Go to File, with drag-and-drop moves and delete to the Recycle Bin
 Markdown and Fountain screenplays styled as you write, with their marks left in view and the file saved exactly as typed
-Find and replace, with match case and whole word
-Spellcheck as you write, with a dictionary of your own words for each vault
+Find and replace, and spellcheck as you write, with a dictionary of your own words for each vault
 Files changed by other programs, Git, or a sync service reload in place, as one undo step
 Git built in: see what changed, commit, branch, and sync, using the Git on your computer
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
-PDFs and images open beside your text, with PDFs recolored in dark mode
+PDFs and images open beside your text, with PDFs recolored to match a dark theme
+Themes and accent colors for the window and the editor, chosen separately, with eight custom themes and a simple way to make your own
 A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
 Zipped snapshots of each vault every 15 minutes, and backups whenever you ask

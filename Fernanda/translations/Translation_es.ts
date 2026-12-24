@@ -283,11 +283,11 @@
     <name>Fernanda::Ui::AccentColorPicker</name>
     <message>
         <source>Use the theme&apos;s accent color</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Usar el color de énfasis del tema</translation>
     </message>
     <message>
         <source>Choose a color</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Elegir un color</translation>
     </message>
     <message>
         <source>Accent color</source>
@@ -533,14 +533,6 @@
 </context>
 <context>
     <name>Fernanda::Ui::GitDiffView</name>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Copiar</translation>
-    </message>
-    <message>
-        <source>Select All</source>
-        <translation type="unfinished">Seleccionar todo</translation>
-    </message>
     <message>
         <source>No newline at end of file</source>
         <translation type="unfinished">Sin salto de línea al final del archivo</translation>
@@ -1021,31 +1013,31 @@
     <name>Fernanda::Ui::SettingsAppearancePage</name>
     <message>
         <source>Color</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Color</translation>
     </message>
     <message>
         <source>Window theme</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tema de la ventana</translation>
     </message>
     <message>
         <source>Window accent</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Color de énfasis de la ventana</translation>
     </message>
     <message>
         <source>The color of buttons, switches, and pins. Follows the theme until you choose one.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">El color de los botones, los interruptores y las chinchetas. Sigue al tema hasta que elijas uno.</translation>
     </message>
     <message>
         <source>Editor theme</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tema del editor</translation>
     </message>
     <message>
         <source>Editor accent</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Color de énfasis del editor</translation>
     </message>
     <message>
         <source>The color of headings, links, and selected text. Follows the theme until you choose one.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">El color de los encabezados, los enlaces y el texto seleccionado. Sigue al tema hasta que elijas uno.</translation>
     </message>
     <message>
         <source>Show folder</source>
@@ -1053,27 +1045,27 @@
     </message>
     <message>
         <source>Themes folder</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Carpeta de temas</translation>
     </message>
     <message>
         <source>Your own custom themes, for every vault, in %1. Changes show as soon as a file is saved.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Tus propios temas personalizados, para todas las bóvedas, en %1. Los cambios se ven en cuanto se guarda un archivo.</translation>
     </message>
     <message>
         <source>System</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Sistema</translation>
     </message>
     <message>
         <source>Light</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Claro</translation>
     </message>
     <message>
         <source>Dark</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Oscuro</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Personalizado</translation>
     </message>
     <message>
         <source>Font</source>
@@ -1141,11 +1133,7 @@
     </message>
     <message>
         <source>When the editor is dark, show PDF pages with light text on a dark page. Pictures are recolored too.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>In dark mode, show PDF pages with light text on a dark page. Pictures are recolored too.</source>
-        <translation type="obsolete">En modo oscuro, mostrar las páginas de los PDF con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
+        <translation type="unfinished">Cuando el editor es oscuro, mostrar las páginas de los PDF con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
     </message>
     <message>
         <source>Italic</source>
@@ -1824,23 +1812,23 @@
     <name>Fernanda::Ui::ThemePicker</name>
     <message>
         <source>System</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Sistema</translation>
     </message>
     <message>
         <source>Light</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Claro</translation>
     </message>
     <message>
         <source>Dark</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Oscuro</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Personalizado</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1 (no instalado)</translation>
     </message>
 </context>
 <context>
@@ -2252,19 +2240,24 @@ Puedes mantener la ventana abierta y cerrarla de nuevo cuando se resuelva el pro
         <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with �.
 
 To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with  .
-
-To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
-        <translation type="obsolete">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por  .
+        <translation type="unfinished">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por �.
 
 Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8 en otro programa primero.</translation>
     </message>
     <message>
         <source>Open Anyway</source>
         <translation type="unfinished">Abrir de todos modos</translation>
+    </message>
+</context>
+<context>
+    <name>ReadOnlyTextMenu</name>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copiar</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished">Seleccionar todo</translation>
     </message>
 </context>
 <context>
