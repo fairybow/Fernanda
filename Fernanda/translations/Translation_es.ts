@@ -280,6 +280,21 @@
     </message>
 </context>
 <context>
+    <name>Fernanda::Ui::AccentColorPicker</name>
+    <message>
+        <source>Use the theme&apos;s accent color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation type="unfinished">Color de énfasis</translation>
+    </message>
+</context>
+<context>
     <name>Fernanda::Ui::BaseWindow</name>
     <message>
         <source>Undo</source>
@@ -1005,6 +1020,62 @@
 <context>
     <name>Fernanda::Ui::SettingsAppearancePage</name>
     <message>
+        <source>Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Window theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Window accent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The color of buttons, switches, and pins. Follows the theme until you choose one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor accent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The color of headings, links, and selected text. Follows the theme until you choose one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished">Mostrar carpeta</translation>
+    </message>
+    <message>
+        <source>Themes folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own custom themes, for every vault, in %1. Changes show as soon as a file is saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Font</source>
         <translation type="unfinished">Fuente</translation>
     </message>
@@ -1069,8 +1140,12 @@
         <translation type="unfinished">Los PDF siguen el modo oscuro</translation>
     </message>
     <message>
+        <source>When the editor is dark, show PDF pages with light text on a dark page. Pictures are recolored too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In dark mode, show PDF pages with light text on a dark page. Pictures are recolored too.</source>
-        <translation type="unfinished">En modo oscuro, mostrar las páginas de los PDF con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
+        <translation type="obsolete">En modo oscuro, mostrar las páginas de los PDF con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
     </message>
     <message>
         <source>Italic</source>
@@ -1746,6 +1821,29 @@
     </message>
 </context>
 <context>
+    <name>Fernanda::Ui::ThemePicker</name>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (not installed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Fernanda::Ui::UpdateNotice</name>
     <message>
         <source>Fernanda %1 is available</source>
@@ -2151,10 +2249,16 @@ Puedes mantener la ventana abierta y cerrarla de nuevo cuando se resuelva el pro
         <translation type="unfinished">&quot;%1&quot; no es UTF-8 válido. Probablemente se guardó con una codificación más antigua, como Windows-1252.</translation>
     </message>
     <message>
+        <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with �.
+
+To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with  .
 
 To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
-        <translation type="unfinished">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por  .
+        <translation type="obsolete">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por  .
 
 Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8 en otro programa primero.</translation>
     </message>
