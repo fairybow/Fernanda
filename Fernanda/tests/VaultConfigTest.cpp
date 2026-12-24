@@ -288,6 +288,23 @@ private slots:
         QVERIFY(!loaded.pdfFollowsDarkMode());
     }
 
+    void pdfsUseThemeColorsUntilSwitchedOff()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QVERIFY(config.pdfUsesThemeColors());
+        QVERIFY(!config.setPdfUsesThemeColors(true));
+        QVERIFY(config.setPdfUsesThemeColors(false));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QVERIFY(!loaded.pdfUsesThemeColors());
+        QVERIFY(loaded.pdfFollowsDarkMode());
+    }
+
     void theMenuBarIsHiddenUntilSwitchedOn()
     {
         VaultConfig config{};

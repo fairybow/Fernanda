@@ -31,6 +31,7 @@
 #include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultConfig.h"
 #include "models/PdfFileModel.h"
 #include "views/AbstractFileView.h"
@@ -54,7 +55,7 @@ namespace Fernanda {
 // still; the other zooms hold the middle of the view, as the zoom pill sits
 // over it, as in ImageFileView.
 //
-// Whether pages follow a dark palette is the vault's setting (applyConfig).
+// Whether pages follow the editor's theme is the vault's setting (applyConfig).
 //
 // Zoom and scroll persist in the tab's state. Zoom applies at once; the scroll
 // needs layout, so it applies one tick past the first show, as in
@@ -94,10 +95,17 @@ public:
         applyZoom_(viewCenter_());
     }
 
-    // Whether pages are recolored in a dark palette
+    // Which pages are recolored. A light page is only in a custom theme's
+    // colors: the system's light mode and the Light theme leave a PDF as it is
     void applyConfig(const VaultConfig& config) override
     {
-        pageView_->setRecolorsInDark(config.pdfFollowsDarkMode());
+        auto theme_colors = config.pdfUsesThemeColors();
+
+        pageView_->setRecoloring(
+            { .inDark = config.pdfFollowsDarkMode(),
+              .inLight =
+                  theme_colors && config.editorTheme() == ThemeChoice::Custom,
+              .themeColors = theme_colors });
     }
 
     // --- AbstractFileView persistence contract ------------------------

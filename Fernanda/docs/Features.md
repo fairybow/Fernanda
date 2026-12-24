@@ -334,7 +334,10 @@ Read-only views.
 
 - Zoom with Ctrl+wheel, Ctrl+= and Ctrl+-, or the control floating over the view. Ctrl+0 resets to fit. Ctrl+wheel zooms toward the pointer; the others keep the middle of the view in place. The first step out of fit starts from the size shown
 - PDFs: all pages in one scrolling view, fitted to width when first opened. Resizing the window or a pane keeps the page at the top of the view in place. A PDF changed outside Fernanda reloads where you were
-- PDFs are recolored when the editor's theme is dark: white paper becomes the theme's background, and black text becomes the theme's text color. This goes for a dark custom theme too. A light theme leaves PDFs as they are. Other colors keep their hue with their lightness flipped, so red stays red and dark blue becomes light blue. Pictures are flipped too. **Settings → Appearance → PDFs follow dark mode** turns this off for the vault
+- PDFs are recolored to match the editor's theme when it's dark, or is a custom theme, light or dark: white paper becomes the theme's background, and black text the theme's text color. The Light theme, and the system's light mode, leave PDFs as they are. Other colors keep their hue. In a dark theme their lightness is flipped, so red stays red and dark blue becomes light blue. Pictures are recolored with the rest of the page
+- Two switches in **Settings → Appearance** change this for the vault:
+  - **PDFs follow dark mode**, when off, leaves PDFs as they are in any dark theme
+  - **Use theme colors in PDFs**, when off, shows dark pages in white on dark grey, whatever the theme, and leaves PDFs as they are in a light custom theme. Colored text can be hard to read in a strongly colored dark theme, such as Snooze, and this makes it clearer
 - PDF links: click a link to follow it. A web address (`http`, `https`, or `mailto`) opens in the system's browser; other schemes go nowhere. A link to another place in the PDF scrolls there. The pointer is a hand over a link that goes somewhere, and a link shows its address when the pointer rests on it. Right-click a link for **Open link** and **Copy link address**
 - Images: fitted to the pane, and never enlarged past their real size by fitting. When zoomed in, drag to pan
 - Animated GIF and WebP images play
@@ -567,7 +570,7 @@ Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and a
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
 - **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), markup opacity, new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
-- **Appearance**: window theme and accent, editor theme and accent, the themes folder (see [Themes and accent colors](#themes-and-accent-colors)), text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS), PDFs follow dark mode
+- **Appearance**: window theme and accent, editor theme and accent, the themes folder (see [Themes and accent colors](#themes-and-accent-colors)), text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS), PDFs follow dark mode, use theme colors in PDFs
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
 - **Git**: whether the Git page shows in the sidebar, for a vault in a repository
@@ -613,7 +616,7 @@ Fernanda's menus, settings, and messages are in English and Spanish.
 |---|---|---|
 | `.fernanda/settings.json` | Editor, spelling, status bar, focus timer, Git, and snapshot settings | Yes |
 | `.fernanda/dictionary.txt` | Words added to the vault's dictionary | Yes |
-| `.fernanda/appearance.json` | Themes and accent colors, font settings, whether tabs show their title bar, whether the menu bar shows, and whether PDFs follow dark mode | Yes |
+| `.fernanda/appearance.json` | Themes and accent colors, font settings, whether tabs show their title bar, whether the menu bar shows, whether PDFs follow dark mode, and whether they use the theme's colors | Yes |
 | `.fernanda/workspace.json` | Window, pane, and tab layout | No, it is specific to one machine |
 | `.fernanda/history/` | Writing history, one file per computer | Yes |
 | `.fernanda/.gitignore` | Ignores `workspace.json` | Yes |
@@ -679,7 +682,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **A system language with no dictionary is shown as not installed.** Like Obsidian, a vault's spelling starts in the system's language. Where there's no dictionary for it, Obsidian shows it as chosen and checks nothing; Fernanda lists it as not installed, and checks it once its dictionary is put in the dictionaries folder
 - **TIFF images** are supported. SVG and AVIF are not
 - **Images zoom**, like PDFs
-- **PDFs follow dark mode** unless the vault turns it off. Obsidian's PDF view has "Adapt to theme" in its display options, off until turned on. Fernanda flips pictures' lightness with the rest of the page; Obsidian leaves pictures as they are
+- **PDFs follow dark mode** unless the vault turns it off. Obsidian's PDF view has "Adapt to theme" in its display options, off until turned on, which makes them plain dark whatever the theme. Fernanda uses the theme's own colors, a light custom theme's too, unless the vault turns that off. Fernanda flips pictures' lightness with the rest of the page; Obsidian leaves pictures as they are
 - **File and folder icons** in the file tree
 - **Clicking off the file tree's rows clears its selection.** Obsidian keeps a selection until another entry is clicked
 - **Manage Vaults can list vaults by name.** Obsidian's vault list is always most recently used first

@@ -22,14 +22,14 @@
 #include <QRgb>
 #include <QtMinMax>
 
-// A rendered PDF page in a dark palette's colors (PdfPageView). Free
+// A rendered PDF page in other colors, dark or light (PdfPageView). Free
 // functions, tested without a view.
 //
-// Each pixel's lightness is flipped onto the line from ink (where black was)
-// to paper (where white was), and its color kept as its offset from grey: so
-// black text becomes the palette's text color, white paper its page color, and
-// red ink stays red, light where it was dark. A picture's lightness flips too;
-// nothing in a rendered page says which pixels were a picture
+// Each pixel's lightness is moved onto the line from ink (where black was) to
+// paper (where white was), and its color kept as its offset from grey: so black
+// text becomes the ink color, white the paper's, and red stays red. On a dark
+// paper that flips lightness, so what was dark is light. A picture is recolored
+// too; nothing in a rendered page says which pixels were a picture
 namespace Fernanda::PdfRecolor {
 
 namespace Internal {

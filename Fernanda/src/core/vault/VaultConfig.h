@@ -120,6 +120,10 @@ public:
     // On; Obsidian's "Adapt to theme" is off until switched on
     static constexpr bool DEFAULT_PDF_FOLLOWS_DARK_MODE = true;
 
+    // Whether those are the editor theme's colors, and a light custom theme's
+    // are used too. Obsidian's are always plain
+    static constexpr bool DEFAULT_PDF_USES_THEME_COLORS = true;
+
     // The status bar. The word counter is on, showing what Obsidian's shows
     // (words and characters) plus selection counts; the cursor position is
     // off, as Obsidian has none, and shows both parts once switched on
@@ -350,6 +354,11 @@ public:
     [[nodiscard]] bool pdfFollowsDarkMode() const
     {
         return pdfFollowsDarkMode_.value_or(DEFAULT_PDF_FOLLOWS_DARK_MODE);
+    }
+
+    [[nodiscard]] bool pdfUsesThemeColors() const
+    {
+        return pdfUsesThemeColors_.value_or(DEFAULT_PDF_USES_THEME_COLORS);
     }
 
     [[nodiscard]] bool wordCounterEnabled() const
@@ -662,6 +671,11 @@ public:
         return setBool_(pdfFollowsDarkMode_, pdfFollowsDarkMode(), follows);
     }
 
+    [[nodiscard]] bool setPdfUsesThemeColors(bool uses)
+    {
+        return setBool_(pdfUsesThemeColors_, pdfUsesThemeColors(), uses);
+    }
+
     [[nodiscard]] bool setWordCounterEnabled(bool enabled)
     {
         return setBool_(wordCounterEnabled_, wordCounterEnabled(), enabled);
@@ -972,6 +986,7 @@ public:
         readBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         readBool_(appearance, MENU_BAR_KEY_, menuBar_);
         readBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
+        readBool_(appearance, PDF_USES_THEME_COLORS_KEY_, pdfUsesThemeColors_);
 
         auto settings = JsonIo::read(settingsPath_(vaultRoot));
 
@@ -1144,6 +1159,7 @@ public:
         writeBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         writeBool_(appearance, MENU_BAR_KEY_, menuBar_);
         writeBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
+        writeBool_(appearance, PDF_USES_THEME_COLORS_KEY_, pdfUsesThemeColors_);
 
         QJsonObject settings{};
 
@@ -1263,6 +1279,8 @@ private:
     static inline const QString MENU_BAR_KEY_ = u"showMenuBar"_s;
     static inline const QString PDF_FOLLOWS_DARK_MODE_KEY_ =
         u"pdfFollowsDarkMode"_s;
+    static inline const QString PDF_USES_THEME_COLORS_KEY_ =
+        u"pdfUsesThemeColors"_s;
 
     // settings.json. The bare item name is the item's own switch; its parts
     // carry the name as a prefix
@@ -1336,6 +1354,7 @@ private:
     std::optional<bool> tabHeader_{};
     std::optional<bool> menuBar_{};
     std::optional<bool> pdfFollowsDarkMode_{};
+    std::optional<bool> pdfUsesThemeColors_{};
 
     std::optional<bool> wordCounterEnabled_{};
     std::optional<bool> wordCounterWords_{};

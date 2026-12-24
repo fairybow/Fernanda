@@ -266,6 +266,7 @@ private slots:
         dark.setColor(QPalette::Base, QColor(30, 30, 30));
         dark.setColor(QPalette::Text, QColor(230, 230, 230));
         view->setPalette(dark);
+        view->applyConfig(Fernanda::VaultConfig{});
 
         showAndSettle_(view);
         view->zoomIn();

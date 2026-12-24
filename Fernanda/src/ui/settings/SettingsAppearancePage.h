@@ -68,7 +68,9 @@ namespace Fernanda::Ui {
 // follows the vault's config (see SettingsPage). Obsidian has no such switch
 // (its menu bar comes with its window frame style), and macOS has none because
 // the system owns the menu bar there. Last, whether PDFs follow dark mode,
-// which Obsidian keeps in its PDF view's own options ("Adapt to theme")
+// which Obsidian keeps in its PDF view's own options ("Adapt to theme"), and
+// whether they use the theme's colors, which Obsidian has no setting for. The
+// two are apart: with the first off, a light custom theme's are still used
 class SettingsAppearancePage : public SettingsPage
 {
     Q_OBJECT
@@ -414,17 +416,19 @@ private:
         });
 #endif
 
-        auto* pdf = new ToggleSwitch(content());
-        pdf->setChecked(config.pdfFollowsDarkMode());
-        connect(pdf, &QAbstractButton::toggled, this, [this](bool checked) {
-            vault()->setConfig(&VaultConfig::setPdfFollowsDarkMode, checked);
-        });
-        addRow(
+        addSwitch(
             tr("PDFs follow dark mode"),
             tr("When the editor is dark, show PDF pages with light text on a "
-               "dark page. "
-               "Pictures are recolored too."),
-            pdf);
+               "dark page. Pictures are recolored too."),
+            config.pdfFollowsDarkMode(),
+            &VaultConfig::setPdfFollowsDarkMode);
+        addSwitch(
+            tr("Use theme colors in PDFs"),
+            tr("Show PDF pages in the editor theme's colors, a light custom "
+               "theme's included. When off, dark pages are white on dark grey, "
+               "and light ones are left as they are."),
+            config.pdfUsesThemeColors(),
+            &VaultConfig::setPdfUsesThemeColors);
     }
 };
 

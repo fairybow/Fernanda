@@ -7,7 +7,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 - [x] Accent color, defaulting to the system's, on switches, important buttons, and pins. Built as one for the window and one for the editor (see "Themes and accent colors" in [Features.md](Features.md))
 - [x] Ability to set window and editor to system, dark, light, or custom, separately. **Settings → Appearance**
-- [x] Re: the above: how to choose when to use PDF dark mode? By the editor's theme: a PDF is recolored when the page it's on is dark, a custom theme's included, in that theme's colors
+- [x] Re: the above: how to choose when to use PDF dark mode? By the editor's theme: a PDF is recolored when the page it's on is dark, a custom theme's included, in that theme's colors. A light custom theme's are used too, and **Use theme colors in PDFs** switches to the regular dark ones
 - [ ] Maybe: A global settings window which can be used to overwrite all vaults' settings? Or simply supplant them without overwriting? (See "Settings for every vault at once" in [Future.md](Future.md))
 - [ ] Go through Fernanda's code for functions general enough to belong in Coco, such as the color ones in `ui/widgets/Colors.h` and `ui/widgets/Accent.h`
 - [ ] JP UI text

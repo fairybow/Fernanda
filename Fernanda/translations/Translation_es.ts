@@ -1136,6 +1136,14 @@
         <translation type="unfinished">Cuando el editor es oscuro, mostrar las páginas de los PDF con texto claro sobre una página oscura. Las imágenes también cambian de color.</translation>
     </message>
     <message>
+        <source>Use theme colors in PDFs</source>
+        <translation type="unfinished">Usar los colores del tema en los PDF</translation>
+    </message>
+    <message>
+        <source>Show PDF pages in the editor theme&apos;s colors, a light custom theme&apos;s included. When off, dark pages are white on dark grey, and light ones are left as they are.</source>
+        <translation type="unfinished">Mostrar las páginas de los PDF en los colores del tema del editor, también con un tema personalizado claro. Si se desactiva, las páginas oscuras se ven en blanco sobre gris oscuro, y las claras se dejan como están.</translation>
+    </message>
+    <message>
         <source>Italic</source>
         <translation type="unfinished">Cursiva</translation>
     </message>

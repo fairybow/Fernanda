@@ -53,7 +53,7 @@ New: Make your own theme. It's a short file of colors, and your changes show as 
 
 New: Accent colors for the window and the editor. Each follows its theme until you choose one.
 
-PDFs now follow the editor's theme, and take on a dark custom theme's colors. Web addresses are no longer spellchecked in any file. The pin, close, and new tab buttons are larger and easier to see.
+PDFs now follow the editor's theme, and take on a custom theme's colors. Web addresses are no longer spellchecked in any file. The pin, close, and new tab buttons are larger and easier to see.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
@@ -75,7 +75,7 @@ Files changed by other programs, Git, or a sync service reload in place, as one 
 Git built in: see what changed, commit, branch, and sync, using the Git on your computer
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
-PDFs and images open beside your text, with PDFs recolored to match a dark theme
+PDFs and images open beside your text, with PDFs recolored to match a dark or custom theme
 Themes and accent colors for the window and the editor, chosen separately, with nine custom themes and a simple way to make your own
 A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
