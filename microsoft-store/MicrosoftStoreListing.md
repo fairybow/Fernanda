@@ -47,7 +47,7 @@ Last uploaded version: 0.32.0-beta.0
 ```
 New: Themes. The window and the editor each have one, chosen separately for each vault: follow your system, stay light, stay dark, or pick a custom theme.
 
-New: Nine custom themes, from ink on paper (Cuttlefish), gold on deep blue (Lapis), and its light counterpart (Limestone) to an early handheld game's screen (Pocket) and an alarm clock's display (Snooze).
+New: Ten custom themes, from ink on paper (Cuttlefish) and gold on deep blue (Lapis), each with a counterpart (Kraken and Limestone), to an early handheld game's screen (Pocket) and an alarm clock's display (Snooze).
 
 New: Make your own theme. It's a short file of colors, and your changes show as soon as you save it.
 
@@ -76,7 +76,7 @@ Git built in: see what changed, commit, branch, and sync, using the Git on your 
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
 PDFs and images open beside your text, with PDFs recolored to match a dark theme
-Themes and accent colors for the window and the editor, chosen separately, with nine custom themes and a simple way to make your own
+Themes and accent colors for the window and the editor, chosen separately, with ten custom themes and a simple way to make your own
 A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
 Zipped snapshots of each vault every 15 minutes, and backups whenever you ask

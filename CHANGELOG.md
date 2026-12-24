@@ -134,9 +134,9 @@ git push origin v0.0.0-beta.0
 
 **Themes for the window and the editor.** **Settings → Appearance** has a **Window theme** and an **Editor theme**, chosen separately for each vault. Each can be **System** (the default, following your computer's light or dark mode), **Light**, **Dark**, or **Custom**. A dark window can hold a light page, or the other way around, and a change shows everywhere at once.
 
-**Nine custom themes.** Choose **Custom**, then pick one from the list beside it.
+**Ten custom themes.** Choose **Custom**, then pick one from the list beside it.
 
-- **Cuttlefish** is purple-black ink on white paper
+- **Cuttlefish** is purple-black ink and teal on white paper, and **Kraken** is its dark counterpart, white ink and teal on soft black
 - **Lapis** is beige and gold on deep blue, and **Limestone** is its light counterpart, deep blue and brown on beige
 - **Pocket** and **Pocket (Alt)** are an early handheld game's screen, in grey-green and bright green
 - **Snooze** and **Snooze (Alt)** are an alarm clock's display, in amber and red

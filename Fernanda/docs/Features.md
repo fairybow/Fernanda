@@ -511,11 +511,12 @@ Themes and accents show everywhere at once, pop-outs and open dialogs included.
 
 ### Custom themes
 
-Fernanda comes with nine:
+Fernanda comes with ten:
 
 | Theme | Colors | For |
 |---|---|---|
-| Cuttlefish | Purple-black ink on white paper | Window and editor |
+| Cuttlefish | Purple-black ink and teal on white paper | Window and editor |
+| Kraken | White ink and teal on soft black, the dark counterpart to Cuttlefish | Window and editor |
 | Lapis | Beige and gold on deep blue | Window and editor |
 | Limestone | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
 | Pocket | An early handheld game's screen, grey-green | Window and editor |

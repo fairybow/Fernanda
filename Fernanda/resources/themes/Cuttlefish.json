@@ -3,12 +3,12 @@
         "background": "#ebe9ec",
         "text": "#261f33",
         "fields": "#fcfbfc",
-        "accent": "#4d3b6e"
+        "accent": "#17645f"
     },
     "editor": {
         "background": "#fcfbfc",
         "text": "#261f33",
-        "accent": "#4d3b6e",
+        "accent": "#17645f",
         "lineHighlight": "#f1eff3"
     }
 }

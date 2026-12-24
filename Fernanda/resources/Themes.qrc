@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>themes/Cuttlefish.json</file>
+        <file>themes/Kraken.json</file>
         <file>themes/Lapis.json</file>
         <file>themes/Limestone.json</file>
         <file>themes/Pocket (Alt).json</file>
