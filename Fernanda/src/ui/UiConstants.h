@@ -218,6 +218,13 @@ inline constexpr int MAX_DRAG_PIXMAP_WIDTH = 220;
 // (ui/widgets/Accent.h). One role, two widgets
 inline constexpr auto DROP_OVERLAY_ROLE = QPalette::Highlight;
 
+// A divider that can be dragged (Splitter), while it's lit: under the pointer,
+// or being dragged. WIDTH is how thick it's drawn, over the widgets beside it,
+// and must be odd, to stay centered, and no more than the five pixels Qt gives
+// the handle. Unlit, it's the style's one-pixel divider
+inline constexpr int SPLITTER_LIT_WIDTH = 3;
+inline constexpr auto SPLITTER_LIT_ROLE = QPalette::Accent;
+
 // How long a collapsed folder must be hovered before it opens under a drag.
 // Fed to QTreeView::setAutoExpandDelay, whose own timer does the expanding
 inline constexpr int TREE_AUTO_EXPAND_MS = 700;

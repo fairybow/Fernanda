@@ -50,6 +50,7 @@
 #include "ui/sidebar/VaultEntryDragMime.h"
 #include "ui/tabs/TabHistory.h"
 #include "ui/tabs/TabPaneLeaf.h"
+#include "ui/widgets/Splitter.h"
 
 namespace Fernanda::Ui {
 
@@ -650,7 +651,7 @@ private:
 
     QSplitter* makeSplitter_(Qt::Orientation orientation)
     {
-        auto* splitter = new QSplitter(orientation);
+        auto* splitter = new Splitter(orientation);
 
         // A pane dragged to zero width via the handle would vanish with no way
         // back. Collapse is an explicit operation here, not a drag artifact

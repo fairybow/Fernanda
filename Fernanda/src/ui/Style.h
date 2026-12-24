@@ -69,7 +69,7 @@ using namespace Qt::StringLiterals;
 //   corners; the others are text, with a hover wash and short dividers
 //   (hidden beside a hovered tab, with STYLE_TAB_HOVER_HIDES_DIVIDERS)
 // - Splitter handles are hairline dividers (QSplitter's "tiny" mode, which
-//   keeps a wider grab area)
+//   keeps a wider grab area). Splitter draws its own while lit
 // - Scroll bars are thin, with no arrows
 // - Item-view rows get a rounded wash for hover and selection, not the accent,
 //   reaching over a tree row's chevron; a list's rows are taller, with the
@@ -134,12 +134,16 @@ public:
     // as one row or two depending on where it lands, so lines meant to match
     // come out in two thicknesses. A band a whole number of rows thick always
     // covers that many. Public so every widget that draws a line draws it
-    // this way (SettingRule)
-    static void
-    drawHairline(QPainter* painter, const QLineF& line, const QColor& color)
+    // this way (SettingRule). width is for a line meant to be thicker than one
+    // pixel (Splitter), and is rounded down the same way
+    static void drawHairline(
+        QPainter* painter,
+        const QLineF& line,
+        const QColor& color,
+        int width = 1)
     {
         auto ratio = painter->device()->devicePixelRatio();
-        auto device_pixels = qMax(1.0, std::floor(ratio));
+        auto device_pixels = qMax(1.0, std::floor(ratio * width));
         auto thickness = device_pixels / ratio;
 
         QRectF band{};

@@ -154,6 +154,8 @@ git push origin v0.0.0-beta.0
 
 **Easier to see.** The pin, close, and new tab buttons are larger, and pins are in the accent color. Switches that are off are easier to make out in dark mode.
 
+**Lines that light up.** The line between two panels you can resize (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent when you point at it or drag it.
+
 **Web addresses aren't spellchecked** in plain text and Fountain files, or in Markdown with styling off, as they already weren't in styled Markdown. An address starts with `http://`, `https://`, or `www.`
 
 **Smaller fixes.**

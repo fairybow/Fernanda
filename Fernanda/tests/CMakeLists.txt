@@ -86,6 +86,7 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabHeader.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabPaneLeaf.h
     ${PROJECT_SOURCE_DIR}/src/ui/widgets/GlyphButton.h
+    ${PROJECT_SOURCE_DIR}/src/ui/widgets/Splitter.h
     ${PROJECT_SOURCE_DIR}/src/views/AbstractFileView.h
     ${PROJECT_SOURCE_DIR}/src/views/ImageFileView.h
     ${PROJECT_SOURCE_DIR}/src/views/PdfFileView.h
@@ -142,6 +143,7 @@ app_add_test(RecentFilesTest)
 app_add_test(SpellCheckerTest)
 app_add_test(SpellCheckersTest)
 app_add_test(SpellWordsTest)
+app_add_test(SplitterTest)
 app_add_test(TabHistoryTest)
 app_add_test(TabPaneLeafTest)
 app_add_test(TextCountsTest)

@@ -83,6 +83,7 @@
 #include "ui/tabs/PagePin.h"
 #include "ui/tabs/TabHistory.h"
 #include "ui/tabs/TabPaneTree.h"
+#include "ui/widgets/Splitter.h"
 #include "ui/windows/BaseWindow.h"
 #include "ui/windows/FileSwitcher.h"
 #include "ui/windows/PopoutWindow.h"
@@ -444,7 +445,7 @@ private:
 
         // Sidebar left, editor tree centre. WorkspaceFile persists the split
         // sizes; the values here are the first-run defaults
-        splitter_ = new QSplitter(Qt::Horizontal, this);
+        splitter_ = new Splitter(Qt::Horizontal, this);
         splitter_->addWidget(sidebar_);
         splitter_->addWidget(tree);
         splitter_->setStretchFactor(0, 0); // sidebar keeps its width

@@ -22,7 +22,6 @@
 #include <QHBoxLayout>
 #include <QList>
 #include <QMessageBox>
-#include <QSplitter>
 #include <QString>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -46,6 +45,7 @@
 #include "ui/sidebar/SidebarPages.h"
 #include "ui/sidebar/VaultFileTree.h"
 #include "ui/sidebar/VaultSwitcher.h"
+#include "ui/widgets/Splitter.h"
 
 namespace Fernanda::Ui {
 
@@ -171,7 +171,7 @@ private:
     ImportFolder importFolder_{};
 
     SidebarPages* pages_ = new SidebarPages(this);
-    QSplitter* splitter_ = new QSplitter(Qt::Vertical, this);
+    Splitter* splitter_ = new Splitter(Qt::Vertical, this);
     GitPage* gitPage_ = nullptr;
     QAction* toggleGit_ = nullptr;
     VaultFileTree* fileTree_ = nullptr;

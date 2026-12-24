@@ -376,6 +376,7 @@ set(APP_HEADERS
     src/ui/widgets/MenuText.h
     src/ui/widgets/ReadOnlyTextMenu.h
     src/ui/widgets/RowBadges.h
+    src/ui/widgets/Splitter.h
     src/ui/widgets/ToggleSwitch.h
     src/ui/widgets/UserTextEntry.h
 
