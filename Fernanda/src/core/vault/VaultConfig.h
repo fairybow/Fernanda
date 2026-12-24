@@ -74,6 +74,10 @@ public:
     static constexpr auto DEFAULT_WINDOW_THEME = ThemeChoice::System;
     static constexpr auto DEFAULT_EDITOR_THEME = ThemeChoice::System;
 
+    // The custom theme each has until one is picked, so choosing Custom shows
+    // one at once. One of the shipped ones (resources/themes/)
+    static constexpr auto DEFAULT_CUSTOM_THEME = "Cuttlefish";
+
     // The accent color has no constant: none chosen means the system's, which
     // only the palette knows (Ui::Accent).
     //
@@ -265,6 +269,21 @@ public:
     [[nodiscard]] ThemeChoice editorTheme() const
     {
         return editorTheme_.value_or(DEFAULT_EDITOR_THEME);
+    }
+
+    // The custom theme picked for each, by name. Kept while another choice is
+    // in use, so going back to Custom goes back to it. It may name a theme this
+    // computer doesn't have
+    [[nodiscard]] QString customWindowTheme() const
+    {
+        return customWindowTheme_.value_or(
+            QString::fromLatin1(DEFAULT_CUSTOM_THEME));
+    }
+
+    [[nodiscard]] QString customEditorTheme() const
+    {
+        return customEditorTheme_.value_or(
+            QString::fromLatin1(DEFAULT_CUSTOM_THEME));
     }
 
     // The vault's accent color as "#rrggbb", or empty to follow the system's
@@ -542,6 +561,16 @@ public:
     [[nodiscard]] bool setEditorTheme(ThemeChoice theme)
     {
         return setTheme_(editorTheme_, editorTheme(), theme);
+    }
+
+    [[nodiscard]] bool setCustomWindowTheme(const QString& name)
+    {
+        return setCustomTheme_(customWindowTheme_, customWindowTheme(), name);
+    }
+
+    [[nodiscard]] bool setCustomEditorTheme(const QString& name)
+    {
+        return setCustomTheme_(customEditorTheme_, customEditorTheme(), name);
     }
 
     // Empty goes back to the system's. Anything else that isn't "#rrggbb" is
@@ -892,6 +921,14 @@ public:
 
         readTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
         readTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
+        readCustomTheme_(
+            appearance,
+            CUSTOM_WINDOW_THEME_KEY_,
+            customWindowTheme_);
+        readCustomTheme_(
+            appearance,
+            CUSTOM_EDITOR_THEME_KEY_,
+            customEditorTheme_);
 
         if (auto color = appearance.value(ACCENT_COLOR_KEY_).toString();
             isColor_(color)) {
@@ -1062,6 +1099,14 @@ public:
         writeTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
         writeTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
 
+        if (customWindowTheme_) {
+            appearance[CUSTOM_WINDOW_THEME_KEY_] = *customWindowTheme_;
+        }
+
+        if (customEditorTheme_) {
+            appearance[CUSTOM_EDITOR_THEME_KEY_] = *customEditorTheme_;
+        }
+
         if (!accentColor_.isEmpty()) {
             appearance[ACCENT_COLOR_KEY_] = accentColor_;
         }
@@ -1193,6 +1238,10 @@ private:
     static inline const QString APPEARANCE_FILE_NAME_ = u"appearance.json"_s;
     static inline const QString WINDOW_THEME_KEY_ = u"windowTheme"_s;
     static inline const QString EDITOR_THEME_KEY_ = u"editorTheme"_s;
+    static inline const QString CUSTOM_WINDOW_THEME_KEY_ =
+        u"customWindowTheme"_s;
+    static inline const QString CUSTOM_EDITOR_THEME_KEY_ =
+        u"customEditorTheme"_s;
     static inline const QString ACCENT_COLOR_KEY_ = u"accentColor"_s;
     static inline const QString TEXT_FONT_FAMILY_KEY_ = u"textFontFamily"_s;
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
@@ -1268,6 +1317,8 @@ private:
     // Empty / nullopt == unset; the getter substitutes the default
     std::optional<ThemeChoice> windowTheme_{};
     std::optional<ThemeChoice> editorTheme_{};
+    std::optional<QString> customWindowTheme_{};
+    std::optional<QString> customEditorTheme_{};
     QString accentColor_{};
     QString textFontFamily_{};
     std::optional<int> textFontSize_{};
@@ -1330,7 +1381,8 @@ private:
         THEME_NAMES_[] = {
             { ThemeChoice::System, QLatin1StringView("system") },
             { ThemeChoice::Light,  QLatin1StringView("light")  },
-            { ThemeChoice::Dark,   QLatin1StringView("dark")   }
+            { ThemeChoice::Dark,   QLatin1StringView("dark")   },
+            { ThemeChoice::Custom, QLatin1StringView("custom") }
     };
 
     [[nodiscard]] static bool setTheme_(
@@ -1344,6 +1396,29 @@ private:
 
         stored = theme;
         return true;
+    }
+
+    [[nodiscard]] static bool setCustomTheme_(
+        std::optional<QString>& stored,
+        const QString& current,
+        const QString& name)
+    {
+        if (name.isEmpty() || name == current) {
+            return false;
+        }
+
+        stored = name;
+        return true;
+    }
+
+    static void readCustomTheme_(
+        const QJsonObject& json,
+        const QString& key,
+        std::optional<QString>& stored)
+    {
+        if (auto name = json.value(key).toString(); !name.isEmpty()) {
+            stored = name;
+        }
     }
 
     static void readTheme_(

@@ -1,0 +1,194 @@
+/*
+ * Fernanda — A plain-text writing app for fiction, poetry, and long projects
+ * Copyright (C) 2026 fairybow
+ *
+ * <https://fernanda.fairybow.com>
+ * <https://github.com/fairybow/Fernanda>
+ *
+ * This program is free software, redistributable and/or modifiable under the
+ * terms of the GNU GPL v3. It's distributed in the hope that it will be useful
+ * but without any warranty (even the implied warranty of merchantability or
+ * fitness for a particular purpose)
+ *
+ * See the LICENSE file or visit <https://www.gnu.org/licenses/>
+ */
+
+#include <QByteArray>
+#include <QColor>
+#include <QDir>
+#include <QFile>
+#include <QIODevice>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QObject>
+#include <QSignalSpy>
+#include <QString>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <Coco/Path.h>
+
+#include "core/app/Themes.h"
+#include "core/vault/VaultConfig.h"
+
+using namespace Qt::StringLiterals;
+using Fernanda::ThemePart;
+using Fernanda::Themes;
+using Fernanda::VaultConfig;
+
+// The custom themes (core/app/Themes.h): the ones that ship, and the user's, in
+// a real folder that changes while it's watched.
+//
+// Qt Test runs every private slot as a test
+class ThemesTest : public QObject
+{
+    Q_OBJECT
+
+private:
+    // A theme with one section, of the two colors it needs
+    [[nodiscard]] static QByteArray
+    theme_(const QString& section, const QString& background)
+    {
+        QJsonObject colors{
+            { u"background"_s, background   },
+            { u"text"_s,       u"#f0f0f0"_s }
+        };
+        return QJsonDocument(
+                   QJsonObject{
+                       { section, colors }
+        })
+            .toJson();
+    }
+
+    static void write_(
+        const QTemporaryDir& folder,
+        const QString& name,
+        const QByteArray& json)
+    {
+        QFile file(folder.filePath(name));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(json);
+    }
+
+    [[nodiscard]] static Coco::Path pathOf_(const QTemporaryDir& folder)
+    {
+        return Coco::Path(folder.path());
+    }
+
+private slots:
+    // Each with both parts, and the one a vault starts with among them
+    void theShippedThemesAllLoad()
+    {
+        QTemporaryDir users{};
+        Themes themes(Coco::Path(":/themes"), pathOf_(users));
+
+        auto count = QDir(u":/themes"_s).entryList(QDir::Files).size();
+        QVERIFY(count > 0);
+        QCOMPARE(themes.names(ThemePart::Window).size(), count);
+        QCOMPARE(themes.names(ThemePart::Editor).size(), count);
+        QVERIFY(
+            themes.names(ThemePart::Window)
+                .contains(
+                    QString::fromLatin1(VaultConfig::DEFAULT_CUSTOM_THEME)));
+    }
+
+    void aThemeIsOfferedForThePartsItHas()
+    {
+        QTemporaryDir users{};
+        write_(
+            users,
+            u"Night Window.json"_s,
+            theme_(u"window"_s, u"#101010"_s));
+        write_(users, u"Night Page.json"_s, theme_(u"editor"_s, u"#202020"_s));
+        write_(users, u"notes.txt"_s, theme_(u"window"_s, u"#101010"_s));
+        Themes themes({}, pathOf_(users));
+
+        QCOMPARE(themes.names(ThemePart::Window), { u"Night Window"_s });
+        QCOMPARE(themes.names(ThemePart::Editor), { u"Night Page"_s });
+        QCOMPARE(
+            themes.colors(ThemePart::Window, u"Night Window"_s)->background,
+            QColor(0x10, 0x10, 0x10));
+        QVERIFY(!themes.colors(ThemePart::Editor, u"Night Window"_s));
+        QVERIFY(!themes.colors(ThemePart::Window, u"Nothing"_s));
+    }
+
+    void aPartWithoutBothColorsIsLeftOut()
+    {
+        QTemporaryDir users{};
+        write_(users, u"Named.json"_s, theme_(u"window"_s, u"white"_s));
+        write_(
+            users,
+            u"Half.json"_s,
+            "{ \"editor\": { \"background\": \"#202020\" } }");
+        Themes themes({}, pathOf_(users));
+
+        QVERIFY(themes.names(ThemePart::Window).isEmpty());
+        QVERIFY(themes.names(ThemePart::Editor).isEmpty());
+    }
+
+    void aUsersThemeStandsInForAShippedOne()
+    {
+        QTemporaryDir shipped{};
+        QTemporaryDir users{};
+        write_(shipped, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
+        write_(users, u"Night.json"_s, theme_(u"editor"_s, u"#202020"_s));
+        Themes themes(pathOf_(shipped), pathOf_(users));
+
+        QVERIFY(themes.names(ThemePart::Window).isEmpty());
+        QCOMPARE(themes.names(ThemePart::Editor), { u"Night"_s });
+
+        QSignalSpy changed(&themes, &Themes::changed);
+        QVERIFY(QFile::remove(users.filePath(u"Night.json"_s)));
+        QVERIFY(changed.wait());
+        QCOMPARE(themes.names(ThemePart::Window), { u"Night"_s });
+    }
+
+    // Edited in place, then left broken, then mended
+    void anEditShowsAndAMistakeChangesNothing()
+    {
+        QTemporaryDir users{};
+        write_(users, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
+        Themes themes({}, pathOf_(users));
+        QSignalSpy changed(&themes, &Themes::changed);
+
+        write_(users, u"Night.json"_s, theme_(u"window"_s, u"#303030"_s));
+        QVERIFY(changed.wait());
+        QCOMPARE(
+            themes.colors(ThemePart::Window, u"Night"_s)->background,
+            QColor(0x30, 0x30, 0x30));
+
+        write_(users, u"Night.json"_s, "{ \"window\"");
+        QVERIFY(!changed.wait(600));
+        QVERIFY(themes.colors(ThemePart::Window, u"Night"_s));
+
+        write_(users, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
+        QVERIFY(changed.wait());
+        QCOMPARE(
+            themes.colors(ThemePart::Window, u"Night"_s)->background,
+            QColor(0x10, 0x10, 0x10));
+    }
+
+    // The folder isn't there until it's asked for, and is watched from then on
+    void theFolderIsMadeWhenAskedForAndThenWatched()
+    {
+        QTemporaryDir parent{};
+        auto folder = pathOf_(parent) / ".themes";
+        Themes themes({}, folder);
+        QVERIFY(!folder.exists());
+
+        themes.ensureUserFolder();
+        QVERIFY(folder.isDir());
+
+        QSignalSpy changed(&themes, &Themes::changed);
+        write_(
+            parent,
+            u".themes/Night.json"_s,
+            theme_(u"window"_s, u"#101010"_s));
+        QVERIFY(changed.wait());
+        QCOMPARE(themes.names(ThemePart::Window), { u"Night"_s });
+    }
+};
+
+QTEST_MAIN(ThemesTest)
+
+#include "ThemesTest.moc"

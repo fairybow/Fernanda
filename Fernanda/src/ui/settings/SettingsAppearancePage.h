@@ -17,11 +17,15 @@
 
 #include <QAbstractButton>
 #include <QComboBox>
+#include <QDesktopServices>
+#include <QPushButton>
 #include <QString>
+#include <QUrl>
 #include <QWidget>
 
 #include <Coco/Debug.h>
 
+#include "core/app/Themes.h"
 #include "core/vault/ThemeChoice.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
@@ -39,7 +43,8 @@ namespace Fernanda::Ui {
 // column, and how a page talks to its Vault, are SettingsPage's.
 //
 // The Color section, first as in Obsidian, has a theme for the window and one
-// for the editor, which Obsidian has as one, and the accent color.
+// for the editor, which Obsidian has as one, the accent color, and the folder
+// of the user's own themes.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
 // font's family, then Markdown's and Fountain's (each a switch to use the text
@@ -62,8 +67,13 @@ class SettingsAppearancePage : public SettingsPage
     Q_OBJECT
 
 public:
-    SettingsAppearancePage(Vault* vault, QWidget* parentSettingsDialog)
+    // themes is App's, borrowed for its lists of custom themes and its folder
+    SettingsAppearancePage(
+        Vault* vault,
+        Themes* themes,
+        QWidget* parentSettingsDialog)
         : SettingsPage(vault, parentSettingsDialog)
+        , themes_(themes)
     {
         setup_();
     }
@@ -71,6 +81,8 @@ public:
     ~SettingsAppearancePage() override { TRACER; }
 
 private:
+    Themes* themes_;
+
     void setup_()
     {
         setupColorSection_();
@@ -82,17 +94,32 @@ private:
     {
         addHeading(tr("Color"));
 
+        const auto& config = vault()->config();
+
         addTheme_(
             tr("Window theme"),
-            vault()->config().windowTheme(),
-            &VaultConfig::setWindowTheme);
+            new ThemePicker(
+                themes_,
+                ThemePart::Window,
+                config.windowTheme(),
+                config.customWindowTheme(),
+                content()),
+            config.windowTheme(),
+            &VaultConfig::setWindowTheme,
+            &VaultConfig::setCustomWindowTheme);
         addTheme_(
             tr("Editor theme"),
-            vault()->config().editorTheme(),
-            &VaultConfig::setEditorTheme);
+            new ThemePicker(
+                themes_,
+                ThemePart::Editor,
+                config.editorTheme(),
+                config.customEditorTheme(),
+                content()),
+            config.editorTheme(),
+            &VaultConfig::setEditorTheme,
+            &VaultConfig::setCustomEditorTheme);
 
-        auto* accent =
-            new AccentColorPicker(vault()->config().accentColor(), content());
+        auto* accent = new AccentColorPicker(config.accentColor(), content());
         connect(
             accent,
             &AccentColorPicker::colorChosen,
@@ -103,18 +130,34 @@ private:
         addRow(
             tr("Accent color"),
             tr("The color of buttons, switches, links, and selected text. "
-               "Follows the system's until you choose one."),
+               "Follows the window's theme, or the system, until you choose "
+               "one."),
             accent);
+
+        // The folder is made here, so there's always one to show
+        auto* show_folder = new QPushButton(tr("Show folder"), content());
+        connect(show_folder, &QPushButton::clicked, this, [this] {
+            themes_->ensureUserFolder();
+            QDesktopServices::openUrl(
+                QUrl::fromLocalFile(themes_->userFolder().toQString()));
+        });
+        addRow(
+            tr("Themes folder"),
+            tr("Your own custom themes, for every vault, in %1. Changes show "
+               "as soon as a file is saved.")
+                .arg(themes_->userFolder().prettyQString()),
+            show_folder);
     }
 
     // A theme: its circles, with the chosen one's name under the row's own,
     // so what a circle means is written out
     void addTheme_(
         const QString& name,
+        ThemePicker* picker,
         ThemeChoice theme,
-        bool (VaultConfig::*setter)(ThemeChoice))
+        bool (VaultConfig::*setter)(ThemeChoice),
+        bool (VaultConfig::*customSetter)(const QString&))
     {
-        auto* picker = new ThemePicker(theme, content());
         auto* row = addRow(name, themeText_(theme), picker);
 
         connect(
@@ -124,6 +167,14 @@ private:
             [this, row, setter](ThemeChoice chosen) {
                 row->setDescription(themeText_(chosen));
                 vault()->setConfig(setter, chosen);
+            });
+
+        connect(
+            picker,
+            &ThemePicker::customThemeChosen,
+            this,
+            [this, customSetter](const QString& chosen) {
+                vault()->setConfig(customSetter, chosen);
             });
     }
 
@@ -136,6 +187,8 @@ private:
             return tr("Light");
         case ThemeChoice::Dark:
             return tr("Dark");
+        case ThemeChoice::Custom:
+            return tr("Custom");
         }
 
         return {};

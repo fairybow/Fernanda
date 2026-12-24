@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <utility>
+
 #include <QColor>
 #include <QPalette>
 
@@ -117,6 +119,35 @@ inline constexpr int THEME_PICKER_SPACING = 6;
 inline constexpr auto THEME_SWATCH_LIGHT = QColor(255, 255, 255);
 inline constexpr auto THEME_SWATCH_DARK = QColor(45, 45, 45);
 inline constexpr auto THEME_SWATCH_OUTLINE_ROLE = QPalette::PlaceholderText;
+
+// The custom theme's circle, a gradient across it from corner to corner in the
+// colors and spacing of Fernanda's icon (docs/Branding.md), and the drop-down
+// list beside the circles, as wide as the font pickers under it
+inline constexpr std::pair<qreal, QColor> THEME_SWATCH_CUSTOM[] = {
+    { 0.0,  QColor(0x7c, 0xe1, 0xf9) },
+    { 0.25, QColor(0x3b, 0xb0, 0xf3) },
+    { 0.75, QColor(0x91, 0x94, 0xf2) },
+    { 1.0,  QColor(0xf9, 0xb3, 0xf9) }
+};
+inline constexpr int THEME_BOX_MIN_CHARS = 24;
+
+// The current line's band (Style::setLineHighlight): LIGHT on a light page and
+// DARK on a dark one, unless a custom theme has its own. The alpha tints the
+// page rather than covering it
+inline constexpr auto LINE_HIGHLIGHT_LIGHT = QColor(0, 120, 215, 46);
+inline constexpr auto LINE_HIGHLIGHT_DARK = QColor(230, 70, 70, 72);
+
+// What a custom theme's file leaves out (ThemePalettes), each worked out by
+// moving its background this far toward its text: muted text, a disabled
+// control's text, the rules between things, a button, a box to type in, and the
+// current line's band. MUTED is well past half, since a theme's own two colors
+// may be close together
+inline constexpr qreal THEME_MUTED_STRENGTH = 0.7;
+inline constexpr qreal THEME_DISABLED_STRENGTH = 0.45;
+inline constexpr qreal THEME_RULE_STRENGTH = 0.2;
+inline constexpr qreal THEME_BUTTON_STRENGTH = 0.1;
+inline constexpr qreal THEME_FIELDS_STRENGTH = 0.06;
+inline constexpr qreal THEME_LINE_HIGHLIGHT_STRENGTH = 0.08;
 
 // The accent color's control in the settings (AccentColorPicker): a round
 // swatch SWATCH_EXTENT across, its color SWATCH_FOCUS_MARGIN inside that to

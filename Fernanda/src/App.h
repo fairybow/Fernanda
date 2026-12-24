@@ -42,6 +42,7 @@
 #include "core/app/BundledFonts.h"
 #include "core/app/CMakeMacroGuard.h"
 #include "core/app/Clargs.h"
+#include "core/app/Themes.h"
 #include "core/app/Translations.h"
 #include "core/app/VaultEntry.h"
 #include "core/app/VaultOrder.h"
@@ -264,6 +265,10 @@ private:
     // Every spelling dictionary in use, loaded once and shared by every
     // window. Windows borrow it; App outlives them all
     SpellCheckers spellCheckers_{ AppDirs::dictionaries() };
+
+    // The custom themes, shipped and the user's, read once and shared by every
+    // window. Windows borrow it; App outlives them all
+    Themes themes_{ Coco::Path(":/themes"), AppDirs::themes() };
 
     // Whether a newer Fernanda has been released. Windows show what it found;
     // App saves its settings
@@ -1118,7 +1123,8 @@ private:
             appActions_,
             &spellCheckers_,
             &updater_,
-            &translations_);
+            &translations_,
+            &themes_);
 
         openVaults_.insert(root_key, { vault, window });
 

@@ -15,20 +15,27 @@
 
 #include <initializer_list>
 
+#include <QAbstractItemModel>
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QColor>
+#include <QComboBox>
 #include <QDialog>
 #include <QGuiApplication>
+#include <QImage>
 #include <QMenu>
 #include <QObject>
 #include <QPalette>
+#include <QPixmap>
 #include <QPushButton>
+#include <QString>
 #include <QTest>
 #include <QWidget>
 
 #include "ui/Style.h"
 #include "ui/widgets/Accent.h"
 
+using namespace Qt::StringLiterals;
 namespace Accent = Fernanda::Ui::Accent;
 using Fernanda::Ui::Style;
 
@@ -63,6 +70,46 @@ private:
 private slots:
     // As App does, before any widget is made
     void initTestCase() { qApp->setStyle(new Style); }
+
+    // As painted, since its rows don't take their colors straight from its
+    // palette. Opened, recolored while it's open, then closed and opened again
+    void aDropDownListIsPaintedInItsWindowsColors()
+    {
+        QWidget window{};
+        auto* combo = new QComboBox(&window);
+        combo->addItems({ u"One"_s, u"Two"_s });
+        window.show();
+
+        auto recolor = [&](const QColor& color) {
+            QPalette palette{};
+            palette.setColor(QPalette::Base, color);
+            window.setPalette(palette);
+        };
+
+        // The end of the second row, clear of its text and the current row's
+        // wash
+        auto painted = [&] {
+            auto* list = combo->view();
+            auto row = list->visualRect(list->model()->index(1, 0));
+            return list->viewport()->grab().toImage().pixelColor(
+                list->viewport()->width() - 2,
+                row.top() + 1);
+        };
+
+        QColor dark(18, 1, 1);
+        QColor light(230, 220, 198);
+
+        recolor(dark);
+        combo->showPopup();
+        QCOMPARE(painted(), dark);
+        recolor(light);
+        QCOMPARE(painted(), light);
+        combo->hidePopup();
+        recolor(dark);
+        combo->showPopup();
+        QCOMPARE(painted(), dark);
+        combo->hidePopup();
+    }
 
     // A dialog, a widget in it, and a menu, open while the window's accent
     // changes, then goes back to the application's. Their other colors stay the

@@ -241,6 +241,7 @@ set(APP_HEADERS
     src/core/app/BundledFonts.h
     src/core/app/Clargs.h
     src/core/app/CMakeMacroGuard.h
+    src/core/app/Themes.h
     src/core/app/Translations.h
     src/core/app/VaultEntry.h
     src/core/app/VaultOrder.h
@@ -423,6 +424,7 @@ set(APP_RESOURCES
     resources/Icons.qrc
     resources/Licenses.qrc
     resources/Lucide.qrc
+    resources/Themes.qrc
 )
 
 if(WIN32)

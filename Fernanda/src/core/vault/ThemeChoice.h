@@ -18,13 +18,15 @@
 namespace Fernanda {
 
 // How a vault's window, or its editor, is colored: as the system is, light or
-// dark and switching with it, or always one of the two. Chosen for each in the
+// dark and switching with it, always one of the two, or by a custom theme
+// (core/app/Themes.h), which is named apart from this. Chosen for each in the
 // settings and kept in appearance.json (VaultConfig)
 enum class ThemeChoice
 {
     System,
     Light,
-    Dark
+    Dark,
+    Custom
 };
 
 } // namespace Fernanda

@@ -22,10 +22,12 @@
 #include <QBrush>
 #include <QColor>
 #include <QComboBox>
+#include <QEvent>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QLineF>
 #include <QMenu>
+#include <QObject>
 #include <QPaintDevice>
 #include <QPainter>
 #include <QPainterPath>
@@ -198,6 +200,19 @@ public:
         }
     }
 
+    // Put the current line's band (TextEditor) in the palette: one color for a
+    // light page and one for a dark one. AlternateBase is Qt's for the
+    // alternate rows of a list, which Fernanda has none of. Public for
+    // ThemePalettes, as softenWindow is
+    static void setLineHighlight(QPalette& palette)
+    {
+        auto dark = palette.color(QPalette::Base).lightness() < 128;
+
+        palette.setColor(
+            QPalette::AlternateBase,
+            dark ? LINE_HIGHLIGHT_DARK : LINE_HIGHLIGHT_LIGHT);
+    }
+
     using QProxyStyle::polish;
     using QProxyStyle::unpolish;
 
@@ -222,6 +237,7 @@ public:
         }
 
         softenWindow(palette);
+        setLineHighlight(palette);
     }
 
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll
@@ -238,7 +254,8 @@ public:
     // A dialog, a menu, or a drop-down list takes the palette of the widget it
     // belongs to, so it has its vault window's accent and follows a change
     // while it's open. Qt passes a palette down to child widgets but stops at a
-    // window unless it's asked not to. A tooltip keeps the palette Qt gives
+    // window unless it's asked not to, and gives a drop-down list the
+    // application's own (eventFilter). A tooltip keeps the palette Qt gives
     // every tooltip
     void polish(QWidget* widget) override
     {
@@ -262,10 +279,50 @@ public:
             widget->setWindowFlags(widget->windowFlags() | MENU_WINDOW_FLAGS_);
             widget->setAttribute(Qt::WA_TranslucentBackground, true);
         }
+
+        if (isComboPopup_(widget)) {
+            widget->installEventFilter(this);
+        }
+    }
+
+    // Qt gives a drop-down list the application's palette when it makes the
+    // list and at each change after (QComboBoxPrivate::
+    // updateViewContainerPaletteAndOpacity), and its rows take the
+    // application's menu colors for any the list only inherits
+    // (QComboMenuDelegate::getStyleOption). So the list and its window are
+    // given their combo box's palette, as if every color in it had been set on
+    // them. Window is Base there: Qt fills the rows with it, and they match the
+    // panel behind them (drawMenuPanel_).
+    //
+    // Setting the same palette twice does nothing, which ends the round of
+    // palette changes this starts
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show ||
+            event->type() == QEvent::PaletteChange) {
+            if (auto* popup = qobject_cast<QWidget*>(watched);
+                isComboPopup_(popup)) {
+                auto* combo = qobject_cast<QComboBox*>(popup->parentWidget());
+                auto palette = combo->palette();
+                setAllGroups_(
+                    palette,
+                    QPalette::Window,
+                    palette.color(QPalette::Base));
+                palette.setResolveMask(~QPalette::ResolveMask{ 0 });
+                popup->setPalette(palette);
+                combo->view()->setPalette(palette);
+            }
+        }
+
+        return QProxyStyle::eventFilter(watched, event);
     }
 
     void unpolish(QWidget* widget) override
     {
+        if (isComboPopup_(widget)) {
+            widget->removeEventFilter(this);
+        }
+
         if (qobject_cast<QMenu*>(widget) || isComboPopup_(widget)) {
             widget->setAttribute(Qt::WA_TranslucentBackground, false);
             widget->setWindowFlags(widget->windowFlags() & ~MENU_WINDOW_FLAGS_);

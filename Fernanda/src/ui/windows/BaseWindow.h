@@ -39,6 +39,7 @@
 
 #include "core/app/ActionIds.h"
 #include "core/app/AppActions.h"
+#include "core/app/Themes.h"
 #include "core/dist/Updater.h"
 #include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultConfig.h"
@@ -78,9 +79,11 @@ class BaseWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    BaseWindow(const AppActions& appActions, Updater* updater)
+    // updater and themes are App's, borrowed
+    BaseWindow(const AppActions& appActions, Updater* updater, Themes* themes)
         : QMainWindow(nullptr)
         , updater_(updater)
+        , themes_(themes)
     {
         setup_(appActions);
     }
@@ -133,6 +136,8 @@ public:
     {
         windowTheme_ = config.windowTheme();
         editorTheme_ = config.editorTheme();
+        customWindowTheme_ = config.customWindowTheme();
+        customEditorTheme_ = config.customEditorTheme();
         accentColor_ = config.accentColor();
         applyPalettes_();
 
@@ -321,6 +326,8 @@ private:
     bool shown_ = false;
     // App's update checker, which the notice shows. Not owned
     Updater* updater_ = nullptr;
+    // App's custom themes. Not owned
+    Themes* themes_ = nullptr;
 
     TabPaneTree* tree_ = new TabPaneTree(this);
     WordCounter* wordCounter_ = new WordCounter(this);
@@ -331,6 +338,8 @@ private:
     // (applyConfig), kept to make the palettes again when the system's change
     ThemeChoice windowTheme_ = ThemeChoice::System;
     ThemeChoice editorTheme_ = ThemeChoice::System;
+    QString customWindowTheme_{};
+    QString customEditorTheme_{};
     QString accentColor_{};
 
     // Whether either item is switched on (applyConfig)
@@ -361,6 +370,8 @@ private:
         // application's palette (eventFilter). Qt drops the
         // filter when this window is destroyed
         qApp->installEventFilter(this);
+
+        connect(themes_, &Themes::changed, this, &BaseWindow::applyPalettes_);
     }
 
     // Items go in as permanent widgets: right-aligned, and never covered by
@@ -388,14 +399,16 @@ private:
     }
 
     // The window's palette holds what its vault has chosen and nothing more: a
-    // light or dark theme's colors, an accent. The rest comes from the
-    // application's palette, so a window that follows the system changes with
-    // it. Qt passes the palette on to every widget in the window, and to its
-    // dialogs and menus (Style::polish), and does nothing when it's unchanged.
-    // The editor's own colors go to the panes
+    // theme's colors, an accent, which stands in for the theme's. The rest
+    // comes from the application's palette, so a window that follows the system
+    // changes with it. Qt passes the palette on to every widget in the window,
+    // and to its dialogs and menus (Style::polish), and does nothing when it's
+    // unchanged. The editor's own colors go to the panes
     void applyPalettes_()
     {
-        auto palette = ThemePalettes::window(windowTheme_);
+        auto window_colors =
+            themes_->colors(ThemePart::Window, customWindowTheme_);
+        auto palette = ThemePalettes::window(windowTheme_, window_colors);
 
         if (!accentColor_.isEmpty()) {
             Accent::apply(palette, QColor(accentColor_));
@@ -403,7 +416,10 @@ private:
 
         setPalette(palette);
         tree_->setEditorPalette(
-            ThemePalettes::editor(editorTheme_, windowTheme_));
+            ThemePalettes::editor(
+                editorTheme_,
+                themes_->colors(ThemePart::Editor, customEditorTheme_),
+                ThemePalettes::inUse(windowTheme_, window_colors)));
     }
 
     void updateStatusBar_()

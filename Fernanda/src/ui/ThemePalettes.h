@@ -15,12 +15,17 @@
 
 #pragma once
 
+#include <optional>
+
 #include <QColor>
 #include <QGuiApplication>
 #include <QPalette>
 
+#include "core/app/Themes.h"
 #include "core/vault/ThemeChoice.h"
 #include "ui/Style.h"
+#include "ui/UiConstants.h"
+#include "ui/widgets/Accent.h"
 
 // The palettes a window and its editor take for a vault's themes. Free
 // functions, tested without a window.
@@ -30,9 +35,13 @@
 // Windows in each mode. A theme that follows the system needs neither: it's the
 // application's palette, which Qt keeps up to date.
 //
-// None of them sets an accent. A palette holds what it sets and takes the rest
-// from its widget's parent, so an editor has its window's accent, and a window
-// has its vault's or the system's
+// A custom theme's palettes are made from its file's colors (Themes): a
+// background and a text color, and whatever else the file sets. The rest is
+// worked out from those two.
+//
+// Only a custom theme's window may set an accent. A palette holds what it sets
+// and takes the rest from its widget's parent, so an editor always has its
+// window's accent, and a window with none has the system's
 namespace Fernanda::Ui::ThemePalettes {
 
 namespace Internal {
@@ -53,13 +62,11 @@ struct Colors_
     QColor dark{};
     QColor shadow{};
     QColor disabledText{};
+    QColor mutedText{};
 };
 
 [[nodiscard]] inline QPalette build_(const Colors_& colors)
 {
-    auto placeholder = colors.text;
-    placeholder.setAlpha(128);
-
     QPalette palette{};
 
     for (auto group : GROUPS_) {
@@ -70,7 +77,7 @@ struct Colors_
         palette.setColor(group, QPalette::Text, text);
         palette.setColor(group, QPalette::ButtonText, text);
         palette.setColor(group, QPalette::HighlightedText, text);
-        palette.setColor(group, QPalette::PlaceholderText, placeholder);
+        palette.setColor(group, QPalette::PlaceholderText, colors.mutedText);
         palette.setColor(group, QPalette::BrightText, colors.light);
 
         palette.setColor(group, QPalette::Window, colors.window);
@@ -78,7 +85,6 @@ struct Colors_
             group,
             QPalette::Base,
             disabled ? colors.window : colors.base);
-        palette.setColor(group, QPalette::AlternateBase, colors.window);
 
         palette.setColor(group, QPalette::Button, colors.button);
         palette.setColor(group, QPalette::Light, colors.light);
@@ -91,7 +97,76 @@ struct Colors_
     // A disabled control's accent is grey, as the platforms have it
     palette.setColor(QPalette::Disabled, QPalette::Accent, colors.disabledText);
 
-    Style::softenWindow(palette);
+    Style::setLineHighlight(palette);
+    return palette;
+}
+
+// The colors of a custom theme's window or editor. base is what QPalette::Base
+// is in that part: a window's fields, an editor's page
+[[nodiscard]] inline QPalette
+custom_(const ThemeColors& theme, const QColor& base)
+{
+    auto toward_text = [&theme](qreal strength) {
+        return Style::blend(theme.background, theme.text, strength);
+    };
+
+    auto rule = toward_text(THEME_RULE_STRENGTH);
+
+    return build_(
+        { .text = theme.text,
+          .window = theme.background,
+          .base = base,
+          .button = toward_text(THEME_BUTTON_STRENGTH),
+          .light = Style::blend(theme.background, Qt::white, 0.5),
+          .midlight = toward_text(THEME_BUTTON_STRENGTH),
+          .mid = rule,
+          .dark = rule,
+          .shadow = Style::blend(theme.background, Qt::black, 0.5),
+          .disabledText = toward_text(THEME_DISABLED_STRENGTH),
+          .mutedText = theme.mutedText.isValid()
+                           ? theme.mutedText
+                           : toward_text(THEME_MUTED_STRENGTH) });
+}
+
+[[nodiscard]] inline QPalette customWindow_(const ThemeColors& theme)
+{
+    auto palette = custom_(
+        theme,
+        theme.fields.isValid() ? theme.fields
+                               : Style::blend(
+                                     theme.background,
+                                     theme.text,
+                                     THEME_FIELDS_STRENGTH));
+
+    if (theme.accent.isValid()) {
+        Accent::apply(palette, theme.accent);
+    }
+
+    return palette;
+}
+
+// Selected text is the accent's, faded, unless the theme sets its own. Its
+// text color alone is ignored: it's chosen to read on the theme's band
+[[nodiscard]] inline QPalette customEditor_(const ThemeColors& theme)
+{
+    auto palette = custom_(theme, theme.background);
+
+    palette.setColor(
+        QPalette::AlternateBase,
+        theme.lineHighlight.isValid() ? theme.lineHighlight
+                                      : Style::blend(
+                                            theme.background,
+                                            theme.text,
+                                            THEME_LINE_HIGHLIGHT_STRENGTH));
+
+    if (theme.selection.isValid()) {
+        palette.setColor(QPalette::Highlight, theme.selection);
+
+        if (theme.selectedText.isValid()) {
+            palette.setColor(QPalette::HighlightedText, theme.selectedText);
+        }
+    }
+
     return palette;
 }
 
@@ -121,7 +196,7 @@ struct Colors_
 
 [[nodiscard]] inline QPalette light()
 {
-    return Internal::build_(
+    auto palette = Internal::build_(
         { .text = QColor(0, 0, 0),
           .window = QColor(240, 240, 240),
           .base = QColor(255, 255, 255),
@@ -131,7 +206,11 @@ struct Colors_
           .mid = QColor(160, 160, 160),
           .dark = QColor(160, 160, 160),
           .shadow = QColor(105, 105, 105),
-          .disabledText = QColor(120, 120, 120) });
+          .disabledText = QColor(120, 120, 120),
+          .mutedText = QColor(0, 0, 0, 128) });
+
+    Style::softenWindow(palette);
+    return palette;
 }
 
 [[nodiscard]] inline QPalette dark()
@@ -146,36 +225,59 @@ struct Colors_
           .mid = QColor(40, 40, 40),
           .dark = QColor(30, 30, 30),
           .shadow = QColor(0, 0, 0),
-          .disabledText = QColor(157, 157, 157) });
+          .disabledText = QColor(157, 157, 157),
+          .mutedText = QColor(255, 255, 255, 128) });
 }
 
-// The palette for a window: empty when it follows the system
-[[nodiscard]] inline QPalette window(ThemeChoice theme)
+// The choice in use: a custom theme that isn't on this computer is the system's
+[[nodiscard]] inline ThemeChoice
+inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
 {
-    switch (theme) {
+    return choice == ThemeChoice::Custom && !custom ? ThemeChoice::System
+                                                    : choice;
+}
+
+// The palette for a window: empty when it follows the system. custom is the
+// colors of the vault's custom theme for windows, used only when that's chosen
+[[nodiscard]] inline QPalette
+window(ThemeChoice choice, const std::optional<ThemeColors>& custom)
+{
+    switch (inUse(choice, custom)) {
     case ThemeChoice::System:
         return {};
     case ThemeChoice::Light:
         return light();
     case ThemeChoice::Dark:
         return dark();
+    case ThemeChoice::Custom:
+        return Internal::customWindow_(*custom);
     }
 
     return {};
 }
 
-// The palette for the editor in a window: empty when the two themes are the
-// same, since it then takes the window's. For an editor that follows the
-// system in a window that doesn't, it's a copy of the application's palette,
-// so it's asked for again whenever that changes
-[[nodiscard]] inline QPalette editor(ThemeChoice theme, ThemeChoice windowTheme)
+// The palette for the editor in a window. windowChoice is the window's choice
+// in use (inUse). Empty when both are the system's, or light, or dark, since
+// the editor then takes the window's. For an editor that follows the system in
+// a window that doesn't, it's a copy of the application's palette, so it's
+// asked for again whenever that changes
+[[nodiscard]] inline QPalette editor(
+    ThemeChoice choice,
+    const std::optional<ThemeColors>& custom,
+    ThemeChoice windowChoice)
 {
-    if (theme == windowTheme) {
+    auto in_use = inUse(choice, custom);
+
+    if (in_use == ThemeChoice::Custom) {
+        return Internal::customEditor_(*custom);
+    }
+
+    if (in_use == windowChoice) {
         return {};
     }
 
-    return theme == ThemeChoice::System ? Internal::pinnedSystem_()
-                                        : window(theme);
+    return in_use == ThemeChoice::System ? Internal::pinnedSystem_()
+                                         : window(in_use, {});
 }
 
 } // namespace Fernanda::Ui::ThemePalettes

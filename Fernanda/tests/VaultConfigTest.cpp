@@ -134,6 +134,29 @@ private slots:
         QCOMPARE(edited.windowTheme(), ThemeChoice::System);
     }
 
+    // Picked for each, whether or not it's in use, and kept through a change to
+    // another choice and back
+    void theCustomThemesAreKept()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QVERIFY(!config.customWindowTheme().isEmpty());
+        QVERIFY(config.setWindowTheme(ThemeChoice::Custom));
+        QVERIFY(config.setCustomWindowTheme(u"Pocket (Alt)"_s));
+        QVERIFY(!config.setCustomWindowTheme(u"Pocket (Alt)"_s));
+        QVERIFY(!config.setCustomEditorTheme(QString{}));
+        QVERIFY(config.setWindowTheme(ThemeChoice::Light));
+        QVERIFY(config.save(root));
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.windowTheme(), ThemeChoice::Light);
+        QCOMPARE(loaded.customWindowTheme(), u"Pocket (Alt)"_s);
+        QCOMPARE(loaded.customEditorTheme(), config.customEditorTheme());
+    }
+
     void theAccentIsTheSystemsUntilChosen()
     {
         VaultConfig config{};

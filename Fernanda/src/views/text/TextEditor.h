@@ -1153,14 +1153,11 @@ private:
         setTabStopDistance(tabWidth_ * metrics.horizontalAdvance(QChar(u' ')));
     }
 
-    // The band's color for this editor's page, light or dark (see
-    // LINE_HIGHLIGHT_LIGHT). Read when the band is built, which a palette
-    // change does again (changeEvent), so an OS light/dark switch recolors it
+    // The band's color, from the palette. Read when the band is built, which a
+    // palette change does again (changeEvent), so a theme change recolors it
     [[nodiscard]] QColor lineHighlightColor_() const
     {
-        auto dark = palette().color(QPalette::Base).lightness() < 128;
-        auto color = dark ? LINE_HIGHLIGHT_DARK : LINE_HIGHLIGHT_LIGHT;
-        return color.isValid() ? color : palette().color(LINE_HIGHLIGHT_ROLE);
+        return palette().color(LINE_HIGHLIGHT_ROLE);
     }
 
     // The editor's extra selections: the current-line band, or none. The band

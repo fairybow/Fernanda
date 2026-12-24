@@ -69,6 +69,7 @@ endfunction()
 # class's staticMetaObject: add its header, and the header of each QObject
 # base class.
 add_library(AppTestMocs OBJECT
+    ${PROJECT_SOURCE_DIR}/src/core/app/Themes.h
     ${PROJECT_SOURCE_DIR}/src/core/git/GitRepository.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/BufferStore.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/Vault.h
@@ -150,6 +151,7 @@ app_add_test(TextFileViewTest)
 app_add_test(TextHighlighterTest)
 app_add_test(TextSearchTest)
 app_add_test(ThemePalettesTest)
+app_add_test(ThemesTest)
 app_add_test(TranslationsTest)
 app_add_test(TypingHelpersTest)
 app_add_test(UpdateCheckTest)
@@ -170,6 +172,11 @@ app_add_test(ZipTest)
 # installs it
 target_sources(SpellCheckersTest PRIVATE
     ${PROJECT_SOURCE_DIR}/resources/Dictionaries.qrc
+)
+
+# The themes that ship with the app, for the test that reads them
+target_sources(ThemesTest PRIVATE
+    ${PROJECT_SOURCE_DIR}/resources/Themes.qrc
 )
 
 # The icons the views paint, so the one test that shows every kind of view
