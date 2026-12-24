@@ -15,12 +15,18 @@
 
 #pragma once
 
+#include <QContextMenuEvent>
 #include <QFont>
+#include <QFrame>
 #include <QMetaObject>
 #include <QPlainTextEdit>
+#include <QScrollBar>
 #include <QString>
 
 #include <Coco/Debug.h>
+
+#include "ui/ThemePalettes.h"
+#include "ui/widgets/ReadOnlyTextMenu.h"
 
 namespace Fernanda {
 
@@ -38,9 +44,18 @@ public:
                 QPlainTextEdit {
                     background-color: #1a1a1a;
                     color: #e0e0e0;
-                    selection-background-color: #444;
+                    selection-background-color: #e0e0e0;
+                    selection-color: #1a1a1a;
                 }
         )");
+
+        // The log is dark whatever the system is, so its scroll bar is the one
+        // a dark window has
+        verticalScrollBar()->setPalette(Ui::ThemePalettes::dark());
+
+        // The log fills its window, so it needs no frame, which the style would
+        // draw in the accent while it has the focus
+        setFrameShape(QFrame::NoFrame);
         setLineWrapMode(QPlainTextEdit::WidgetWidth);
         resize(800, 500);
 
@@ -59,6 +74,12 @@ public:
     {
         TRACER;
         Coco::Debug::setLogSink(nullptr);
+    }
+
+protected:
+    void contextMenuEvent(QContextMenuEvent* event) override
+    {
+        Ui::ReadOnlyTextMenu::open(this, event->globalPos());
     }
 };
 

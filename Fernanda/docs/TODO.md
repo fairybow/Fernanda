@@ -5,6 +5,11 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [x] Accent color, defaulting to the system's, on switches, important buttons, and pins. Built as one for the window and one for the editor (see "Themes and accent colors" in [Features.md](Features.md))
+- [x] Ability to set window and editor to system, dark, light, or custom, separately. **Settings → Appearance**
+- [x] Re: the above: how to choose when to use PDF dark mode? By the editor's theme: a PDF is recolored when the page it's on is dark, a custom theme's included. **Use theme colors in PDFs**, off by default, uses a custom theme's own colors, light or dark
+- [ ] Maybe: A global settings window which can be used to overwrite all vaults' settings? Or simply supplant them without overwriting? (See "Settings for every vault at once" in [Future.md](Future.md))
+- [ ] Go through Fernanda's code for functions general enough to belong in Coco, such as the color ones in `ui/widgets/Colors.h` and `ui/widgets/Accent.h`
 - [ ] JP UI text
 - [x] Merriweather and Merriweather Sans looked thin and blocky at the 12 pt default on a 100% display, the tops of curved letters most of all. Google's builds carry no hinting, so nothing snaps a thin stroke to the pixel grid at 16 pixels, and Merriweather thins its strokes where a curve meets a stem. Replaced by Literata, which keeps its joins at full weight, and Lato, which is hinted (see "Rejected approaches" in [Architecture.md](Architecture.md))
 - [x] Change branding/site font when decided. Literata stays the brand's typeface, and the text default
@@ -27,7 +32,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] Add writing history to README, MS Store, and webpage
 - [ ] Scrivener comparisons in README? (Probably later, when there's more to compare)
 - [x] At a fractional display scale (125%, 150%), some one-pixel lines came out thicker than others: the rules in the settings and Writing History dialogs, menu separators, splitter handles, and the marks between tabs. Each was one logical pixel thick, which Qt fills as one device row or two depending on where it lands. They're now drawn a whole number of device pixels thick (`Style::drawHairline`; see "The style" in [Architecture.md](Architecture.md))
-- [ ] Condense code comments
+- [ ] Condense code comments. The longest are class comments: about a dozen run to 250 words or more, `TextEditor`'s and `TypingHelpers`' the longest
+- [ ] Trim [Architecture.md](Architecture.md), about 25,000 words. Keep the rules that span files and the approaches rejected, and cut what a header's own comment already says
 - [ ] Places where logging would be useful but is missing
 - [x] The Writing History dialog, left open past midnight, kept showing the previous day under Today until the next edit updated it. It now checks the date once a minute, which also catches a computer that slept through midnight, where a timer set for midnight might not
 - [x] Dragging a list's scroll bar left a row's hover wash behind: in the Git changes list, the file trees, Go to File, Manage Vaults, and the settings nav. While a scroll bar is dragged it has the mouse, so the list is sent no hover events, and it hovers the row under the pointer only when it scrolls. Moved off the rows without scrolling, or let go outside the list, the pointer left a row lit that it had never left as far as Qt knew. Each list now follows the pointer during a drag (`HoverSync::followScrollBars`)
@@ -55,8 +61,9 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] Unverified on Windows: whether the native file dialog (Import, Create new vault, Open folder as vault) keeps Fernanda's other windows from taking clicks, as Qt's own dialog does on Linux. If it doesn't, setting or unsetting the Common Vault in Manage Vaults during an Import from its drawer would delete the drawer's tree and the old Common Vault's `Vault` under the dialog, and the import would use them when the dialog returns. The fix would be for `App::setCommonVault_` to wait out nested event loops as the missing-folder check does
 - [ ] The Linux AppImage doesn't start on Ubuntu 22.04, Debian 12, Linux Mint 21, or other distros of that age. It carries no `libstdc++`, and Fernanda, built with g++ 13, needs `GLIBCXX_3.4.31`, which those distros' g++ 12 library doesn't have (the bundled Qt needs only `3.4.29`, and nothing needs a glibc newer than 2.34). It does start on Ubuntu 24.04, Debian 13, Fedora 38 and later, and Arch. Building with g++ 12 isn't an option, since Coco uses `<format>`. Until it's fixed, the README and release notes should give the minimum. The fix is to bundle g++ 13's `libstdc++` and `libgcc_s` and have the AppImage's launcher use them only when the system's are older, since an older `libstdc++` forced on a newer system breaks graphics drivers built against the system's. Linking `libstdc++` statically would leave two C++ runtimes in one process, Fernanda's and Qt's
 - [ ] The AppImage bundles only Qt's X11 platform plugin, so on a Wayland desktop Fernanda runs through XWayland, which can be blurry with fractional scaling. Bundling the Wayland plugin is a change to the AppImage step in `release.yml`
+- [ ] On macOS, a window's title bar follows the system, not the window's theme, so a light theme has a dark title bar in dark mode. AppKit colors one by its window's appearance (`NSWindow.appearance`), which would go in `TitleBars`
 - [x] Sidebar page switch buttons need constant for padding between the buttons (right now they're completely adjacent)
-- [ ] Switch line highlights (in editor, not diff) back to QPalette roles? What were they before QColor?
+- [x] Switch line highlights (in editor, not diff) back to QPalette roles? The editor now reads the palette's `AlternateBase`, which holds a custom theme's own highlight, or the soft blue or muted red
 - [ ] Would very much like a way to update the FocusTimer's current time in the context menu and tooltip in real time
 - [ ] Perhaps change FocusTimer icon to hourglass
 - [x] May want to allow clicking to left or right of file in tree to also clear selection (right now clearing selection only works when clicking below all files in a tree)
@@ -91,6 +98,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] The "Options" heading in the settings dialog took the hover wash, as if it could be chosen. An item view marks the row under the mouse as hovered even when it's disabled, so `Style` now gives a disabled row no hover wash
 - [x] Clicking "Check for updates" moved focus to the next control. The button was disabled while a check ran, and a disabled widget gives up focus. It now stays enabled: asking again starts no second check
 - [x] A combo box's drop-down list showed two edges, a rounded panel inside a square window, and was narrower than its box, cutting off "System default". `Style` now draws the list's window as a menu's (see "The style" in [Architecture.md](Architecture.md))
+- [x] A combo box's drop-down list stayed in the system's colors in a window with another theme: white over a dark settings dialog. Qt gives the list the application's palette, not its box's. `Style` now sets the box's on it (see "Themes" in [Architecture.md](Architecture.md))
+- [x] The debug log's selected text was black on grey, it had a blue border while focused, and its scroll bar was black on black. It now reverses its colors for a selection, has no border, and uses the dark theme's scroll bar
 - [x] A combo box's longest value could lose its last character ("English (United States)" at 125%). Qt left no room after the text once the scroll bars were made thin; `Style` adds `STYLE_FIELD_H_PADDING`
 - [x] At 100% scale, the tab close X and the tree's chevrons were lopsided. At 12 pixels Lucide's stroke is 1 pixel, and Qt draws a line that thin with a stroker that misplaces it by half a pixel. `Glyph::render` now draws larger and scales down (see "Following the palette" in [Architecture.md](Architecture.md))
 - [x] Translations didn't work. Nothing installed a `QTranslator`, and both `.ts` files were empty, since the `update_translations` target that fills them had never been run. `Translations` now installs them at launch, and the `.ts` files are filled
@@ -117,7 +126,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] An SSH key's passphrase was asked for on the terminal Fernanda was started from, so a sync hung unseen until its time ran out. On macOS and Linux, `git` now runs with no terminal and fails at once
 - [x] The Git page's file names were cut short as soon as the sidebar narrowed, since the folder's label took up to half of each row first. The name now has first claim, and the folder takes what's left, shortened from its start, or is left out
 - [x] The Git page's rows had a wide gap between each checkbox and its name. A checked list row's text now starts as far from its box as a `QCheckBox`'s label does, so the rows line up under the check-all box, box under box and text under text
-- [x] The Git page's row checkboxes followed the list's focus, not the window's: grey whenever anything else in the window had focus, and, before that, in the accent in an inactive window. The style now asks the checkbox's window whether it's active, so every checkbox dims only with its window
+- [x] The Git page's row checkboxes followed the list's focus, not the window's: grey whenever anything else in the window had focus, and, before that, in the accent in an inactive window. The style now asks the checkbox's window whether it's active, so every checkbox dimmed only with its window. (Accents no longer dim at all)
 - [x] A trust that failed, or that Git still refused after the config took it, left the Trust repository button disabled, so it couldn't be tried again. It works again after either
 - [x] The Git page's branch and sync buttons kept, or lacked, a hover wash after the sync button's counts changed its width under a still pointer, or after being disabled while the pointer passed. `HoverSync` now hands the window a mouse move at the pointer whenever either moves, resizes, or is enabled; the Common Vault drawer's header uses the same, in place of its own copy
 - [x] A repository Git refuses to trust (owned by another user, as on an exFAT drive) showed no Git page, as if there were no repository. It now shows GitHub Desktop's notice and Trust repository button
@@ -175,7 +184,11 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] A bundled dictionary is copied to the dictionaries folder once and never replaced, so a newer one in a later release doesn't reach an existing install
 - [ ] If a file reloads from disk while the editor's context menu is open, a suggestion chosen afterward is inserted wherever the word's cursor ended up, not over the word
 - [ ] Menus and drop-down lists are drawn rounded in a see-through window, which needs a compositor on Linux. Without one, the corners may show dark. `Style` could draw them square there instead. Under X11 with no compositor, a window drawn this way showed as a solid black box over Manage Vaults at first launch, where the beta warning opens
-- [ ] A web address or a file path is spellchecked piece by piece, so "github" and "com" are marked. Styled Markdown skips code, a link's address, and a bare web address, so this is left in plain text, and in Markdown with styling off
+- [x] A web address was spellchecked piece by piece in plain text, in Fountain, and in Markdown with styling off. One that starts with `http://`, `https://`, or `www.` is now skipped in every file (`WebAddress`)
+- [ ] A web address without a prefix (`github.com`) or a file path is spellchecked piece by piece, so "github" and "com" are marked
+- [x] The beta warning opened off center over a maximized window, since at launch Qt still reports the window's size from before it was maximized. With only Manage Vaults open, it blocked nothing. It and the launch message about rescue copies now belong to no window: centered on the screen, in the system's colors, and blocking every window until closed
+- [x] A theme file with a mistake in it at launch was never reported: `App` made its `Themes` before logging started. It now loads them after (`Themes::load`)
+- [x] The right-click menu over the text in Licenses was in the text's monospaced font, and Qt's own rather than Fernanda's. Licenses, the log, and the diff now share one (`ReadOnlyTextMenu`)
 - [ ] Unverified: text in decomposed Unicode form (a letter followed by a separate combining accent) is probably marked as misspelled against a dictionary that stores the single-character form. If so, normalize a word before it is checked
 - [x] A Word document's parts were found by their exact letter case, though the Open Packaging Conventions compare part names without it, so a zip holding `word/Document.xml` where the relationships name `word/document.xml` failed as not a Word document. `Zip::readEntry` now takes how to match, and the Word reader ignores case
 - [x] The Word reader (`Docx.h`) recursed for each level of XML nesting with no limit, so a crafted document with tens of thousands of nested elements overflowed the stack (confirmed under AddressSanitizer). Past 256 levels the document is now refused as damaged
@@ -193,7 +206,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Before release
 
-- [x] Make the Store listing's box art and take its screenshots ([MicrosoftStoreListing.md](MicrosoftStoreListing.md))
+- [x] Make the Store listing's box art and take its screenshots ([MicrosoftStoreListing.md](../../microsoft-store/MicrosoftStoreListing.md))
 - [x] `LogView` opens on every launch, for testing. Put it behind its command-line flag
 - [x] `CHANGELOG.md` has only a placeholder release entry. Write the real notes before tagging
 - [ ] Test the OS logout save path (`App::onCommitDataRequest_`)
@@ -351,6 +364,7 @@ What the tests in `Fernanda/tests/` don't reach.
 - [ ] A vault on a drive's root: its name from the drive's label or letter, and Rename disabled for it in Manage Vaults. Choosing the name is tested (`VaultNameTest`); a drive's root can't be made in a test
 - [ ] Snapshot scheduling past the first: the interval after a try, a lowered interval, and a clock set back. The timed tests cover the first snapshot, the switch, and a backup waiting for a snapshot
 - [ ] The link hand on Wayland. Without a mouse event to go by (Ctrl pressed with the mouse still, a view shown, focus back), the editor asks where the pointer is on screen and which widget is there (`QCursor::pos`, `QApplication::widgetAt`), which Wayland doesn't tell an app reliably. At worst the hand shows a mouse move late
+- [ ] `TitleBars`, which calls Windows itself, and the themes on screen: checked by hand. The palettes and the theme files are tested (`ThemePalettesTest`, `ThemesTest`, `AccentTest`)
 
 ## Audits
 

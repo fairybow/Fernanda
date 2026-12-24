@@ -22,9 +22,12 @@
 #include <QBrush>
 #include <QColor>
 #include <QComboBox>
+#include <QEvent>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QLineF>
 #include <QMenu>
+#include <QObject>
 #include <QPaintDevice>
 #include <QPainter>
 #include <QPainterPath>
@@ -47,6 +50,8 @@
 
 #include "ui/UiConstants.h"
 #include "ui/tabs/TabBar.h"
+#include "ui/widgets/Accent.h"
+#include "ui/widgets/Colors.h"
 
 namespace Fernanda::Ui {
 
@@ -64,7 +69,7 @@ using namespace Qt::StringLiterals;
 //   corners; the others are text, with a hover wash and short dividers
 //   (hidden beside a hovered tab, with STYLE_TAB_HOVER_HIDES_DIVIDERS)
 // - Splitter handles are hairline dividers (QSplitter's "tiny" mode, which
-//   keeps a wider grab area)
+//   keeps a wider grab area). Splitter draws its own while lit
 // - Scroll bars are thin, with no arrows
 // - Item-view rows get a rounded wash for hover and selection, not the accent,
 //   reaching over a tree row's chevron; a list's rows are taller, with the
@@ -122,20 +127,6 @@ public:
         return wash_(palette, STYLE_DIVIDER_ALPHA);
     }
 
-    // The color amount of the way from one color to another, in every
-    // channel, alpha included. Public so a widget that animates between two
-    // palette colors blends them as the style does (ToggleSwitch)
-    [[nodiscard]] static QColor
-    blend(const QColor& from, const QColor& to, qreal amount)
-    {
-        auto fraction = static_cast<float>(amount);
-        return QColor::fromRgbF(
-            from.redF() + (to.redF() - from.redF()) * fraction,
-            from.greenF() + (to.greenF() - from.greenF()) * fraction,
-            from.blueF() + (to.blueF() - from.blueF()) * fraction,
-            from.alphaF() + (to.alphaF() - from.alphaF()) * fraction);
-    }
-
     // A one-pixel line, horizontal or vertical, centered on line and running
     // its length. It's a whole number of device pixels thick: the scale
     // rounded down, and at least one, as browsers draw a 1px border. A band
@@ -143,12 +134,16 @@ public:
     // as one row or two depending on where it lands, so lines meant to match
     // come out in two thicknesses. A band a whole number of rows thick always
     // covers that many. Public so every widget that draws a line draws it
-    // this way (SettingRule)
-    static void
-    drawHairline(QPainter* painter, const QLineF& line, const QColor& color)
+    // this way (SettingRule). width is for a line meant to be thicker than one
+    // pixel (Splitter), and is rounded down the same way
+    static void drawHairline(
+        QPainter* painter,
+        const QLineF& line,
+        const QColor& color,
+        int width = 1)
     {
         auto ratio = painter->device()->devicePixelRatio();
-        auto device_pixels = qMax(1.0, std::floor(ratio));
+        auto device_pixels = qMax(1.0, std::floor(ratio * width));
         auto thickness = device_pixels / ratio;
 
         QRectF band{};
@@ -173,21 +168,14 @@ public:
         painter->restore();
     }
 
-    using QProxyStyle::polish;
-    using QProxyStyle::unpolish;
-
-    // In a light palette, the window's color is lightened toward the page's,
-    // as the platforms' greys are heavier than Fernanda wants beside white text
+    // In a light palette, the window's color is lightened toward the page's, as
+    // the platforms' greys are heavier than Fernanda wants beside white text
     // pages. A dark palette is left as it is: there, moving the window toward
-    // the page would only blur the line between the sidebar and the text. Qt
-    // runs the application's palette through this whenever it builds it,
-    // including after an OS light or dark switch, so every surface that uses
-    // the window's color (the sidebar, the tab bar, dialogs) follows
-    void polish(QPalette& palette) override
+    // the page would only blur the line between the sidebar and the text.
+    // Public so Fernanda's own light palette (ThemePalettes) gets the same
+    static void softenWindow(QPalette& palette)
     {
-        QProxyStyle::polish(palette);
-
-        if (palette.color(QPalette::Window).lightness() < 128) {
+        if (Colors::isDark(palette.color(QPalette::Window))) {
             return;
         }
 
@@ -196,26 +184,72 @@ public:
             palette.setColor(
                 group,
                 QPalette::Window,
-                blend(
+                Colors::blend(
                     palette.color(group, QPalette::Window),
                     palette.color(group, QPalette::Base),
                     STYLE_WINDOW_TOWARD_BASE));
         }
     }
 
+    // Put the current line's band (TextEditor) in the palette: one color for a
+    // light page and one for a dark one. AlternateBase is Qt's for the
+    // alternate rows of a list, which Fernanda has none of. Public for
+    // ThemePalettes, as softenWindow is
+    static void setLineHighlight(QPalette& palette)
+    {
+        auto dark = Colors::isDark(palette.color(QPalette::Base));
+
+        palette.setColor(
+            QPalette::AlternateBase,
+            dark ? LINE_HIGHLIGHT_DARK : LINE_HIGHLIGHT_LIGHT);
+    }
+
+    using QProxyStyle::polish;
+    using QProxyStyle::unpolish;
+
+    // The accent goes in first (Accent::apply), from the system's. Selected
+    // text keeps the text's own color, which reads on the faded accent behind
+    // it.
+    //
+    // Then the window's color is softened. Qt runs the application's palette
+    // through this whenever it builds it, including after an OS light or dark
+    // switch, so every surface follows
+    void polish(QPalette& palette) override
+    {
+        QProxyStyle::polish(palette);
+        Accent::apply(palette, systemAccent_(palette));
+
+        for (auto group :
+             { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+            palette.setColor(
+                group,
+                QPalette::HighlightedText,
+                palette.color(group, QPalette::Text));
+        }
+
+        softenWindow(palette);
+        setLineHighlight(palette);
+    }
+
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll
     // bars, but not on tab bars or item views, whose hover washes need them.
     //
-    // A menu has rounded corners and a soft shadow (drawMenuPanel_), so its
-    // window must be see-through, with the system's square shadow off, both set
-    // before the window is first made. On Windows only a frameless window can
-    // be see-through (Qt::WA_TranslucentBackground), and a popup must say it's
-    // frameless, so the flag goes first. A combo box's list gets the same
-    // (isComboPopup_), since Qt fills it with the menu panel, which an opaque
-    // square window would show inside a second edge
+    // A menu, and a combo box's list, has rounded corners and a soft shadow
+    // (drawMenuPanel_), so its window is see-through, without the system's
+    // square shadow, set before the window is made. Windows allows that only
+    // for a frameless window, so that flag goes first.
+    //
+    // A dialog, a menu, or a drop-down list takes its vault window's palette:
+    // Qt stops a palette at a window unless told to pass it on, and a drop-down
+    // list needs more (eventFilter). A tooltip keeps the system's
     void polish(QWidget* widget) override
     {
         QProxyStyle::polish(widget);
+
+        if (inheritsPalette_(widget)) {
+            widget->setAttribute(Qt::WA_WindowPropagation, true);
+        }
+
         setHoverTracked_(widget, true);
 
         // An item view's frame paints its background, rounded
@@ -230,13 +264,56 @@ public:
             widget->setWindowFlags(widget->windowFlags() | MENU_WINDOW_FLAGS_);
             widget->setAttribute(Qt::WA_TranslucentBackground, true);
         }
+
+        if (isComboPopup_(widget)) {
+            widget->installEventFilter(this);
+        }
+    }
+
+    // Qt gives a drop-down list the application's palette when it makes the
+    // list and at each change after (QComboBoxPrivate::
+    // updateViewContainerPaletteAndOpacity), and its rows take the
+    // application's menu colors for any the list only inherits
+    // (QComboMenuDelegate::getStyleOption). So the list and its window are
+    // given their combo box's palette, as if every color in it had been set on
+    // them. Window is Base there: Qt fills the rows with it, and they match the
+    // panel behind them (drawMenuPanel_).
+    //
+    // Setting the same palette twice does nothing, which ends the round of
+    // palette changes this starts
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show ||
+            event->type() == QEvent::PaletteChange) {
+            if (auto* popup = qobject_cast<QWidget*>(watched);
+                isComboPopup_(popup)) {
+                auto* combo = qobject_cast<QComboBox*>(popup->parentWidget());
+                auto palette = combo->palette();
+                palette.setColor(
+                    QPalette::Window,
+                    palette.color(QPalette::Base));
+                palette.setResolveMask(~QPalette::ResolveMask{ 0 });
+                popup->setPalette(palette);
+                combo->view()->setPalette(palette);
+            }
+        }
+
+        return QProxyStyle::eventFilter(watched, event);
     }
 
     void unpolish(QWidget* widget) override
     {
+        if (isComboPopup_(widget)) {
+            widget->removeEventFilter(this);
+        }
+
         if (qobject_cast<QMenu*>(widget) || isComboPopup_(widget)) {
             widget->setAttribute(Qt::WA_TranslucentBackground, false);
             widget->setWindowFlags(widget->windowFlags() & ~MENU_WINDOW_FLAGS_);
+        }
+
+        if (inheritsPalette_(widget)) {
+            widget->setAttribute(Qt::WA_WindowPropagation, false);
         }
 
         setHoverTracked_(widget, false);
@@ -500,7 +577,7 @@ public:
 
         case PE_IndicatorCheckBox:
         case PE_IndicatorItemViewItemCheck:
-            drawCheckIndicator_(option, painter, widget);
+            drawCheckIndicator_(option, painter);
             return;
 
         case PE_PanelLineEdit:
@@ -594,9 +671,16 @@ public:
                 // the current one
                 QStyleOptionTab copy(*tab);
                 copy.rect.setTop(copy.rect.top() + STYLE_TAB_TOP_GAP);
-                if (!(tab->state & State_Selected)) {
-                    setAllGroups_(
-                        copy.palette,
+
+                // The current tab is filled with Base, so its title is in the
+                // color text has there, which isn't the window's when the
+                // editor's theme differs
+                if (tab->state & State_Selected) {
+                    copy.palette.setColor(
+                        QPalette::WindowText,
+                        tab->palette.color(QPalette::Text));
+                } else {
+                    copy.palette.setColor(
                         QPalette::WindowText,
                         wash_(tab->palette, STYLE_MUTED_TEXT_ALPHA));
                 }
@@ -628,10 +712,10 @@ public:
                 // A default button's label sits on the accent
                 if (isDefaultButton_(button)) {
                     QStyleOptionButton copy(*button);
-                    setAllGroups_(
-                        copy.palette,
+                    copy.palette.setColor(
                         QPalette::ButtonText,
-                        button->palette.color(QPalette::HighlightedText));
+                        Accent::textOn(
+                            button->palette.color(QPalette::Accent)));
                     QProxyStyle::drawControl(element, &copy, painter, widget);
                     return;
                 }
@@ -721,6 +805,33 @@ private:
     static constexpr auto MENU_WINDOW_FLAGS_ =
         Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint;
 
+    // The accent chosen in the system's settings, from a palette Qt built. On
+    // Windows, Qt keeps that color in Highlight, and in Accent a shade of it,
+    // darker in light mode and lighter in dark. Elsewhere it's in Accent. Made
+    // opaque, since polishing leaves Highlight faded, and a palette may be
+    // polished twice.
+    //
+    // A platform may also give one kind of widget (buttons, item views) a
+    // palette of its own, and KDE's set everything but the accent, which is
+    // then black. Such a palette takes the application's, already polished
+    [[nodiscard]] static QColor systemAccent_(const QPalette& palette)
+    {
+        if (palette.isBrushSet(QPalette::Active, QPalette::Highlight) &&
+            !palette.isBrushSet(QPalette::Active, QPalette::Accent)) {
+            return QGuiApplication::palette().color(
+                QPalette::Active,
+                QPalette::Accent);
+        }
+
+#if defined(Q_OS_WIN)
+        auto accent = palette.color(QPalette::Active, QPalette::Highlight);
+#else
+        auto accent = palette.color(QPalette::Active, QPalette::Accent);
+#endif
+        accent.setAlpha(255);
+        return accent;
+    }
+
     // A combo box's drop-down list: the popup window Qt makes for it, as a
     // child of the combo box. Its class is private to Qt, so it's known by
     // where it sits instead. Only a combo box that can't be typed in gets a
@@ -734,6 +845,13 @@ private:
 
         auto* combo = qobject_cast<const QComboBox*>(widget->parentWidget());
         return combo && !combo->isEditable();
+    }
+
+    // A window that belongs to another widget, tooltips aside
+    [[nodiscard]] static bool inheritsPalette_(const QWidget* widget)
+    {
+        return widget->isWindow() && widget->parentWidget() &&
+               widget->windowType() != Qt::ToolTip;
     }
 
     static void setHoverTracked_(QWidget* widget, bool on)
@@ -753,16 +871,6 @@ private:
         auto color = palette.color(QPalette::WindowText);
         color.setAlphaF(alpha);
         return color;
-    }
-
-    static void setAllGroups_(
-        QPalette& palette,
-        QPalette::ColorRole role,
-        const QColor& color)
-    {
-        palette.setColor(QPalette::Active, role, color);
-        palette.setColor(QPalette::Inactive, role, color);
-        palette.setColor(QPalette::Disabled, role, color);
     }
 
     static void fillRounded_(
@@ -833,11 +941,11 @@ private:
         auto hovered = option->state & State_MouseOver;
 
         if (button && isDefaultButton_(button)) {
-            auto accent = option->palette.color(QPalette::Highlight);
+            auto accent = option->palette.color(QPalette::Accent);
             if (pressed) {
-                accent = accent.darker(115);
+                accent = Accent::pressed(accent);
             } else if (hovered) {
-                accent = accent.lighter(108);
+                accent = Accent::hovered(accent);
             }
             drawBordered_(painter, option->rect, accent, accent);
             return;
@@ -865,7 +973,7 @@ private:
             painter,
             option->rect,
             palette.brush(QPalette::Button),
-            focused ? palette.color(QPalette::Highlight)
+            focused ? palette.color(QPalette::Accent)
                     : wash_(palette, STYLE_CONTROL_BORDER_ALPHA));
 
         if (pressed || hovered) {
@@ -890,23 +998,13 @@ private:
 
     // A checkbox, a QCheckBox's or an item view's, in the indicator's rect:
     // a rounded square, bordered as a field when off, and filled with the
-    // accent and holding a check (on) or a dash (partly on) otherwise.
-    //
-    // The accent follows the window: an inactive window's is muted, and only
-    // then. The window is asked directly. A QCheckBox's palette is set to its
-    // window's group, but an item view leaves its rows' palettes active, and
-    // clears State_Active from its rows whenever the view itself lacks focus,
-    // as it dims a selection; read from either, a list's checkboxes would
-    // stay in the accent in an inactive window, or grey in an active one
-    static void drawCheckIndicator_(
-        const QStyleOption* option,
-        QPainter* painter,
-        const QWidget* widget)
+    // accent and holding a check (on) or a dash (partly on) otherwise. A
+    // disabled one is the same, faded, so its fill is the active accent's
+    static void
+    drawCheckIndicator_(const QStyleOption* option, QPainter* painter)
     {
         const auto& palette = option->palette;
-        auto active = widget ? widget->isActiveWindow()
-                             : option->state.testFlag(State_Active);
-        auto group = active ? QPalette::Active : QPalette::Inactive;
+        auto fill = palette.color(QPalette::Active, STYLE_CHECKBOX_ON_ROLE);
         auto side = qMin(option->rect.width(), option->rect.height());
         QRectF box(
             option->rect.x() + (option->rect.width() - side) / 2.0,
@@ -937,13 +1035,13 @@ private:
         }
 
         painter->setPen(Qt::NoPen);
-        painter->setBrush(palette.color(group, STYLE_CHECKBOX_ON_ROLE));
+        painter->setBrush(fill);
         painter->drawRoundedRect(
             box,
             STYLE_CHECKBOX_RADIUS,
             STYLE_CHECKBOX_RADIUS);
 
-        QPen mark(palette.color(group, STYLE_CHECKBOX_MARK_ROLE));
+        QPen mark(Accent::textOn(fill));
         mark.setWidthF(STYLE_CHECKBOX_MARK_WIDTH);
         mark.setCapStyle(Qt::RoundCap);
         mark.setJoinStyle(Qt::RoundJoin);
@@ -988,7 +1086,7 @@ private:
             painter,
             option->rect,
             palette.brush(QPalette::Base),
-            focused ? palette.color(QPalette::Highlight)
+            focused ? palette.color(QPalette::Accent)
                     : wash_(palette, STYLE_CONTROL_BORDER_ALPHA));
         return true;
     }
@@ -1012,8 +1110,7 @@ private:
             STYLE_COMBO_ARROW_INSET,
             -STYLE_COMBO_ARROW_INSET,
             -STYLE_COMBO_ARROW_INSET);
-        setAllGroups_(
-            arrow.palette,
+        arrow.palette.setColor(
             QPalette::ButtonText,
             wash_(combo->palette, STYLE_MUTED_TEXT_ALPHA));
         QProxyStyle::drawPrimitive(
@@ -1058,7 +1155,7 @@ private:
             painter,
             filled,
             radius,
-            enabled ? palette.color(QPalette::Highlight)
+            enabled ? palette.color(QPalette::Accent)
                     : wash_(palette, STYLE_PRESSED_ALPHA));
 
         qreal diameter = STYLE_SLIDER_HANDLE_DIAMETER;
@@ -1375,7 +1472,7 @@ private:
                 painter,
                 indicator,
                 STYLE_LIST_INDICATOR_WIDTH / 2.0,
-                item->palette.color(QPalette::Highlight));
+                item->palette.color(QPalette::Accent));
         }
     }
 

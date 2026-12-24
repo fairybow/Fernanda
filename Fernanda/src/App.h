@@ -42,6 +42,7 @@
 #include "core/app/BundledFonts.h"
 #include "core/app/CMakeMacroGuard.h"
 #include "core/app/Clargs.h"
+#include "core/app/Themes.h"
 #include "core/app/Translations.h"
 #include "core/app/VaultEntry.h"
 #include "core/app/VaultOrder.h"
@@ -61,6 +62,10 @@
 #include "ui/dialogs/RescueNotice.h"
 #include "ui/windows/ManageVaults.h"
 #include "ui/windows/VaultWindow.h"
+
+#if defined(Q_OS_WIN)
+#    include "ui/windows/TitleBars.h"
+#endif
 
 namespace Fernanda {
 
@@ -103,6 +108,10 @@ public:
         // after logging so a font that fails to load is reported
         BundledFonts::registerFonts();
 
+        // Before any window, which asks for its vault's themes as it's made,
+        // and after logging, so a mistake in a theme is reported
+        themes_.load();
+
         // Before any window too: a text view asks for its vault's dictionary
         // as it's made
         SpellCheckers::installBundled(AppDirs::dictionaries());
@@ -118,9 +127,9 @@ public:
         buildActions_();
 
         initCommonVault_();
-        auto* front = restoreSessionOrShowManageVaults_();
-        maybeShowBetaAlert_(front);
-        maybeShowLastExitRescues_(front);
+        restoreSessionOrShowManageVaults_();
+        maybeShowBetaAlert_();
+        maybeShowLastExitRescues_();
 
         // The Store updates its own version, and allows no other way to
         // update, so the Store version never checks
@@ -264,6 +273,10 @@ private:
     // window. Windows borrow it; App outlives them all
     SpellCheckers spellCheckers_{ AppDirs::dictionaries() };
 
+    // The custom themes, shipped and the user's, read once and shared by every
+    // window. Windows borrow it; App outlives them all
+    Themes themes_{ Coco::Path(":/themes"), AppDirs::themes() };
+
     // Whether a newer Fernanda has been released. Windows show what it found;
     // App saves its settings
     Updater updater_{};
@@ -317,6 +330,13 @@ private:
         // Before any window, so every widget is made in Fernanda's style. It
         // replaces whatever style a -style argument asked for
         setStyle(new Ui::Style);
+
+#if defined(Q_OS_WIN)
+        new Ui::TitleBars(this);
+#endif
+
+        // Fernanda's own menus have no icons. Qt's, in every box to type in, do
+        setAttribute(Qt::AA_DontShowIconsInMenus);
 
         setQuitOnLastWindowClosed(false);
 
@@ -465,11 +485,10 @@ private:
     // vault; a moved or deleted one is skipped. Each goes through
     // onOpenOrMakeVaultRequested_, and none is open yet, so none returns early.
     // When none qualifies (a fresh install, or every folder gone), the picker
-    // shows instead of a guess. Returns the window in front: the last vault's,
-    // or the picker
-    QWidget* restoreSessionOrShowManageVaults_()
+    // shows instead of a guess
+    void restoreSessionOrShowManageVaults_()
     {
-        Coco::Path front{};
+        auto opened = false;
 
         for (const auto& root : appConfig_.openVaultPaths()) {
             if (!root.exists()) {
@@ -477,35 +496,32 @@ private:
             }
 
             onOpenOrMakeVaultRequested_(root);
-            front = root;
+            opened = true;
         }
 
-        if (front.isEmpty()) {
+        if (!opened) {
             openManageVaults_();
-            return manageVaults_;
         }
-
-        return openVaults_.value(PathKey::of(resolvedRoot_(front))).vaultWindow;
     }
 
-    // The beta warning, over the window in front, unless this version's was
-    // muted (AppConfig::betaAlertMutedFor). A stable build has none
-    void maybeShowBetaAlert_(QWidget* front)
+    // The beta warning, unless this version's was muted
+    // (AppConfig::betaAlertMutedFor). A stable build has none
+    void maybeShowBetaAlert_()
     {
         if (!VERSION_IS_PRERELEASE ||
             appConfig_.betaAlertMutedFor() == VERSION_FULL_QSTRING) {
             return;
         }
 
-        BetaAlert::open(front, [this] {
+        BetaAlert::open([this] {
             appConfig_.setBetaAlertMutedFor(VERSION_FULL_QSTRING);
             appConfig_.save();
         });
     }
 
-    // Rescue copies made as Fernanda last closed, told over the window in
-    // front. Cleared as soon as shown, so they're told once
-    void maybeShowLastExitRescues_(QWidget* front)
+    // Rescue copies made as Fernanda last closed. Cleared as soon as shown, so
+    // they're told once
+    void maybeShowLastExitRescues_()
     {
         auto folders = appConfig_.unseenRescueFolders();
         auto failures = appConfig_.unseenRescueFailures();
@@ -517,7 +533,7 @@ private:
         appConfig_.clearUnseenRescues();
         appConfig_.save();
 
-        RescueNotice::openForLastExit(front, folders, failures);
+        RescueNotice::openForLastExit(folders, failures);
     }
 
     // The store copied unsaved text on its own account: a last view's save
@@ -1116,7 +1132,8 @@ private:
             appActions_,
             &spellCheckers_,
             &updater_,
-            &translations_);
+            &translations_,
+            &themes_);
 
         openVaults_.insert(root_key, { vault, window });
 

@@ -16,10 +16,13 @@
 #pragma once
 
 #include <optional>
+#include <utility>
 
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QLatin1StringView>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QString>
 #include <QtMinMax>
 
@@ -27,6 +30,7 @@
 
 #include "core/files/Io.h"
 #include "core/files/JsonIo.h"
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultDotDir.h"
 
 // Per-vault configuration: the committed files in <vaultRoot>/.fernanda/, the
@@ -44,10 +48,11 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the text, Markdown, and Fountain fonts,
-// whether tabs show their header, as Obsidian's does, whether the window
-// shows its menu bar, and whether PDFs follow dark mode; settings.json
-// (Obsidian's app.json) holds the rest. load and save handle both.
+// Two files: appearance.json holds the themes, the accent colors, the text,
+// Markdown, and Fountain fonts, whether tabs show their header, as Obsidian's
+// does, whether the window shows its menu bar, and whether PDFs follow dark
+// mode; settings.json (Obsidian's app.json) holds the rest. load and save
+// handle both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -65,6 +70,17 @@ class VaultConfig
 public:
     // --- Defaults ------------------------------------------------------------
 
+    // The window and the editor are both the system's until chosen otherwise
+    static constexpr auto DEFAULT_WINDOW_THEME = ThemeChoice::System;
+    static constexpr auto DEFAULT_EDITOR_THEME = ThemeChoice::System;
+
+    // The custom theme each has until one is picked, so choosing Custom shows
+    // one at once. One of the shipped ones (resources/themes/)
+    static constexpr auto DEFAULT_CUSTOM_THEME = "Cuttlefish";
+
+    // The accent colors have no constant: none chosen means the theme's, or
+    // the system's, which only the palettes know (Ui::ThemePalettes).
+    //
     // Literata is bundled (BundledFonts), so the default renders the same on
     // every machine. Sizes are in points, as QFont takes them, so they scale
     // with the display like the rest of the UI. The MIN/MAX bounds are the
@@ -103,6 +119,11 @@ public:
     // Whether PDF pages are recolored in dark mode (PdfPageView).
     // On; Obsidian's "Adapt to theme" is off until switched on
     static constexpr bool DEFAULT_PDF_FOLLOWS_DARK_MODE = true;
+
+    // Whether PDF pages take a custom editor theme's colors, a light one's
+    // included. Off, as Obsidian's are plain in any theme, and colored text can
+    // be hard to read in a strongly colored one
+    static constexpr bool DEFAULT_PDF_USES_THEME_COLORS = false;
 
     // The status bar. The word counter is on, showing what Obsidian's shows
     // (words and characters) plus selection counts; the cursor position is
@@ -244,6 +265,37 @@ public:
 
     // --- Getters -------------------------------------------------------------
 
+    [[nodiscard]] ThemeChoice windowTheme() const
+    {
+        return windowTheme_.value_or(DEFAULT_WINDOW_THEME);
+    }
+
+    // The theme of the current tab and the page under it
+    [[nodiscard]] ThemeChoice editorTheme() const
+    {
+        return editorTheme_.value_or(DEFAULT_EDITOR_THEME);
+    }
+
+    // The custom theme picked for each, by name. Kept while another choice is
+    // in use, so going back to Custom goes back to it. It may name a theme this
+    // computer doesn't have
+    [[nodiscard]] QString customWindowTheme() const
+    {
+        return customWindowTheme_.value_or(
+            QString::fromLatin1(DEFAULT_CUSTOM_THEME));
+    }
+
+    [[nodiscard]] QString customEditorTheme() const
+    {
+        return customEditorTheme_.value_or(
+            QString::fromLatin1(DEFAULT_CUSTOM_THEME));
+    }
+
+    // The accent colors chosen for the window and the editor as "#rrggbb", or
+    // empty to follow that part's theme
+    [[nodiscard]] QString windowAccent() const { return windowAccent_; }
+    [[nodiscard]] QString editorAccent() const { return editorAccent_; }
+
     [[nodiscard]] QString textFontFamily() const
     {
         return textFontFamily_.isEmpty()
@@ -303,6 +355,11 @@ public:
     [[nodiscard]] bool pdfFollowsDarkMode() const
     {
         return pdfFollowsDarkMode_.value_or(DEFAULT_PDF_FOLLOWS_DARK_MODE);
+    }
+
+    [[nodiscard]] bool pdfUsesThemeColors() const
+    {
+        return pdfUsesThemeColors_.value_or(DEFAULT_PDF_USES_THEME_COLORS);
     }
 
     [[nodiscard]] bool wordCounterEnabled() const
@@ -508,6 +565,38 @@ public:
     // Each returns whether the resolved value changed (see class note). Memory
     // only; the Vault decides when to save
 
+    [[nodiscard]] bool setWindowTheme(ThemeChoice theme)
+    {
+        return setTheme_(windowTheme_, windowTheme(), theme);
+    }
+
+    [[nodiscard]] bool setEditorTheme(ThemeChoice theme)
+    {
+        return setTheme_(editorTheme_, editorTheme(), theme);
+    }
+
+    [[nodiscard]] bool setCustomWindowTheme(const QString& name)
+    {
+        return setCustomTheme_(customWindowTheme_, customWindowTheme(), name);
+    }
+
+    [[nodiscard]] bool setCustomEditorTheme(const QString& name)
+    {
+        return setCustomTheme_(customEditorTheme_, customEditorTheme(), name);
+    }
+
+    // Empty goes back to the theme's. Anything else that isn't "#rrggbb" is
+    // refused
+    [[nodiscard]] bool setWindowAccent(const QString& color)
+    {
+        return setAccent_(windowAccent_, color);
+    }
+
+    [[nodiscard]] bool setEditorAccent(const QString& color)
+    {
+        return setAccent_(editorAccent_, color);
+    }
+
     [[nodiscard]] bool setTextFontFamily(const QString& family)
     {
         if (family.isEmpty() || family == textFontFamily()) {
@@ -581,6 +670,11 @@ public:
     [[nodiscard]] bool setPdfFollowsDarkMode(bool follows)
     {
         return setBool_(pdfFollowsDarkMode_, pdfFollowsDarkMode(), follows);
+    }
+
+    [[nodiscard]] bool setPdfUsesThemeColors(bool uses)
+    {
+        return setBool_(pdfUsesThemeColors_, pdfUsesThemeColors(), uses);
     }
 
     [[nodiscard]] bool setWordCounterEnabled(bool enabled)
@@ -842,6 +936,20 @@ public:
     {
         auto appearance = JsonIo::read(appearancePath_(vaultRoot));
 
+        readTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
+        readTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
+        readCustomTheme_(
+            appearance,
+            CUSTOM_WINDOW_THEME_KEY_,
+            customWindowTheme_);
+        readCustomTheme_(
+            appearance,
+            CUSTOM_EDITOR_THEME_KEY_,
+            customEditorTheme_);
+
+        readAccent_(appearance, WINDOW_ACCENT_KEY_, windowAccent_);
+        readAccent_(appearance, EDITOR_ACCENT_KEY_, editorAccent_);
+
         if (auto value = appearance.value(TEXT_FONT_FAMILY_KEY_);
             value.isString() && !value.toString().isEmpty()) {
             textFontFamily_ = value.toString();
@@ -879,6 +987,7 @@ public:
         readBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         readBool_(appearance, MENU_BAR_KEY_, menuBar_);
         readBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
+        readBool_(appearance, PDF_USES_THEME_COLORS_KEY_, pdfUsesThemeColors_);
 
         auto settings = JsonIo::read(settingsPath_(vaultRoot));
 
@@ -1003,6 +1112,25 @@ public:
 
         QJsonObject appearance{};
 
+        writeTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
+        writeTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
+
+        if (customWindowTheme_) {
+            appearance[CUSTOM_WINDOW_THEME_KEY_] = *customWindowTheme_;
+        }
+
+        if (customEditorTheme_) {
+            appearance[CUSTOM_EDITOR_THEME_KEY_] = *customEditorTheme_;
+        }
+
+        if (!windowAccent_.isEmpty()) {
+            appearance[WINDOW_ACCENT_KEY_] = windowAccent_;
+        }
+
+        if (!editorAccent_.isEmpty()) {
+            appearance[EDITOR_ACCENT_KEY_] = editorAccent_;
+        }
+
         if (!textFontFamily_.isEmpty()) {
             appearance[TEXT_FONT_FAMILY_KEY_] = textFontFamily_;
         }
@@ -1032,6 +1160,7 @@ public:
         writeBool_(appearance, TAB_HEADER_KEY_, tabHeader_);
         writeBool_(appearance, MENU_BAR_KEY_, menuBar_);
         writeBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
+        writeBool_(appearance, PDF_USES_THEME_COLORS_KEY_, pdfUsesThemeColors_);
 
         QJsonObject settings{};
 
@@ -1121,12 +1250,20 @@ public:
     }
 
 private:
-    // Named once because load and save both use each one. Obsidian's own key
-    // for the family is textFontFamily, and for its tab title bar
-    // showViewHeader; its size is baseFontSize (in px), not mirrored here since
-    // ours is points. Obsidian has no menu bar switch, so showMenuBar is named
-    // to match showViewHeader
+    // Named once because load and save both use each one. An accent is held as
+    // Obsidian's one accentColor is, "#rrggbb". Obsidian's key for the family
+    // is textFontFamily, and for its tab title bar showViewHeader; its size is
+    // baseFontSize (in px), not mirrored here since ours is points. Obsidian
+    // has no menu bar switch, so showMenuBar is named to match showViewHeader
     static inline const QString APPEARANCE_FILE_NAME_ = u"appearance.json"_s;
+    static inline const QString WINDOW_THEME_KEY_ = u"windowTheme"_s;
+    static inline const QString EDITOR_THEME_KEY_ = u"editorTheme"_s;
+    static inline const QString CUSTOM_WINDOW_THEME_KEY_ =
+        u"customWindowTheme"_s;
+    static inline const QString CUSTOM_EDITOR_THEME_KEY_ =
+        u"customEditorTheme"_s;
+    static inline const QString WINDOW_ACCENT_KEY_ = u"windowAccent"_s;
+    static inline const QString EDITOR_ACCENT_KEY_ = u"editorAccent"_s;
     static inline const QString TEXT_FONT_FAMILY_KEY_ = u"textFontFamily"_s;
     static inline const QString TEXT_FONT_SIZE_KEY_ = u"textFontSize"_s;
     static inline const QString TEXT_FONT_BOLD_KEY_ = u"textFontBold"_s;
@@ -1143,6 +1280,8 @@ private:
     static inline const QString MENU_BAR_KEY_ = u"showMenuBar"_s;
     static inline const QString PDF_FOLLOWS_DARK_MODE_KEY_ =
         u"pdfFollowsDarkMode"_s;
+    static inline const QString PDF_USES_THEME_COLORS_KEY_ =
+        u"pdfUsesThemeColors"_s;
 
     // settings.json. The bare item name is the item's own switch; its parts
     // carry the name as a prefix
@@ -1199,6 +1338,12 @@ private:
     static inline const QString SNAPSHOTS_KEPT_KEY_ = u"snapshotsKept"_s;
 
     // Empty / nullopt == unset; the getter substitutes the default
+    std::optional<ThemeChoice> windowTheme_{};
+    std::optional<ThemeChoice> editorTheme_{};
+    std::optional<QString> customWindowTheme_{};
+    std::optional<QString> customEditorTheme_{};
+    QString windowAccent_{};
+    QString editorAccent_{};
     QString textFontFamily_{};
     std::optional<int> textFontSize_{};
     std::optional<bool> textFontBold_{};
@@ -1210,6 +1355,7 @@ private:
     std::optional<bool> tabHeader_{};
     std::optional<bool> menuBar_{};
     std::optional<bool> pdfFollowsDarkMode_{};
+    std::optional<bool> pdfUsesThemeColors_{};
 
     std::optional<bool> wordCounterEnabled_{};
     std::optional<bool> wordCounterWords_{};
@@ -1254,6 +1400,102 @@ private:
     std::optional<bool> snapshotsEnabled_{};
     std::optional<int> snapshotInterval_{};
     std::optional<int> snapshotsKept_{};
+
+    // The names the themes are written by
+    static constexpr std::pair<ThemeChoice, QLatin1StringView>
+        THEME_NAMES_[] = {
+            { ThemeChoice::System, QLatin1StringView("system") },
+            { ThemeChoice::Light,  QLatin1StringView("light")  },
+            { ThemeChoice::Dark,   QLatin1StringView("dark")   },
+            { ThemeChoice::Custom, QLatin1StringView("custom") }
+    };
+
+    [[nodiscard]] static bool setTheme_(
+        std::optional<ThemeChoice>& stored,
+        ThemeChoice current,
+        ThemeChoice theme)
+    {
+        if (theme == current) {
+            return false;
+        }
+
+        stored = theme;
+        return true;
+    }
+
+    [[nodiscard]] static bool setCustomTheme_(
+        std::optional<QString>& stored,
+        const QString& current,
+        const QString& name)
+    {
+        if (name.isEmpty() || name == current) {
+            return false;
+        }
+
+        stored = name;
+        return true;
+    }
+
+    static void readCustomTheme_(
+        const QJsonObject& json,
+        const QString& key,
+        std::optional<QString>& stored)
+    {
+        if (auto name = json.value(key).toString(); !name.isEmpty()) {
+            stored = name;
+        }
+    }
+
+    // Whether text is "#rrggbb", the one way an accent is stored
+    [[nodiscard]] static bool isHexColor_(const QString& text)
+    {
+        static const QRegularExpression color(u"^#[0-9A-Fa-f]{6}\\z"_s);
+        return color.match(text).hasMatch();
+    }
+
+    [[nodiscard]] static bool setAccent_(QString& stored, const QString& color)
+    {
+        if (color == stored || (!color.isEmpty() && !isHexColor_(color))) {
+            return false;
+        }
+
+        stored = color;
+        return true;
+    }
+
+    static void
+    readAccent_(const QJsonObject& json, const QString& key, QString& stored)
+    {
+        if (auto color = json.value(key).toString(); isHexColor_(color)) {
+            stored = color;
+        }
+    }
+
+    static void readTheme_(
+        const QJsonObject& json,
+        const QString& key,
+        std::optional<ThemeChoice>& stored)
+    {
+        auto written = json.value(key).toString();
+
+        for (const auto& [theme, name] : THEME_NAMES_) {
+            if (written == name) {
+                stored = theme;
+            }
+        }
+    }
+
+    static void writeTheme_(
+        QJsonObject& json,
+        const QString& key,
+        const std::optional<ThemeChoice>& stored)
+    {
+        for (const auto& [theme, name] : THEME_NAMES_) {
+            if (stored == theme) {
+                json[key] = QString(name);
+            }
+        }
+    }
 
     static Coco::Path appearancePath_(const Coco::Path& vaultRoot)
     {

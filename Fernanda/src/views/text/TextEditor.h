@@ -72,6 +72,7 @@
 #include "views/text/TextHighlighter.h"
 #include "views/text/TextSearch.h"
 #include "views/text/TypingHelpers.h"
+#include "views/text/WebAddress.h"
 
 namespace Fernanda {
 
@@ -121,14 +122,12 @@ private:
 // owned by the editor's document, its syntax switched but the highlighter never
 // removed (setSyntax).
 //
-// The current-line highlight is an extra selection over the caret's visual
-// row. A double-click on whitespace selects the run under the mouse.
-// Misspelled words in view get a wavy underline (paintMisspellings_), looked up
-// at each paint, with nothing stored. In styled Markdown, words in code and in
-// a link's destination aren't checked, nor, in a styled screenplay, a scene
-// heading's prefix, a scene number, or a cue (isSpellChecked). SelectionHandles
-// are painted after the text and offered each mouse event first; TypingHelpers
-// get each key press first, and hear when the caret moves.
+// The current-line highlight is an extra selection over the caret's visual row.
+// A double-click on whitespace selects the run under the mouse. Misspelled
+// words in view get a wavy underline (paintMisspellings_), looked up at each
+// paint, with nothing stored; which words are checked is isSpellCheckedIn_'s.
+// SelectionHandles are painted after the text and offered each mouse event
+// first; TypingHelpers get each key press first, and hear when the caret moves.
 //
 // In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
 // destination (linkActivated), and the pointer is a hand over a link while
@@ -334,6 +333,7 @@ public:
 
         return isSpellCheckedIn_(
             block,
+            WebAddress::find(block.text()),
             word.selectionStart() - block.position(),
             word.selectionEnd() - word.selectionStart());
     }
@@ -984,15 +984,22 @@ private:
         return line ? panelOf_(*line) : Panel_::None;
     }
 
-    // Whether a word in a block is checked, by the rules of the syntax the
-    // block is styled as: in Markdown, words in code or a link's destination
-    // aren't prose; in a screenplay, nor are a scene heading's prefix, a scene
-    // number, or a cue. A plain block's words are all checked
+    // Whether a word in a block is checked. A web address's words aren't, in
+    // any text. The rest goes by the syntax the block is styled as: in
+    // Markdown, words in code or a link's destination aren't prose; in a
+    // screenplay, nor are a scene heading's prefix, a scene number, or a cue.
+    // addresses is the block's text's (WebAddress::find), found once for all
+    // its words
     [[nodiscard]] static bool isSpellCheckedIn_(
         const QTextBlock& block,
+        const QList<WebAddress::Range>& addresses,
         qsizetype start,
         qsizetype length)
     {
+        if (WebAddress::overlaps(addresses, start, length)) {
+            return false;
+        }
+
         if (const auto* markdown = TextHighlighter::markdownLineOf(block)) {
             return MarkdownSyntax::isSpellChecked(*markdown, start, length);
         }
@@ -1152,14 +1159,11 @@ private:
         setTabStopDistance(tabWidth_ * metrics.horizontalAdvance(QChar(u' ')));
     }
 
-    // The band's color for this editor's page, light or dark (see
-    // LINE_HIGHLIGHT_LIGHT). Read when the band is built, which a palette
-    // change does again (changeEvent), so an OS light/dark switch recolors it
+    // The band's color, from the palette. Read when the band is built, which a
+    // palette change does again (changeEvent), so a theme change recolors it
     [[nodiscard]] QColor lineHighlightColor_() const
     {
-        auto dark = palette().color(QPalette::Base).lightness() < 128;
-        auto color = dark ? LINE_HIGHLIGHT_DARK : LINE_HIGHLIGHT_LIGHT;
-        return color.isValid() ? color : palette().color(LINE_HIGHLIGHT_ROLE);
+        return palette().color(LINE_HIGHLIGHT_ROLE);
     }
 
     // The editor's extra selections: the current-line band, or none. The band
@@ -1204,7 +1208,7 @@ private:
         QPainter painter(viewport());
 
         auto tint = palette().color(SEARCH_MATCH_ROLE);
-        tint.setAlpha(SEARCH_MATCH_ALPHA);
+        tint.setAlphaF(static_cast<float>(SEARCH_MATCH_ALPHA));
 
         auto selection = textCursor();
         auto selection_start = selection.selectionStart();
@@ -1298,6 +1302,7 @@ private:
             }
 
             auto text = block.text();
+            auto addresses = WebAddress::find(text);
             auto caret_in_block = caret - block.position();
             const auto* layout = block.layout();
 
@@ -1305,7 +1310,11 @@ private:
                 auto end = word.start + word.length;
 
                 if (end == caret_in_block ||
-                    !isSpellCheckedIn_(block, word.start, word.length) ||
+                    !isSpellCheckedIn_(
+                        block,
+                        addresses,
+                        word.start,
+                        word.length) ||
                     !isMisspelled(text.mid(word.start, word.length))) {
                     continue;
                 }

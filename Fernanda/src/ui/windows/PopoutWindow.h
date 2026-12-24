@@ -42,8 +42,8 @@ public:
     // No closeEvent: a pop-out holds no state. Buffers live in the store, so
     // closing one loses nothing, and VaultWindow::closeEvent's flush covers
     // files open here
-    PopoutWindow(const AppActions& appActions, Updater* updater)
-        : BaseWindow(appActions, updater)
+    PopoutWindow(const AppActions& appActions, Updater* updater, Themes* themes)
+        : BaseWindow(appActions, updater, themes)
     {
         setup_();
     }

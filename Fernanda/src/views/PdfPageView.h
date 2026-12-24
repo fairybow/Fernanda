@@ -58,6 +58,7 @@
 
 #include <Coco/Debug.h>
 
+#include "ui/widgets/Colors.h"
 #include "views/PdfRecolor.h"
 #include "views/ViewConstants.h"
 #include "views/WebLinks.h"
@@ -77,10 +78,9 @@ namespace Fernanda {
 // the spot under the point it's anchored on, a resize the spot at the top of
 // the view, and a reload the scroll position.
 //
-// Colors: in a dark palette (its Base under half lightness, as TextEditor
-// judges), unless switched off (setRecolorsInDark), each render is recolored
-// as it lands (PdfRecolor), and pages are filled with PDF_DARK_PAPER_ROLE
-// rather than white.
+// Colors: what Recoloring asks for, in a light palette or a dark one (its Base
+// is dark, Ui::Colors::isDark). Pages with colors have each render recolored as
+// it lands (PdfRecolor), and are filled with the paper color rather than white.
 //
 // Links: a left click follows the link under it. A web link opens in the
 // system's browser when WebLinks allows its scheme; a link to a place in the
@@ -92,6 +92,16 @@ class PdfPageView : public QAbstractScrollArea
     Q_OBJECT
 
 public:
+    // When pages are recolored, and in which colors: the palette's, or the
+    // regular dark ones. A light palette has only its own to give, so inLight
+    // needs themeColors
+    struct Recoloring
+    {
+        bool inDark = false;
+        bool inLight = false;
+        bool themeColors = false;
+    };
+
     PdfPageView(QPdfDocument* document, QWidget* parentFileView)
         : QAbstractScrollArea(parentFileView)
         , document_(document)
@@ -149,15 +159,10 @@ public:
         return pageRects_[page].width() / (points.width() * screenResolution_);
     }
 
-    // Whether pages are recolored in a dark palette
-    void setRecolorsInDark(bool recolors)
+    void setRecoloring(const Recoloring& recoloring)
     {
-        if (recolors == recolorsInDark_) {
-            return;
-        }
-
-        recolorsInDark_ = recolors;
-        onColorsChanged_();
+        recoloring_ = recoloring;
+        updateColors_();
     }
 
 protected:
@@ -207,13 +212,13 @@ protected:
     }
 
     // A new palette may be a switch between light and dark, or new colors for
-    // a dark page
+    // a recolored page
     void changeEvent(QEvent* event) override
     {
         QAbstractScrollArea::changeEvent(event);
 
         if (event->type() == QEvent::PaletteChange) {
-            onColorsChanged_();
+            updateColors_();
         }
     }
 
@@ -277,7 +282,9 @@ protected:
             return;
         }
 
-        QMenu menu(this);
+        // The window's, not the page's: a menu takes its parent's palette
+        // (Style::polish), and this one isn't in the editor's colors
+        QMenu menu(window());
         QAction* open_link = nullptr;
         QAction* copy_link = nullptr;
 
@@ -330,7 +337,16 @@ protected:
     }
 
 private:
-    static constexpr auto LIGHT_PAGE_COLOR_ = QColor(255, 255, 255);
+    static constexpr auto PLAIN_PAGE_COLOR_ = QColor(255, 255, 255);
+
+    // What a recolored page's black and white become
+    struct PageColors_
+    {
+        QColor ink{};
+        QColor paper{};
+
+        bool operator==(const PageColors_&) const = default;
+    };
 
     // A finished render: the image, the size it was asked for at (device
     // pixels), and the colorsVersion_ it was colored for
@@ -366,7 +382,7 @@ private:
 
     bool fitToWidth_ = true;
     qreal zoomFactor_ = 1.0;
-    bool recolorsInDark_ = true;
+    Recoloring recoloring_{};
 
     // Logical pixels per point at 100%
     qreal screenResolution_ = 1.0;
@@ -379,12 +395,12 @@ private:
     // Finished renders, by page number
     QHash<int, Render_> renders_{};
 
-    // Counts changes of colors while pages are or were recolored, so a render
-    // colored before the latest is known as stale (onColorsChanged_)
-    quint64 colorsVersion_ = 0;
+    // The colors pages are in now, or nothing when they're left as they are
+    std::optional<PageColors_> colors_{};
 
-    // Whether pages were recolored at the last change of colors
-    bool recolored_ = false;
+    // Counts changes of colors_, so a render colored before the latest is known
+    // as stale
+    quint64 colorsVersion_ = 0;
 
     // The one request out for each page that has one, by page number: a
     // render, or a recolor, that lands for any other is dropped
@@ -405,7 +421,7 @@ private:
         verticalScrollBar()->setSingleStep(PDF_SCROLL_STEP);
         horizontalScrollBar()->setSingleStep(PDF_SCROLL_STEP);
         viewport()->setMouseTracking(true);
-        recolored_ = recolors_();
+        updateColors_();
 
         linkModel_ = new QPdfLinkModel(this);
         linkModel_->setDocument(document_);
@@ -483,7 +499,7 @@ private:
             return;
         }
 
-        if (!recolors_()) {
+        if (!colors_) {
             keepRender_(page, request->serial, image, colorsVersion_);
             return;
         }
@@ -500,8 +516,8 @@ private:
         QtConcurrent::run(
             PdfRecolor::recolored,
             image,
-            palette().color(PDF_DARK_INK_ROLE),
-            palette().color(PDF_DARK_PAPER_ROLE))
+            colors_->ink,
+            colors_->paper)
             .then(this, [this, page, serial, version](const QImage& colored) {
                 keepRender_(page, serial, colored, version);
             });
@@ -737,33 +753,39 @@ private:
         verticalScrollBar()->setValue(y);
     }
 
-    // Whether pages are recolored: switched on, in a dark palette
-    [[nodiscard]] bool recolors_() const
+    // The colors pages take in the palette now, or nothing to leave them
+    [[nodiscard]] std::optional<PageColors_> colorsNow_() const
     {
-        return recolorsInDark_ &&
-               palette().color(QPalette::Base).lightness() < 128;
+        auto dark = Ui::Colors::isDark(palette().color(QPalette::Base));
+
+        if (dark ? !recoloring_.inDark : !recoloring_.inLight) {
+            return {};
+        }
+
+        if (!recoloring_.themeColors) {
+            return PageColors_{ PDF_PLAIN_DARK_INK, PDF_PLAIN_DARK_PAPER };
+        }
+
+        return PageColors_{ palette().color(PDF_INK_ROLE),
+                            palette().color(PDF_PAPER_ROLE) };
     }
 
-    // A change of palette or of the switch. Kept renders go stale only if
-    // pages are recolored now or were before: a render that isn't recolored
-    // doesn't depend on the palette
-    void onColorsChanged_()
+    // After a change of palette or of recoloring_. Kept renders go stale only
+    // if the pages' own colors changed
+    void updateColors_()
     {
-        auto recolors = recolors_();
-
-        if (recolors || recolored_) {
+        if (auto colors = colorsNow_(); colors != colors_) {
+            colors_ = colors;
             ++colorsVersion_;
         }
 
-        recolored_ = recolors;
         viewport()->update();
     }
 
     // What a page shows where nothing is drawn, and before its render lands
     [[nodiscard]] QColor pageColor_() const
     {
-        return recolors_() ? palette().color(PDF_DARK_PAPER_ROLE)
-                           : LIGHT_PAGE_COLOR_;
+        return colors_ ? colors_->paper : PLAIN_PAGE_COLOR_;
     }
 
     // The page nearest a height in the document: the one it falls on, or, in

@@ -284,7 +284,9 @@ private:
         trustText_->setWordWrap(true);
         trustText_->setTextFormat(Qt::PlainText);
 
+        // In the accent, as the notice's one action
         trustButton_ = new QPushButton(tr("Trust repository"), trust);
+        trustButton_->setDefault(true);
 
         connect(trustButton_, &QPushButton::clicked, this, [this] {
             trustButton_->setEnabled(false);

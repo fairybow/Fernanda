@@ -83,6 +83,7 @@
 #include "ui/tabs/PagePin.h"
 #include "ui/tabs/TabHistory.h"
 #include "ui/tabs/TabPaneTree.h"
+#include "ui/widgets/Splitter.h"
 #include "ui/windows/BaseWindow.h"
 #include "ui/windows/FileSwitcher.h"
 #include "ui/windows/PopoutWindow.h"
@@ -111,7 +112,8 @@ public:
     // base adopts them, and this window hands the set on to every pop-out it
     // makes. spellCheckers is App's too, and is where each text view's
     // dictionary comes from. So are updater and translations, which the
-    // settings dialog's General page shows
+    // settings dialog's General page shows, and themes, which colors it and
+    // which the dialog's Appearance page lists
     VaultWindow(
         Vault* borrowedVault,
         Vault* commonVault,
@@ -121,8 +123,9 @@ public:
         const AppActions& appActions,
         SpellCheckers* spellCheckers,
         Updater* updater,
-        Translations* translations)
-        : BaseWindow(appActions, updater)
+        Translations* translations,
+        Themes* themes)
+        : BaseWindow(appActions, updater, themes)
         , vault_(borrowedVault)
         , commonVault_(commonVault)
         , bufferStore_(bufferStore)
@@ -132,6 +135,7 @@ public:
         , spellCheckers_(spellCheckers)
         , updater_(updater)
         , translations_(translations)
+        , themes_(themes)
     {
         setup_();
     }
@@ -309,6 +313,10 @@ private:
     // App's interface language, for the settings dialog. Not owned
     Translations* translations_ = nullptr;
 
+    // App's custom themes, for the settings dialog and to hand on to pop-outs.
+    // Not owned
+    Themes* themes_ = nullptr;
+
     Sidebar* sidebar_ = nullptr;
 
     // The outer split: sidebar | editor tree. A member (not a setup_ local) so
@@ -437,7 +445,7 @@ private:
 
         // Sidebar left, editor tree centre. WorkspaceFile persists the split
         // sizes; the values here are the first-run defaults
-        splitter_ = new QSplitter(Qt::Horizontal, this);
+        splitter_ = new Splitter(Qt::Horizontal, this);
         splitter_->addWidget(sidebar_);
         splitter_->addWidget(tree);
         splitter_->setStretchFactor(0, 0); // sidebar keeps its width
@@ -990,6 +998,7 @@ private:
                 spellCheckers_,
                 updater_,
                 translations_,
+                themes_,
                 action(ActionIds::APP_QUIT),
                 action(ActionIds::APP_RESTART),
                 this);
@@ -2008,7 +2017,7 @@ private:
     // callers show it (drag path) or let WorkspaceFile decide (restore)
     PopoutWindow* makeWiredPopout_()
     {
-        auto* popout = new PopoutWindow(appActions_, updater_);
+        auto* popout = new PopoutWindow(appActions_, updater_, themes_);
         addPopout_(popout);
 
         auto* tree = popout->tabPaneTree();

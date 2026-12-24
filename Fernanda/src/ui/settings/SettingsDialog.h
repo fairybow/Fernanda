@@ -76,8 +76,8 @@ namespace Fernanda::Ui {
 // a session. It borrows the Vault, the same object the window borrows; pages
 // edit settings through Vault::setConfig, which applies and saves them. No
 // setting-changed signal leaves the dialog. It borrows App's SpellCheckers too,
-// for the Editor page's list of languages, and App's Updater and Translations,
-// for the General page
+// for the Editor page's list of languages, App's Updater and Translations,
+// for the General page, and App's Themes, for the Appearance page
 class SettingsDialog : public QDialog
 {
     Q_OBJECT
@@ -88,6 +88,7 @@ public:
         SpellCheckers* spellCheckers,
         Updater* updater,
         Translations* translations,
+        Themes* themes,
         QAction* quitAction,
         QAction* restartAction,
         QWidget* parentVaultWindow)
@@ -96,6 +97,7 @@ public:
         , spellCheckers_(spellCheckers)
         , updater_(updater)
         , translations_(translations)
+        , themes_(themes)
     {
         setup_(quitAction, restartAction);
     }
@@ -129,6 +131,9 @@ private:
     // owned
     Updater* updater_ = nullptr;
     Translations* translations_ = nullptr;
+
+    // App's custom themes, for the Appearance page. Not owned
+    Themes* themes_ = nullptr;
 
     QLabel* vaultName_ = new QLabel(this);
     QListWidget* nav_ = new QListWidget(this);
@@ -166,7 +171,9 @@ private:
         addPage_(
             tr("Editor"),
             new SettingsEditorPage(vault_, spellCheckers_, this));
-        addPage_(tr("Appearance"), new SettingsAppearancePage(vault_, this));
+        addPage_(
+            tr("Appearance"),
+            new SettingsAppearancePage(vault_, themes_, this));
         addPage_(tr("Status bar"), new SettingsStatusBarPage(vault_, this));
         addPage_(tr("Focus timer"), new SettingsFocusTimerPage(vault_, this));
         addPage_(tr("Git"), new SettingsGitPage(vault_, this));

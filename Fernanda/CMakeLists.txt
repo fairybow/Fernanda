@@ -241,6 +241,8 @@ set(APP_HEADERS
     src/core/app/BundledFonts.h
     src/core/app/Clargs.h
     src/core/app/CMakeMacroGuard.h
+    src/core/app/ThemeColors.h
+    src/core/app/Themes.h
     src/core/app/Translations.h
     src/core/app/VaultEntry.h
     src/core/app/VaultOrder.h
@@ -274,6 +276,7 @@ set(APP_HEADERS
 
     src/core/vault/BufferStore.h
     src/core/vault/Rescue.h
+    src/core/vault/ThemeChoice.h
     src/core/vault/Vault.h
     src/core/vault/VaultArchiver.h
     src/core/vault/VaultArchives.h
@@ -317,6 +320,7 @@ set(APP_HEADERS
     src/ui/git/GitPage.h
     src/ui/git/GitSyncButton.h
 
+    src/ui/settings/AccentColorPicker.h
     src/ui/settings/ArchiveText.h
     src/ui/settings/FontFamilyBox.h
     src/ui/settings/SettingRow.h
@@ -330,6 +334,8 @@ set(APP_HEADERS
     src/ui/settings/SettingsPage.h
     src/ui/settings/SettingsSnapshotsPage.h
     src/ui/settings/SettingsStatusBarPage.h
+    src/ui/settings/Swatch.h
+    src/ui/settings/ThemePicker.h
 
     src/ui/sidebar/Drawer.h
     src/ui/sidebar/FocusTimerButton.h
@@ -359,14 +365,18 @@ set(APP_HEADERS
     src/ui/tabs/TabPaneLeaf.h
     src/ui/tabs/TabPaneTree.h
 
+    src/ui/widgets/Accent.h
     src/ui/widgets/ButtonWash.h
+    src/ui/widgets/Colors.h
     src/ui/widgets/DisplaySlider.h
     src/ui/widgets/Glyph.h
     src/ui/widgets/GlyphButton.h
     src/ui/widgets/HoverSync.h
     src/ui/widgets/MenuButton.h
     src/ui/widgets/MenuText.h
+    src/ui/widgets/ReadOnlyTextMenu.h
     src/ui/widgets/RowBadges.h
+    src/ui/widgets/Splitter.h
     src/ui/widgets/ToggleSwitch.h
     src/ui/widgets/UserTextEntry.h
 
@@ -374,12 +384,14 @@ set(APP_HEADERS
     src/ui/windows/FileSwitcher.h
     src/ui/windows/ManageVaults.h
     src/ui/windows/PopoutWindow.h
+    src/ui/windows/TitleBars.h
     src/ui/windows/VaultOrderButton.h
     src/ui/windows/VaultWindow.h
 
     src/ui/FileImport.h
     src/ui/OpenMode.h
     src/ui/Style.h
+    src/ui/ThemePalettes.h
     src/ui/UiConstants.h
     src/ui/UiUtility.h
     src/ui/WorkspaceFile.h
@@ -394,6 +406,7 @@ set(APP_HEADERS
     src/views/text/TextHighlighter.h
     src/views/text/TextSearch.h
     src/views/text/TypingHelpers.h
+    src/views/text/WebAddress.h
 
     src/views/AbstractFileView.h
     src/views/ImageFileView.h
@@ -417,6 +430,7 @@ set(APP_RESOURCES
     resources/Icons.qrc
     resources/Licenses.qrc
     resources/Lucide.qrc
+    resources/Themes.qrc
 )
 
 if(WIN32)
@@ -496,6 +510,11 @@ target_link_libraries(Fernanda PRIVATE
     Qt6::Svg
     Qt6::Widgets
 )
+
+# For the title bars' light or dark (ui/windows/TitleBars.h)
+if(WIN32)
+    target_link_libraries(Fernanda PRIVATE dwmapi)
+endif()
 
 # --- Compiler options ---
 

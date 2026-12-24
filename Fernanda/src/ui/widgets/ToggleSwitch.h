@@ -33,8 +33,8 @@
 
 #include <Coco/Debug.h>
 
-#include "ui/Style.h"
 #include "ui/UiConstants.h"
+#include "ui/widgets/Colors.h"
 
 namespace Fernanda::Ui {
 
@@ -42,19 +42,14 @@ namespace Fernanda::Ui {
 // Obsidian's settings. A checkable QAbstractButton, so checked(), toggled,
 // Space, tab order, and accessibility are inherited; it only paints.
 //
-// The look follows Material 3: on, the track is the accent with a large thumb
-// in the accent's text color at the right; off, the track is the window's
-// color, outlined, with a smaller thumb in the outline's color at the left. A
-// light thumb would vanish on an off track in a light theme, hence the
-// difference.
+// The look is Obsidian's: a white thumb on the right of a track in the accent
+// when on, and on the left of a grey one when off. The track's colors come from
+// the palette, so a theme change restyles it. The thumb stays white, on a light
+// accent too, since its place says as much as its color.
 //
-// Every color is a palette role (UiConstants) in the current color group, so a
-// disabled switch dims and a theme change restyles it. The accent is
-// QPalette::Accent, which the Windows 11 style fills from the system's.
-//
-// One progress value, 0 to 1, animates a flip, and every part (thumb position
-// and size, each color blended) is drawn from it. A change while hidden jumps
-// to its end, so a page never opens mid-slide.
+// One progress value, 0 to 1, animates a flip, and every part (the thumb's
+// position, the track's color) is drawn from it. A change while hidden jumps to
+// its end, so a page never opens mid-slide.
 //
 // A click doesn't take focus, as in Obsidian, so the focus ring, drawn in a
 // margin around the pill, shows only for the keyboard
@@ -98,42 +93,26 @@ protected:
         auto radius = track.height() / 2.0;
         auto colors = palette();
 
-        // Track. The outline fades as the fill turns to accent, so the on
-        // state reads as one solid pill
-        auto fill = Style::blend(
-            colors.color(TOGGLE_OFF_TRACK_ROLE),
-            colors.color(TOGGLE_ON_TRACK_ROLE),
-            p);
-        auto outline = Style::blend(
-            colors.color(TOGGLE_OFF_OUTLINE_ROLE),
-            colors.color(TOGGLE_ON_TRACK_ROLE),
-            p);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(
+            Colors::blend(
+                Colors::blend(
+                    colors.color(QPalette::Window),
+                    colors.color(QPalette::WindowText),
+                    TOGGLE_OFF_TRACK_STRENGTH),
+                colors.color(TOGGLE_ON_TRACK_ROLE),
+                p));
+        painter.drawRoundedRect(track, radius, radius);
 
-        // Inset by half the pen so the stroke stays inside the widget
-        auto half_pen = TOGGLE_OUTLINE_WIDTH / 2.0;
-        painter.setPen(QPen(outline, TOGGLE_OUTLINE_WIDTH));
-        painter.setBrush(fill);
-        painter.drawRoundedRect(
-            track.adjusted(half_pen, half_pen, -half_pen, -half_pen),
-            radius - half_pen,
-            radius - half_pen);
-
-        // Thumb: grows and slides along the track's centerline, between the
-        // centers of the track's two round ends
-        auto diameter =
-            TOGGLE_OFF_THUMB_DIAMETER +
-            (TOGGLE_ON_THUMB_DIAMETER - TOGGLE_OFF_THUMB_DIAMETER) * p;
+        // The thumb slides along the track's centerline, between the centers
+        // of the track's two round ends
         auto left_x = track.left() + radius;
         auto right_x = track.right() - radius;
         QPointF center(left_x + (right_x - left_x) * p, track.center().y());
+        auto thumb_radius = TOGGLE_THUMB_DIAMETER / 2.0;
 
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(
-            Style::blend(
-                colors.color(TOGGLE_OFF_THUMB_ROLE),
-                colors.color(TOGGLE_ON_THUMB_ROLE),
-                p));
-        painter.drawEllipse(center, diameter / 2.0, diameter / 2.0);
+        painter.setBrush(TOGGLE_THUMB_COLOR);
+        painter.drawEllipse(center, thumb_radius, thumb_radius);
 
         // Our own focus ring, a pill outline in the margin around the track.
         // Not the style's PE_FrameFocusRect: the Windows 11 style draws that as

@@ -34,7 +34,9 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 - The Linux AppImage doesn't start on Ubuntu 22.04, Debian 12, Linux Mint 21, or other distros of that age. It runs on Ubuntu 24.04, Debian 13, Fedora 38 and later, and Arch
 - The Spanish translation is an unreviewed draft
 - On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
-- Web addresses and file paths are spellchecked piece by piece, so parts like "github" and "com" are marked. With **Style Markdown** on, a Markdown file's links, web addresses, and code aren't checked
+- On macOS and Linux, a window's title bar isn't matched to its theme
+- With **Use theme colors in PDFs** on, colored text in a PDF can be hard to read in a strongly colored dark theme, such as Snooze
+- File paths, and web addresses without `http://`, `https://`, or `www.`, are spellchecked piece by piece, so parts like "github" and "com" are marked
 - Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Pop-out windows can reopen behind their vault window
 - Closing all windows at once from the Windows taskbar reopens only one vault on the next launch
@@ -74,12 +76,12 @@ This is a soft release. For a full feature list, see [Features.md](https://githu
 
 **Linux:** Delete the `.AppImage`.
 
-Uninstalling leaves these folders in place. The first holds only app data and is safe to remove. Each vault's `.fernanda/` holds its settings, the words you've added to its dictionary, and its writing history. `Documents/Fernanda/` holds your writing, any rescue copies of changes Fernanda couldn't save, and your vaults' snapshots and backups: delete it only if you mean to. They're in `.rescue-copies`, `.snapshots`, and `.backups`, which macOS and Linux hide unless hidden files are shown.
+Uninstalling leaves these folders in place. The first holds only app data and is safe to remove. Each vault's `.fernanda/` holds its settings, the words you've added to its dictionary, and its writing history. `Documents/Fernanda/` holds your writing, any rescue copies of changes Fernanda couldn't save, your vaults' snapshots and backups, and your custom themes: delete it only if you mean to. They're in `.rescue-copies`, `.snapshots`, `.backups`, and `.themes`, which macOS and Linux hide unless hidden files are shown.
 
 | Folder | Location | Contents |
 |---|---|---|
 | App data | `AppData/Local/Fernanda` (Windows), `~/Library/Application Support/Fernanda` (macOS), `~/.local/share/Fernanda` (Linux) | Known vaults, session, logs, spelling dictionaries |
-| Default vault location | `Documents/Fernanda/` | Your vaults, the Common Vault, rescue copies (`.rescue-copies`), and snapshots and backups (`.snapshots`, `.backups`) |
+| Default vault location | `Documents/Fernanda/` | Your vaults, the Common Vault, rescue copies (`.rescue-copies`), snapshots and backups (`.snapshots`, `.backups`), and custom themes (`.themes`) |
 | Per-vault settings | `.fernanda/` inside each vault | Settings, layout, the vault's dictionary, and writing history |
 
 ## Platforms
@@ -125,6 +127,45 @@ git push origin v0.0.0-beta.0
 ---
 
 <a id="releases"></a>
+
+# 0.32.0-beta.0 (Themes) - tag v0.32.0-beta.0
+
+## What's New?
+
+**Themes for the window and the editor.** **Settings → Appearance** has a **Window theme** and an **Editor theme**, chosen separately for each vault. Each can be **System** (the default, following your computer's light or dark mode), **Light**, **Dark**, or **Custom**. A dark window can hold a light page, or the other way around, and a change shows everywhere at once.
+
+**Nine custom themes.** Choose **Custom**, then pick one from the list beside it.
+
+- **Cuttlefish** is purple-black ink on white paper
+- **Lapis** is beige and gold on deep blue, and **Limestone** is its light counterpart, deep blue and brown on beige
+- **Pocket** and **Pocket (Alt)** are an early handheld game's screen, in grey-green and bright green
+- **Snooze** and **Snooze (Alt)** are an alarm clock's display, in amber and red
+- **Pocket Shell** and **Snooze Shell** are for the window only: the handheld's grey plastic and the clock's wooden case, to go around their screens
+
+**Make your own theme.** A theme is a small `.json` file of colors in `Documents/Fernanda/.themes`, which **Settings → Appearance → Show folder** opens. It can color the window, the editor, or both, and needs only a background and a text color for each. Your themes are offered in every vault, and an edit shows as soon as you save the file.
+
+**Accent colors.** The window and the editor each have an accent color too, set under their themes in **Settings → Appearance**.
+
+- The window's colors buttons, switches, checkboxes, and pins. The editor's colors headings, links, selected text, and the current tab's pin
+- Each follows its theme, or your system's accent if the theme has none, until you choose one. The arrow beside the color goes back to the theme's
+- Accents and selected text no longer fade when another window is in front
+
+**PDFs follow the editor's theme.** PDF pages are now recolored when the editor's theme is dark, whatever your system is set to. **PDFs follow dark mode**, in **Settings → Appearance**, still turns this off. A new switch under it, **Use theme colors in PDFs**, shows them in a custom theme's own colors, light or dark. It's off to begin with, and a dark theme needs both switches on.
+
+**Easier to see.** The pin, close, and new tab buttons are larger, and pins are in the accent color. Switches that are off are easier to make out in dark mode.
+
+**Lines that light up.** The line between two panels you can resize (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent when you point at it or drag it.
+
+**Web addresses aren't spellchecked** in plain text and Fountain files, or in Markdown with styling off, as they already weren't in styled Markdown. An address starts with `http://`, `https://`, or `www.`
+
+**Smaller fixes.**
+
+- The beta warning, and the message about rescue copies from the last time Fernanda closed, open in the middle of the screen, and Fernanda's other windows wait until you close them. Before, they could open off to one side of a maximized window
+- Right-click menus in text boxes have no icons, like Fernanda's other menus
+
+See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) and [Custom themes](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#custom-themes) for the details.
+
+---
 
 # 0.31.0-beta.0 (Markup Styling and PDF Dark Mode) - tag v0.31.0-beta.0
 

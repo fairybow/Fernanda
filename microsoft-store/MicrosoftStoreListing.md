@@ -1,6 +1,6 @@
 # Store Listing
 
-The Microsoft Store listing's text, kept here so it changes with the app. Each section is one field in Partner Center, under the product's Store listings (English). The Store shows plain text: no Markdown, links, or bullets of its own, so paste the text inside each block as it stands.
+The Microsoft Store listing's text, kept here so it changes with the app. Each section is one field in Partner Center, under the product's Store listings (English). The Store shows plain text: no Markdown, links, or bullets of its own, so paste the text inside each block as it stands. The images uploaded with it are beside this file.
 
 The package itself, and how it's built, are in `.github/msix/` and `.github/scripts/BuildMsix.ps1`.
 
@@ -42,20 +42,18 @@ Fernanda is an independent project and isn't affiliated with or endorsed by Obsi
 
 Update per release. Summarize CHANGELOG entry.
 
-Last uploaded version: 0.31.0-beta.0
+Last uploaded version: 0.32.0-beta.0
 
 ```
-New: Markdown, styled as you write. Headings, emphasis, code, quotes, lists, and links show their formatting in place, with the marks left in view, faded. Ctrl+click a link to follow it.
+New: Themes. The window and the editor each have one, chosen separately for each vault: follow your system, stay light, stay dark, or pick a custom theme.
 
-New: Fountain screenplays, styled the same way: scene headings, character cues, transitions, and more.
+New: Nine custom themes, from ink on paper (Cuttlefish), gold on deep blue (Lapis), and its light counterpart (Limestone) to an early handheld game's screen (Pocket) and an alarm clock's display (Snooze).
 
-New: Markdown and Fountain have fonts of their own, Lato and Courier Prime by default, set in Settings > Appearance.
+New: Make your own theme. It's a short file of colors, and your changes show as soon as you save it.
 
-New: PDFs are recolored in dark mode, with light text on a dark page. Switch it off per vault in Settings > Appearance.
+New: Accent colors for the window and the editor. Each follows its theme until you choose one.
 
-New: Click a link in a PDF to follow it. Web addresses open in your browser.
-
-Markdown can be the type for new files, in Settings > Editor. Convert a file between plain text and Markdown from the file tree's right-click menu. Ctrl+wheel over the text changes the font size. In a PDF, it zooms toward the pointer, and pages no longer flash white while resizing.
+PDFs now go dark with the editor's theme, and can take on a custom theme's colors. Web addresses are no longer spellchecked in any file. The pin, close, and new tab buttons are larger and easier to see.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
@@ -72,13 +70,13 @@ Tabs, split panes, and pop-out windows, with one file open in as many as you lik
 A Common Vault shared by every project, for templates, notes, and reference material
 A file tree and Go to File, with drag-and-drop moves and delete to the Recycle Bin
 Markdown and Fountain screenplays styled as you write, with their marks left in view and the file saved exactly as typed
-Find and replace, with match case and whole word
-Spellcheck as you write, with a dictionary of your own words for each vault
+Find and replace, and spellcheck as you write, with a dictionary of your own words for each vault
 Files changed by other programs, Git, or a sync service reload in place, as one undo step
 Git built in: see what changed, commit, branch, and sync, using the Git on your computer
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
-PDFs and images open beside your text, with PDFs recolored in dark mode
+PDFs and images open beside your text, with PDFs recolored to match a dark theme
+Themes and accent colors for the window and the editor, chosen separately, with nine custom themes and a simple way to make your own
 A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
 Zipped snapshots of each vault every 15 minutes, and backups whenever you ask
@@ -103,7 +101,7 @@ manuscript
 
 ## Screenshots
 
-At least one, and up to ten, each at least 1366 × 768. The screenshots are smaller than that, so each window is centered on the brand gradient, with the website's shadow, at its own size rather than scaled up. The files are in `Fernanda/resources/microsoft-store/`, numbered in upload order:
+At least one, and up to ten, each at least 1366 × 768. The screenshots are smaller than that, so each window is centered on the brand gradient, with the website's shadow, at its own size rather than scaled up. The files are in this folder, numbered in upload order:
 
 | File | Shows |
 | --- | --- |
@@ -116,7 +114,7 @@ At least one, and up to ten, each at least 1366 × 768. The screenshots are smal
 
 ## Store logos
 
-Made from `Fernanda/resources/icons/designs/Fernanda.svg`, in `Fernanda/resources/microsoft-store/`. Where a slot gives two sizes, it takes exactly one of them, and the larger is used.
+Made from `Fernanda/resources/icons/designs/Fernanda.svg`, and in this folder too. Where a slot gives two sizes, it takes exactly one of them, and the larger is used.
 
 | Slot | File |
 | --- | --- |

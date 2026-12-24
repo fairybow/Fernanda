@@ -20,12 +20,12 @@
 #include <QPalette>
 #include <QtTypes>
 
+// Values tuned in code, and constants shared by more than one class, for the
+// parts in views/: the text editor (TextEditor), its selection handles
+// (SelectionHandles), the zoom control (ZoomControl), and the PDF page view
+// (PdfPageView), among others. Not settings: a setting's default is with the
+// setting, a vault's in VaultConfig and the app's in AppConfig
 namespace Fernanda {
-
-// Values tuned by hand for the parts the views are built from: the text editor
-// (TextEditor), its selection handles (SelectionHandles), the zoom control
-// (ZoomControl), and the PDF page view (PdfPageView). The views' counterpart of
-// ui/UiConstants.h
 
 // The floating zoom overlay on scaled document views (ZoomControl), bottom-
 // right over the content. ICON_COLOR tints the - and + glyphs and
@@ -44,14 +44,17 @@ inline constexpr int ZOOM_CONTROL_MARGIN = 16;
 inline constexpr int ZOOM_CONTROL_RADIUS = 6;
 
 // The PDF page view (PdfPageView). SURROUND_ROLE fills around and between the
-// pages. In a dark palette, pages are recolored (PdfRecolor): white becomes
-// DARK_PAPER_ROLE and black DARK_INK_ROLE. DOCUMENT_MARGIN is the space around
-// all the pages and PAGE_SPACING the gap between two; changing either moves
-// every PDF tab's saved scroll position a little. SCROLL_STEP is how far one
-// step of a scroll bar's arrow or a wheel line moves
+// pages. In the theme's colors, white becomes PAPER_ROLE and black INK_ROLE
+// (PdfRecolor); in the regular dark ones, PLAIN_DARK_PAPER and PLAIN_DARK_INK,
+// which are the Dark theme's (Ui::ThemePalettes::dark). DOCUMENT_MARGIN is the
+// space around all the pages and PAGE_SPACING the gap between two; changing
+// either moves every PDF tab's saved scroll position a little. SCROLL_STEP is
+// how far one step of a scroll bar's arrow or a wheel line moves
 inline constexpr auto PDF_SURROUND_ROLE = QPalette::Dark;
-inline constexpr auto PDF_DARK_PAPER_ROLE = QPalette::Base;
-inline constexpr auto PDF_DARK_INK_ROLE = QPalette::Text;
+inline constexpr auto PDF_PAPER_ROLE = QPalette::Base;
+inline constexpr auto PDF_INK_ROLE = QPalette::Text;
+inline constexpr auto PDF_PLAIN_DARK_PAPER = QColor(45, 45, 45);
+inline constexpr auto PDF_PLAIN_DARK_INK = QColor(255, 255, 255);
 inline constexpr int PDF_DOCUMENT_MARGIN = 6;
 inline constexpr int PDF_PAGE_SPACING = 3;
 inline constexpr int PDF_SCROLL_STEP = 20;
@@ -75,22 +78,16 @@ inline constexpr int LINE_NUMBER_RIGHT_PADDING = 8;
 inline constexpr int TEXT_SIDE_PADDING = 20;
 
 // The editor's current-line highlight (TextEditor): the band behind the row
-// the text cursor is on. LIGHT colors it on a light page and DARK on a dark one
-// (a page is dark when its color's lightness is under half). A color with an
-// alpha below 255 tints the page rather than covering it. An invalid color,
-// QColor(), uses ROLE from the palette instead. In Fusion that's a pale grey on
-// a light page; on a dark Windows page it's the darkest shade of the Windows
-// accent color, which Qt's Windows dark palette puts in AlternateBase
-inline constexpr auto LINE_HIGHLIGHT_LIGHT = QColor(0, 120, 215, 46);
-inline constexpr auto LINE_HIGHLIGHT_DARK = QColor(230, 70, 70, 72);
+// the text cursor is on. Fernanda's palettes hold its color in this role
+// (Style::setLineHighlight), which nothing else here uses
 inline constexpr auto LINE_HIGHLIGHT_ROLE = QPalette::AlternateBase;
 
-// What a search found, tinted over the text (TextEditor): this role's color
-// at ALPHA of 255, light enough to read the text through. The match the
-// search is on is the editor's own selection, so it is drawn as one and
-// stands apart from the rest
+// What a search found, tinted over the text (TextEditor): this role's color,
+// the selection's, at this alpha whatever its own is. The match the search is
+// on is the editor's own selection, so it is drawn as one and stands apart from
+// the rest
 inline constexpr auto SEARCH_MATCH_ROLE = QPalette::Highlight;
-inline constexpr int SEARCH_MATCH_ALPHA = 64;
+inline constexpr qreal SEARCH_MATCH_ALPHA = 0.25;
 
 // A misspelled word's underline (TextEditor): a wave in COLOR, WIDTH thick,
 // rising and falling AMPLITUDE either side of a line GAP below the text's
@@ -154,7 +151,7 @@ inline constexpr auto FIND_BAR_COUNT_ROLE = QPalette::PlaceholderText;
 // HIT_RADIUS, around the bulb's center, is the area that grabs the handle:
 // larger than the bulb, to be easy to catch, and a click on text within it
 // takes the handle instead
-inline constexpr auto SELECTION_HANDLE_FILL_ROLE = QPalette::Highlight;
+inline constexpr auto SELECTION_HANDLE_FILL_ROLE = QPalette::Accent;
 inline constexpr auto SELECTION_HANDLE_BORDER_ROLE = QPalette::Base;
 inline constexpr qreal SELECTION_HANDLE_BORDER_WIDTH = 1.0;
 inline constexpr qreal SELECTION_HANDLE_RADIUS = 7.0;

@@ -16,23 +16,42 @@
 #pragma once
 
 #include <QAbstractButton>
+#include <QApplication>
+#include <QColor>
 #include <QComboBox>
+#include <QDesktopServices>
+#include <QEvent>
+#include <QObject>
+#include <QPushButton>
+#include <QString>
+#include <QUrl>
 #include <QWidget>
 
 #include <Coco/Debug.h>
 
+#include "core/app/ThemeColors.h"
+#include "core/app/Themes.h"
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
+#include "ui/ThemePalettes.h"
+#include "ui/settings/AccentColorPicker.h"
 #include "ui/settings/FontFamilyBox.h"
 #include "ui/settings/SettingsPage.h"
+#include "ui/settings/ThemePicker.h"
 #include "ui/widgets/DisplaySlider.h"
 #include "ui/widgets/ToggleSwitch.h"
 
 namespace Fernanda::Ui {
 
-// The settings dialog's Appearance page, Obsidian's Appearance tab: where the
-// fonts live, and whether tabs show their header. The column, and how a
-// page talks to its Vault, are SettingsPage's.
+// The settings dialog's Appearance page, Obsidian's Appearance tab: the themes
+// and the accent colors, the fonts, and whether tabs show their header. The
+// column, and how a page talks to its Vault, are SettingsPage's.
+//
+// The Color section, first as in Obsidian, has a theme and an accent color for
+// the window and the same for the editor, where Obsidian has one of each, and
+// the folder of the user's own themes. The two parts are apart: neither takes
+// anything from the other.
 //
 // The Font section, in Obsidian's order where it has the setting: the text
 // font's family, then Markdown's and Fountain's (each a switch to use the text
@@ -49,25 +68,203 @@ namespace Fernanda::Ui {
 // follows the vault's config (see SettingsPage). Obsidian has no such switch
 // (its menu bar comes with its window frame style), and macOS has none because
 // the system owns the menu bar there. Last, whether PDFs follow dark mode,
-// which Obsidian keeps in its PDF view's own options ("Adapt to theme")
+// which Obsidian keeps in its PDF view's own options ("Adapt to theme"), and
+// whether they use a custom theme's colors, which Obsidian has no setting for.
+// The second isn't disabled by the first: with that off, a light theme's colors
+// are still used
 class SettingsAppearancePage : public SettingsPage
 {
     Q_OBJECT
 
 public:
-    SettingsAppearancePage(Vault* vault, QWidget* parentSettingsDialog)
+    // themes is App's, borrowed for its lists of custom themes and its folder
+    SettingsAppearancePage(
+        Vault* vault,
+        Themes* themes,
+        QWidget* parentSettingsDialog)
         : SettingsPage(vault, parentSettingsDialog)
+        , themes_(themes)
     {
         setup_();
     }
 
     ~SettingsAppearancePage() override { TRACER; }
 
+protected:
+    // The system's accent may have changed. The event comes once the
+    // application's palette is new, as in BaseWindow
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::ApplicationPaletteChange &&
+            watched == qApp) {
+            updateAccents_();
+        }
+
+        return SettingsPage::eventFilter(watched, event);
+    }
+
 private:
+    Themes* themes_;
+    AccentColorPicker* windowAccent_ =
+        new AccentColorPicker(vault()->config().windowAccent(), content());
+    AccentColorPicker* editorAccent_ =
+        new AccentColorPicker(vault()->config().editorAccent(), content());
+
     void setup_()
     {
+        setupColorSection_();
         setupFontSection_();
         setupInterfaceSection_();
+    }
+
+    void setupColorSection_()
+    {
+        addHeading(tr("Color"));
+
+        const auto& config = vault()->config();
+
+        addTheme_(
+            tr("Window theme"),
+            new ThemePicker(
+                themes_,
+                ThemePart::Window,
+                config.windowTheme(),
+                config.customWindowTheme(),
+                content()),
+            config.windowTheme(),
+            &VaultConfig::setWindowTheme,
+            &VaultConfig::setCustomWindowTheme);
+        addAccent_(
+            tr("Window accent"),
+            tr("The color of buttons, switches, and pins. Follows the theme "
+               "until you choose one."),
+            windowAccent_,
+            &VaultConfig::setWindowAccent);
+        addTheme_(
+            tr("Editor theme"),
+            new ThemePicker(
+                themes_,
+                ThemePart::Editor,
+                config.editorTheme(),
+                config.customEditorTheme(),
+                content()),
+            config.editorTheme(),
+            &VaultConfig::setEditorTheme,
+            &VaultConfig::setCustomEditorTheme);
+
+        addAccent_(
+            tr("Editor accent"),
+            tr("The color of headings, links, and selected text. Follows the "
+               "theme until you choose one."),
+            editorAccent_,
+            &VaultConfig::setEditorAccent);
+
+        updateAccents_();
+        connect(
+            vault(),
+            &Vault::configChanged,
+            this,
+            &SettingsAppearancePage::updateAccents_);
+        connect(
+            themes_,
+            &Themes::changed,
+            this,
+            &SettingsAppearancePage::updateAccents_);
+        qApp->installEventFilter(this);
+
+        // The folder is made here, so there's always one to show
+        auto* show_folder = new QPushButton(tr("Show folder"), content());
+        connect(show_folder, &QPushButton::clicked, this, [this] {
+            themes_->ensureUserFolder();
+            QDesktopServices::openUrl(
+                QUrl::fromLocalFile(themes_->userFolder().toQString()));
+        });
+        addRow(
+            tr("Themes folder"),
+            tr("Your own custom themes, for every vault, in %1. Changes show "
+               "as soon as a file is saved.")
+                .arg(themes_->userFolder().prettyQString()),
+            show_folder);
+    }
+
+    // A theme: its circles, with the chosen one's name under the row's own,
+    // so what a circle means is written out
+    void addTheme_(
+        const QString& name,
+        ThemePicker* picker,
+        ThemeChoice theme,
+        bool (VaultConfig::*setter)(ThemeChoice),
+        bool (VaultConfig::*customSetter)(const QString&))
+    {
+        auto* row = addRow(name, themeText_(theme), picker);
+
+        connect(
+            picker,
+            &ThemePicker::themeChosen,
+            row,
+            [this, row, setter](ThemeChoice chosen) {
+                row->setDescription(themeText_(chosen));
+                vault()->setConfig(setter, chosen);
+            });
+
+        connect(
+            picker,
+            &ThemePicker::customThemeChosen,
+            this,
+            [this, customSetter](const QString& chosen) {
+                vault()->setConfig(customSetter, chosen);
+            });
+    }
+
+    void addAccent_(
+        const QString& name,
+        const QString& description,
+        AccentColorPicker* picker,
+        bool (VaultConfig::*setter)(const QString&))
+    {
+        connect(
+            picker,
+            &AccentColorPicker::colorChosen,
+            this,
+            [this, setter](const QString& color) {
+                vault()->setConfig(setter, color);
+            });
+
+        addRow(name, description, picker);
+    }
+
+    // Show each part's accent, which changes with its theme, its theme's file,
+    // and the system
+    void updateAccents_()
+    {
+        const auto& config = vault()->config();
+
+        windowAccent_->setColorInUse(
+            ThemePalettes::accent(
+                config.windowTheme(),
+                themes_->colors(ThemePart::Window, config.customWindowTheme()),
+                QColor(config.windowAccent())));
+        editorAccent_->setColorInUse(
+            ThemePalettes::accent(
+                config.editorTheme(),
+                themes_->colors(ThemePart::Editor, config.customEditorTheme()),
+                QColor(config.editorAccent())));
+    }
+
+    [[nodiscard]] static QString themeText_(ThemeChoice theme)
+    {
+        switch (theme) {
+        case ThemeChoice::System:
+            return tr("System");
+        case ThemeChoice::Light:
+            return tr("Light");
+        case ThemeChoice::Dark:
+            return tr("Dark");
+        case ThemeChoice::Custom:
+            return tr("Custom");
+        }
+
+        return {};
     }
 
     void setupFontSection_()
@@ -220,16 +417,18 @@ private:
         });
 #endif
 
-        auto* pdf = new ToggleSwitch(content());
-        pdf->setChecked(config.pdfFollowsDarkMode());
-        connect(pdf, &QAbstractButton::toggled, this, [this](bool checked) {
-            vault()->setConfig(&VaultConfig::setPdfFollowsDarkMode, checked);
-        });
-        addRow(
+        addSwitch(
             tr("PDFs follow dark mode"),
-            tr("In dark mode, show PDF pages with light text on a dark page. "
-               "Pictures are recolored too."),
-            pdf);
+            tr("When the editor is dark, show PDF pages with light text on a "
+               "dark page. Pictures are recolored too."),
+            config.pdfFollowsDarkMode(),
+            &VaultConfig::setPdfFollowsDarkMode);
+        addSwitch(
+            tr("Use theme colors in PDFs"),
+            tr("Show PDF pages in a custom editor theme's colors. With a dark "
+               "theme, this needs \"PDFs follow dark mode\" to be on too."),
+            config.pdfUsesThemeColors(),
+            &VaultConfig::setPdfUsesThemeColors);
     }
 };
 

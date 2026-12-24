@@ -63,14 +63,18 @@ GEN_DIR_METHOD_(dictionaries, appData() / "dictionaries")
 
 #undef GEN_DIR_METHOD_
 
-// Where copies of unsaved text go when it can't be saved to its own file
-// (BufferStore's rescue copies), and where every vault's snapshots and
-// backups go (VaultArchives): beside the default vaults, not in app data, and
-// named with a dot. See docs/Architecture.md, "Rescue copies". None is made
-// until something is written there, so they don't use the macro
-
+// Beside the default vaults, where a writer can find them, and named with a
+// dot, so a vault opened on the folder above doesn't list them:
+//
+// - rescueCopies: unsaved text that couldn't reach its file (BufferStore)
+// - snapshots and backups: every vault's (VaultArchives)
+// - themes: the user's own (Themes)
+//
+// None is made until something is written there, or it's asked for, so they
+// don't use the macro
 inline Coco::Path rescueCopies() { return defaultDocs() / ".rescue-copies"; }
 inline Coco::Path snapshots() { return defaultDocs() / ".snapshots"; }
 inline Coco::Path backups() { return defaultDocs() / ".backups"; }
+inline Coco::Path themes() { return defaultDocs() / ".themes"; }
 
 } // namespace Fernanda::AppDirs

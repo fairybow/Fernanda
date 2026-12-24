@@ -57,7 +57,8 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **Git, built in,** for a vault in a Git repository: see what's changed, with each changed word marked, then commit, discard, switch and make branches, and sync with the remote, as GitHub Desktop does. It uses the Git on your computer, and reaches the remote only when you click
 - **A focus timer** for writing in focus periods, with a short break after each and a longer one after several
 - **Writing history** for each vault: words written, net words, and time spent writing, today and over the vault's life, added up from every computer the vault is synced to
-- **PDFs and images** open read-only beside your text. In dark mode, PDFs are recolored to match
+- **Themes for the window and the editor, chosen separately** for each vault: your system's light or dark mode, either one always, or a custom theme. Nine come with Fernanda, and your own is a short file of colors. Each part has an accent color too
+- **PDFs and images** open read-only beside your text. PDFs are recolored to match a dark editor theme, or, if you like, to take on a custom theme's colors
 - **Typing helpers** that pair brackets and quotes, and let you step past a closing one with a second space
 - **A word counter**, bundled fonts for prose, and settings kept per vault
 - **English and Spanish,** with Spanish still a draft
@@ -81,6 +82,7 @@ Fernanda works the way Obsidian does wherever it can, so vaults, tabs, splits, G
 - **Go to File lists every file** with nothing typed, the recent ones first
 - **Git is built in,** working as GitHub Desktop does: what's changed and its diffs in the sidebar and tabs, commits, branches, and syncing. In Obsidian, Git takes the community plugin Obsidian Git
 - **Stepping past closing punctuation:** a second space before a closing bracket or quote moves past it, and the comma or period after goes before the space
+- **The window and the page have a theme each,** so a dark window can hold a light page. A theme is a few colors in a file, not a style sheet
 - **Images zoom** like PDFs, and TIFF images open
 - **Free and open source** under the GPL, and a native desktop app built with Qt, not Electron
 

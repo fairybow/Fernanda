@@ -69,6 +69,7 @@ endfunction()
 # class's staticMetaObject: add its header, and the header of each QObject
 # base class.
 add_library(AppTestMocs OBJECT
+    ${PROJECT_SOURCE_DIR}/src/core/app/Themes.h
     ${PROJECT_SOURCE_DIR}/src/core/git/GitRepository.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/BufferStore.h
     ${PROJECT_SOURCE_DIR}/src/core/vault/Vault.h
@@ -85,6 +86,7 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabHeader.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabPaneLeaf.h
     ${PROJECT_SOURCE_DIR}/src/ui/widgets/GlyphButton.h
+    ${PROJECT_SOURCE_DIR}/src/ui/widgets/Splitter.h
     ${PROJECT_SOURCE_DIR}/src/views/AbstractFileView.h
     ${PROJECT_SOURCE_DIR}/src/views/ImageFileView.h
     ${PROJECT_SOURCE_DIR}/src/views/PdfFileView.h
@@ -114,6 +116,7 @@ function(app_add_test name)
     )
 endfunction()
 
+app_add_test(AccentTest)
 app_add_test(AppConfigTest)
 app_add_test(BreadcrumbFitTest)
 app_add_test(BufferStoreTest)
@@ -140,6 +143,7 @@ app_add_test(RecentFilesTest)
 app_add_test(SpellCheckerTest)
 app_add_test(SpellCheckersTest)
 app_add_test(SpellWordsTest)
+app_add_test(SplitterTest)
 app_add_test(TabHistoryTest)
 app_add_test(TabPaneLeafTest)
 app_add_test(TextCountsTest)
@@ -148,6 +152,8 @@ app_add_test(TextFileModelTest)
 app_add_test(TextFileViewTest)
 app_add_test(TextHighlighterTest)
 app_add_test(TextSearchTest)
+app_add_test(ThemePalettesTest)
+app_add_test(ThemesTest)
 app_add_test(TranslationsTest)
 app_add_test(TypingHelpersTest)
 app_add_test(UpdateCheckTest)
@@ -160,6 +166,7 @@ app_add_test(VaultNameTest)
 app_add_test(VaultTest)
 app_add_test(VaultTreeModelTest)
 app_add_test(ViewTeardownTest)
+app_add_test(WebAddressTest)
 app_add_test(WordListTest)
 app_add_test(WritingHistoryTest)
 app_add_test(ZipTest)
@@ -168,6 +175,11 @@ app_add_test(ZipTest)
 # installs it
 target_sources(SpellCheckersTest PRIVATE
     ${PROJECT_SOURCE_DIR}/resources/Dictionaries.qrc
+)
+
+# The themes that ship with the app, for the test that reads them
+target_sources(ThemesTest PRIVATE
+    ${PROJECT_SOURCE_DIR}/resources/Themes.qrc
 )
 
 # The icons the views paint, so the one test that shows every kind of view

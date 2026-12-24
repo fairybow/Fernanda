@@ -23,6 +23,8 @@
 #include <QtMinMax>
 #include <QtTypes>
 
+#include "views/text/WebAddress.h"
+
 // Which stretches of a line of Markdown are which part of its syntax, for
 // styling it in place. Free functions, so the rules can be tested without an
 // editor. QtCore-only.
@@ -485,60 +487,6 @@ processEmphasis_(QList<Delimiter_>& delimiters, int segment, QList<Span>& spans)
     }
 }
 
-// The length of a bare web address's prefix (http://, https://, or www., in
-// any case) at line[at], or 0 if none starts there. One starts where the text
-// does, or after whitespace or one of *_~(
-[[nodiscard]] inline qsizetype
-bareUrlPrefixLength_(QStringView line, qsizetype from, qsizetype at)
-{
-    if (at > from) {
-        auto before = line[at - 1];
-
-        if (!isWhitespace_(before) && before != u'*' && before != u'_' &&
-            before != u'~' && before != u'(') {
-            return 0;
-        }
-    }
-
-    for (auto prefix : { u"https://", u"http://", u"www." }) {
-        QStringView prefix_view(prefix);
-
-        if (line.sliced(at).startsWith(prefix_view, Qt::CaseInsensitive)) {
-            return prefix_view.size();
-        }
-    }
-
-    return 0;
-}
-
-// Where a bare web address running over line[start, end) really ends: before
-// any trailing ?!.,:*_~'" and any trailing ) without a ( to close
-[[nodiscard]] inline qsizetype
-bareUrlEnd_(QStringView line, qsizetype start, qsizetype end)
-{
-    while (end > start) {
-        auto last = line[end - 1];
-
-        if (QStringView(u"?!.,:*_~'\"").contains(last)) {
-            --end;
-            continue;
-        }
-
-        if (last == u')') {
-            auto address = line.sliced(start, end - start);
-
-            if (address.count(u')') > address.count(u'(')) {
-                --end;
-                continue;
-            }
-        }
-
-        break;
-    }
-
-    return end;
-}
-
 // The spans and links of line[from, to), text that is neither a heading's
 // markers nor a block's
 inline void
@@ -742,39 +690,40 @@ parseInline_(QStringView line, qsizetype from, qsizetype to, Line& result)
         }
     }
 
-    // Bare web addresses, as GFM finds them: http://, https://, or www., where
-    // the text starts or after whitespace or one of *_~(, running to
-    // whitespace or <, less trailing punctuation and any ) that closes
-    // nothing. Not in a link's text, and taken before emphasis, so the marks
-    // in an address are its own
-    for (auto i = from; i < to;) {
-        auto prefix = literal[i] || segment_of[i] != 0
-                          ? 0
-                          : bareUrlPrefixLength_(line, from, i);
+    // Bare web addresses (WebAddress), each within a stretch of text no step
+    // above claimed. Not in a link's text, and taken before emphasis, so the
+    // marks in an address are its own
+    auto stretch_end = from;
 
-        if (prefix == 0) {
+    for (auto i = from; i < to;) {
+        if (literal[i]) {
             ++i;
             continue;
         }
 
-        auto end = i;
+        if (stretch_end <= i) {
+            stretch_end = i;
 
-        while (end < to && !literal[end] && !isWhitespace_(line[end]) &&
-               line[end] != u'<') {
-            ++end;
+            while (stretch_end < to && !literal[stretch_end]) {
+                ++stretch_end;
+            }
         }
 
-        end = bareUrlEnd_(line, i, end);
+        auto length = segment_of[i] != 0
+                          ? 0
+                          : WebAddress::lengthAt(
+                                line.sliced(from, stretch_end - from),
+                                i - from);
 
-        if (end - i <= prefix) {
-            i += prefix;
+        if (length == 0) {
+            ++i;
             continue;
         }
 
-        add_(spans, i, end - i, Kind::Url);
-        result.links << Link{ i, end - i, i, end - i };
-        set_literal(i, end);
-        i = end;
+        add_(spans, i, length, Kind::Url);
+        result.links << Link{ i, length, i, length };
+        set_literal(i, i + length);
+        i += length;
     }
 
     // Runs of emphasis marks, and whether each can open or close. A line's

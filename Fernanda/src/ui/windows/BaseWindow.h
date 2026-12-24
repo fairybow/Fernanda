@@ -17,6 +17,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QColor>
 #include <QEvent>
 #include <QHash>
 #include <QKeySequence>
@@ -26,6 +27,7 @@
 #include <QMouseEvent>
 #include <QMoveEvent>
 #include <QObject>
+#include <QPalette>
 #include <QPlainTextEdit>
 #include <QResizeEvent>
 #include <QShowEvent>
@@ -37,9 +39,13 @@
 
 #include "core/app/ActionIds.h"
 #include "core/app/AppActions.h"
+#include "core/app/ThemeColors.h"
+#include "core/app/Themes.h"
 #include "core/dist/Updater.h"
+#include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultConfig.h"
 #include "models/AbstractFileModel.h"
+#include "ui/ThemePalettes.h"
 #include "ui/dialogs/UpdateNotice.h"
 #include "ui/statusbar/CursorPosition.h"
 #include "ui/statusbar/WordCounter.h"
@@ -73,9 +79,11 @@ class BaseWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    BaseWindow(const AppActions& appActions, Updater* updater)
+    // updater and themes are App's, borrowed
+    BaseWindow(const AppActions& appActions, Updater* updater, Themes* themes)
         : QMainWindow(nullptr)
         , updater_(updater)
+        , themes_(themes)
     {
         setup_(appActions);
     }
@@ -115,17 +123,25 @@ public:
         return found;
     }
 
-    // The status bar's settings, and whether the panes show their header,
-    // from the hosting vault's config. A window doesn't know its vault — a
-    // pop-out has none of its own — so the VaultWindow calls this on itself and
-    // on each pop-out it makes, at construction and on every
-    // Vault::configChanged; the same arrangement, and the same hosting-vault
-    // rule, as the views' applyConfig. With both items switched off the bar
-    // itself hides, giving its strip back to the editor, unless the update
+    // The themes, the accents, whether the panes show their header, and the
+    // status bar's settings, from the hosting vault's config. A window doesn't
+    // know its vault, and a pop-out has none of its own, so the VaultWindow
+    // calls this on itself and on each pop-out, when it's made and on every
+    // Vault::configChanged.
+    //
+    // With both of its items off, the status bar hides, unless the update
     // notice is showing. With either on it stays, even over a page that leaves
-    // it empty (see class note)
+    // it empty
     void applyConfig(const VaultConfig& config)
     {
+        windowTheme_ = config.windowTheme();
+        editorTheme_ = config.editorTheme();
+        customWindowTheme_ = config.customWindowTheme();
+        customEditorTheme_ = config.customEditorTheme();
+        windowAccent_ = config.windowAccent();
+        editorAccent_ = config.editorAccent();
+        applyPalettes_();
+
         tree_->setHeadersShown(config.tabHeader());
 
         wordCounter_->applyConfig(config);
@@ -275,6 +291,12 @@ protected:
     {
         auto type = event->type();
 
+        // The system went light or dark, or changed its accent. The event comes
+        // once the application's palette is new
+        if (type == QEvent::ApplicationPaletteChange && watched == qApp) {
+            applyPalettes_();
+        }
+
         if (type != QEvent::MouseButtonPress &&
             type != QEvent::MouseButtonDblClick) {
             return QMainWindow::eventFilter(watched, event);
@@ -305,11 +327,22 @@ private:
     bool shown_ = false;
     // App's update checker, which the notice shows. Not owned
     Updater* updater_ = nullptr;
+    // App's custom themes. Not owned
+    Themes* themes_ = nullptr;
 
     TabPaneTree* tree_ = new TabPaneTree(this);
     WordCounter* wordCounter_ = new WordCounter(this);
     CursorPosition* cursorPosition_ = new CursorPosition(this);
     UpdateNotice* updateNotice_ = new UpdateNotice(updater_, this);
+
+    // The hosting vault's themes and accents, empty for the theme's accent
+    // (applyConfig), kept to make the palettes again when the system's change
+    ThemeChoice windowTheme_ = ThemeChoice::System;
+    ThemeChoice editorTheme_ = ThemeChoice::System;
+    QString customWindowTheme_{};
+    QString customEditorTheme_{};
+    QString windowAccent_{};
+    QString editorAccent_{};
 
     // Whether either item is switched on (applyConfig)
     bool itemsEnabled_ = true;
@@ -335,9 +368,12 @@ private:
         adoptAppActions_(appActions);
         setupStatusBar_();
 
-        // For the mouse's back and forward buttons (eventFilter). Qt drops the
-        // filter when this window is destroyed
+        // For the mouse's back and forward buttons, and a change of the
+        // application's palette (eventFilter). Qt drops the filter when this
+        // window is destroyed
         qApp->installEventFilter(this);
+
+        connect(themes_, &Themes::changed, this, &BaseWindow::applyPalettes_);
     }
 
     // Items go in as permanent widgets: right-aligned, and never covered by
@@ -362,6 +398,30 @@ private:
             &Updater::stateChanged,
             this,
             &BaseWindow::updateStatusBar_);
+    }
+
+    // The window's palette holds what its vault has chosen and nothing more: a
+    // theme's colors, an accent, which stands in for the theme's. The rest
+    // comes from the application's palette, so a window that follows the system
+    // changes with it. Qt passes the palette on to every widget in the window,
+    // and to its dialogs and menus (Style::polish), and does nothing when it's
+    // unchanged. The editor's own colors go to the panes
+    void applyPalettes_()
+    {
+        auto window_colors =
+            themes_->colors(ThemePart::Window, customWindowTheme_);
+
+        setPalette(
+            ThemePalettes::window(
+                windowTheme_,
+                window_colors,
+                QColor(windowAccent_)));
+        tree_->setEditorPalette(
+            ThemePalettes::editor(
+                editorTheme_,
+                themes_->colors(ThemePart::Editor, customEditorTheme_),
+                QColor(editorAccent_),
+                ThemePalettes::inUse(windowTheme_, window_colors)));
     }
 
     void updateStatusBar_()

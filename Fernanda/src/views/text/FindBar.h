@@ -21,8 +21,10 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QMenu>
 #include <QObject>
 #include <QPalette>
+#include <QPoint>
 #include <QString>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -337,6 +339,25 @@ private:
         field->setMaximumWidth(FIND_BAR_TERM_WIDTH);
         field->setClearButtonEnabled(true);
         field->installEventFilter(this);
+
+        field->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(
+            field,
+            &QWidget::customContextMenuRequested,
+            this,
+            [this, field](const QPoint& pos) {
+                openFieldMenu_(field, field->mapToGlobal(pos));
+            });
+    }
+
+    // Qt's own menu for a field, given to the window: a menu takes its parent's
+    // palette (Style::polish), and the bar's is the editor's
+    void openFieldMenu_(QLineEdit* field, const QPoint& globalPos)
+    {
+        auto* menu = field->createStandardContextMenu();
+        menu->setParent(window(), menu->windowFlags());
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        menu->popup(globalPos);
     }
 
     // A text button on the bar. It takes no focus, so a click leaves the

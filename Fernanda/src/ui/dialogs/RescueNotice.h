@@ -61,10 +61,11 @@ namespace Internal {
     return folders.size() == 1 ? folders.first() : AppDirs::rescueCopies();
 }
 
-// Window-modal over parent (application-modal with none), opened rather than
-// run, so nothing waits on it. It deletes itself when closed. Show Folder opens
-// the folder in the system's file manager, and is left out when there is no
-// folder to show
+// Window-modal over parent (application-modal with none), shown rather than
+// run, so nothing waits on it. show(), not open(), which would make it
+// window-modal either way and, with no parent, block nothing. It deletes itself
+// when closed. Show Folder opens the folder in the system's file manager, and
+// is left out when there is no folder to show
 inline void
 open_(QWidget* parent, const QString& text, const Coco::Path& folder)
 {
@@ -94,7 +95,7 @@ open_(QWidget* parent, const QString& text, const Coco::Path& folder)
     box->setDefaultButton(ok);
     box->setEscapeButton(ok);
 
-    box->open();
+    box->show();
 }
 
 } // namespace Internal
@@ -192,9 +193,9 @@ inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
 }
 
 // Copies made as Fernanda last closed, at quit or logout, told at the next
-// launch. A folder deleted since is left out
+// launch. A folder deleted since is left out. They can be from several vaults,
+// so this has no parent, as BetaAlert has none
 inline void openForLastExit(
-    QWidget* parent,
     const QList<Coco::Path>& folders,
     const QList<Coco::Path>& failedFiles)
 {
@@ -245,7 +246,7 @@ inline void openForLastExit(
     }
 
     Internal::open_(
-        parent,
+        nullptr,
         paragraphs.join(u"\n\n"_s),
         Internal::folderToShow_(existing));
 }
