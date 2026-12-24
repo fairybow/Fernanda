@@ -116,6 +116,8 @@ Prefer code that explains itself: a good name over a comment that restates it.
 ## Docs
 
 - A doc describes behavior, a design, or a process that spans files. It isn't a tour of one file.
+- [Architecture.md](Architecture.md) keeps what someone could break by editing one file without knowing about another: who owns what, lifetimes, the order things happen in, and rules several classes share. What concerns one class goes in its header, beside the function it explains.
+- An entry there is one rule and its reason, in about 60 words at most. A rejected approach is what it was and why it lost.
 - Name public types and files where they help a reader. Avoid private members and helper names, which are the first things to be renamed.
 - Diagrams and tables are welcome. Keep code snippets rare; they go stale.
 - [Features.md](Features.md) is for users and names no classes. [Architecture.md](Architecture.md) is for contributors.
