@@ -1,6 +1,6 @@
 # Store Listing
 
-The Microsoft Store listing's text, kept here so it changes with the app. Each section is one field in Partner Center, under the product's Store listings (English). The Store shows plain text: no Markdown, links, or bullets of its own, so paste the text inside each block as it stands.
+The Microsoft Store listing's text, kept here so it changes with the app. Each section is one field in Partner Center, under the product's Store listings (English). The Store shows plain text: no Markdown, links, or bullets of its own, so paste the text inside each block as it stands. The images uploaded with it are beside this file.
 
 The package itself, and how it's built, are in `.github/msix/` and `.github/scripts/BuildMsix.ps1`.
 
@@ -101,7 +101,7 @@ manuscript
 
 ## Screenshots
 
-At least one, and up to ten, each at least 1366 × 768. The screenshots are smaller than that, so each window is centered on the brand gradient, with the website's shadow, at its own size rather than scaled up. The files are in `Fernanda/resources/microsoft-store/`, numbered in upload order:
+At least one, and up to ten, each at least 1366 × 768. The screenshots are smaller than that, so each window is centered on the brand gradient, with the website's shadow, at its own size rather than scaled up. The files are in this folder, numbered in upload order:
 
 | File | Shows |
 | --- | --- |
@@ -114,7 +114,7 @@ At least one, and up to ten, each at least 1366 × 768. The screenshots are smal
 
 ## Store logos
 
-Made from `Fernanda/resources/icons/designs/Fernanda.svg`, in `Fernanda/resources/microsoft-store/`. Where a slot gives two sizes, it takes exactly one of them, and the larger is used.
+Made from `Fernanda/resources/icons/designs/Fernanda.svg`, and in this folder too. Where a slot gives two sizes, it takes exactly one of them, and the larger is used.
 
 | Slot | File |
 | --- | --- |

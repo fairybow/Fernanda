@@ -4,7 +4,8 @@
 #
 # Builds the app and its tests, then runs the tests. Triggered by a push to any
 # branch, by a pull request, and by hand (Actions tab, "Run workflow"). A
-# change to nothing but docs or the website doesn't trigger it.
+# change to nothing but docs, the website, or the Store listing doesn't trigger
+# it.
 #
 # Jobs:
 #   linux  -> ubuntu-22.04, gcc-13, with AddressSanitizer and
@@ -42,7 +43,7 @@ on:
       - '**.md'
       - 'LICENSE'
       - '.github/FUNDING.yml'
-      - 'Fernanda/resources/social/**'
+      - 'microsoft-store/**'
       - 'pages/**'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -50,7 +51,7 @@ on:
       - '**.md'
       - 'LICENSE'
       - '.github/FUNDING.yml'
-      - 'Fernanda/resources/social/**'
+      - 'microsoft-store/**'
       - 'pages/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:

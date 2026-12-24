@@ -206,7 +206,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Before release
 
-- [x] Make the Store listing's box art and take its screenshots ([MicrosoftStoreListing.md](MicrosoftStoreListing.md))
+- [x] Make the Store listing's box art and take its screenshots ([MicrosoftStoreListing.md](../../microsoft-store/MicrosoftStoreListing.md))
 - [x] `LogView` opens on every launch, for testing. Put it behind its command-line flag
 - [x] `CHANGELOG.md` has only a placeholder release entry. Write the real notes before tagging
 - [ ] Test the OS logout save path (`App::onCommitDataRequest_`)
