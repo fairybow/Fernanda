@@ -1,9 +1,12 @@
 <RCC>
     <qresource prefix="/">
         <file>themes/Cuttlefish.json</file>
+        <file>themes/Lapis.json</file>
         <file>themes/Pocket.json</file>
         <file>themes/Pocket (Alt).json</file>
+        <file>themes/Pocket (Case).json</file>
         <file>themes/Snooze.json</file>
         <file>themes/Snooze (Alt).json</file>
+        <file>themes/Snooze (Case).json</file>
     </qresource>
 </RCC>

@@ -17,6 +17,7 @@
 #include <QColor>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QIODevice>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -76,20 +77,26 @@ private:
     }
 
 private slots:
-    // Each with both parts, and the one a vault starts with among them
+    // Each has a part, or two, and the one a vault starts with has both
     void theShippedThemesAllLoad()
     {
         QTemporaryDir users{};
         Themes themes(Coco::Path(":/themes"), pathOf_(users));
 
-        auto count = QDir(u":/themes"_s).entryList(QDir::Files).size();
-        QVERIFY(count > 0);
-        QCOMPARE(themes.names(ThemePart::Window).size(), count);
-        QCOMPARE(themes.names(ThemePart::Editor).size(), count);
-        QVERIFY(
-            themes.names(ThemePart::Window)
-                .contains(
-                    QString::fromLatin1(VaultConfig::DEFAULT_CUSTOM_THEME)));
+        auto files = QDir(u":/themes"_s).entryInfoList(QDir::Files);
+        QVERIFY(!files.isEmpty());
+
+        for (const auto& file : files) {
+            auto name = file.completeBaseName();
+            QVERIFY2(
+                themes.colors(ThemePart::Window, name) ||
+                    themes.colors(ThemePart::Editor, name),
+                qPrintable(name));
+        }
+
+        auto first = QString::fromLatin1(VaultConfig::DEFAULT_CUSTOM_THEME);
+        QVERIFY(themes.colors(ThemePart::Window, first));
+        QVERIFY(themes.colors(ThemePart::Editor, first));
     }
 
     void aThemeIsOfferedForThePartsItHas()
