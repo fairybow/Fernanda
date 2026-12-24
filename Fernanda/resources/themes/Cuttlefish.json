@@ -1,14 +1,14 @@
 {
     "window": {
-        "background": "#e6dcc6",
-        "text": "#222126",
-        "fields": "#f2ebdb",
-        "accent": "#704214"
+        "background": "#ebe9ec",
+        "text": "#261f33",
+        "fields": "#fcfbfc",
+        "accent": "#4d3b6e"
     },
     "editor": {
-        "background": "#f2ebdb",
-        "text": "#222126",
-        "accent": "#704214",
-        "lineHighlight": "#e8dec7"
+        "background": "#fcfbfc",
+        "text": "#261f33",
+        "accent": "#4d3b6e",
+        "lineHighlight": "#f1eff3"
     }
 }

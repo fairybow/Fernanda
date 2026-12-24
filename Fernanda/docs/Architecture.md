@@ -36,7 +36,7 @@ Everything is under `Fernanda/src/`, in the `Fernanda` namespace. Apart from `Ma
 | Folder | Holds |
 |---|---|
 | `src/` | `Main.cpp`, `App`, and the log window |
-| `core/` | Constants shared by the folders below, how a color is written in Fernanda's files, the keys of `workspace.json`, and a window's recent files |
+| `core/` | Constants shared by the folders below, the keys of `workspace.json`, and a window's recent files |
 | `core/app/` | What `App` owns: the app's settings file and folders, the actions it owns and the action ids, launch arguments, the interface language, the bundled fonts, the custom themes, the list of known vaults with its order, and the check that the build's own macros are defined |
 | `core/dist/` | The version and publication details, the update check, and whether Fernanda runs from the Microsoft Store package |
 | `core/files/` | File keys, the types Fernanda opens and imports, file IO (plain, JSON, and zip), numbering a taken name, and reading Word documents |

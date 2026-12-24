@@ -507,12 +507,13 @@ Themes and accents show everywhere at once, pop-outs and open dialogs included.
 
 ### Custom themes
 
-Fernanda comes with eight:
+Fernanda comes with nine:
 
 | Theme | Colors | For |
 |---|---|---|
-| Cuttlefish | Sepia ink on paper | Window and editor |
+| Cuttlefish | Purple-black ink on white paper | Window and editor |
 | Lapis | Beige and gold on deep blue | Window and editor |
+| Papyrus | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
 | Pocket | An early handheld game's screen, grey-green | Window and editor |
 | Pocket (Alt) | The same, bright green | Window and editor |
 | Pocket Shell | The handheld's grey plastic, to go around either | Window |
@@ -548,13 +549,14 @@ It can have a `window` section, an `editor` section, or both, and is offered for
 | `mutedText` | Both | Quieter text, such as descriptions and folder names, and most icons | Between the background and the text |
 | `accent` | Both | That part's accent color | The system's accent |
 | `fields` | `window` | Boxes to type in, menus, and drop-down lists | Close to the background |
-| `selection` | `editor` | The band behind selected text, and, fainter, behind search matches | The editor's accent, faded |
+| `selection` | `editor` | The band behind selected text, and, fainter, behind search matches | The editor's accent, faded: the one you chose, or the theme's, or the system's |
 | `selectedText` | `editor` | Selected text. Used only with `selection` | The same as `text` |
 | `lineHighlight` | `editor` | The current line highlight | Close to the background |
 
 - The titles of tabs that aren't the current one are the window's `text`, faded
-- Colors are written `#rrggbb`. One written any other way is ignored, as if it were left out
-- A theme that sets `selection` keeps it whatever accent you choose
+- A color can be written `#rrggbb`, `#rgb`, or as a name, such as `navy` (the web's color names). One that can't be read, or that has transparency, is ignored, as if it were left out, and noted in the log
+- A theme that sets `selection` keeps it whatever accent you choose. One that doesn't has selected text change with the accent
+- Selected text in the window's own boxes, such as Go to File, is always on the window's accent, faded
 - A change to a theme file shows as soon as it's saved. If a save leaves neither section usable, the theme keeps the colors it had until the file is fixed
 - To change one of Fernanda's own themes, make a file with its name. Yours is used in its place, all of it, until you delete the file
 - A vault keeps the names of its themes, not their colors. On a computer that doesn't have the theme, it's listed as not installed, and that part looks as System does until the theme is there

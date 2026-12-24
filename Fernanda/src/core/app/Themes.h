@@ -29,7 +29,6 @@
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
 
-#include "core/HexColor.h"
 #include "core/app/ThemeColors.h"
 #include "core/files/JsonIo.h"
 
@@ -42,9 +41,8 @@ using namespace Qt::StringLiterals;
 // object serves every window.
 //
 // A theme is a JSON file, named for the theme, with a "window" section, an
-// "editor" section, or both. A section needs a background and a text color, as
-// "#rrggbb". A theme of the user's stands in for a shipped one of the same
-// name.
+// "editor" section, or both. A section needs a background and a text color. A
+// theme of the user's stands in for a shipped one of the same name.
 //
 // The folder is watched, so an edit shows as soon as it's saved. A file with a
 // mistake in it, or caught half-written, keeps the colors it last had
@@ -55,13 +53,22 @@ class Themes : public QObject
 public:
     Themes(const Coco::Path& shippedFolder, const Coco::Path& userFolder)
         : QObject(nullptr)
+        , shippedFolder_(shippedFolder)
         , userFolder_(userFolder)
-        , shipped_(read_(shippedFolder, {}))
     {
         setup_();
     }
 
     ~Themes() override { TRACER; }
+
+    // Read every theme, and watch the user's folder if it's there. There are
+    // none until then. App calls it once logging has started, so a mistake in a
+    // file is reported
+    void load()
+    {
+        shipped_ = read_(shippedFolder_, {});
+        readUsers_();
+    }
 
     [[nodiscard]] const Coco::Path& userFolder() const { return userFolder_; }
 
@@ -121,8 +128,9 @@ private:
     // can report several changes
     static constexpr int SETTLE_MS_ = 150;
 
+    Coco::Path shippedFolder_;
     Coco::Path userFolder_;
-    ThemeMap_ shipped_;
+    ThemeMap_ shipped_{};
     ThemeMap_ users_{};
 
     // The two together, the user's over the shipped
@@ -142,8 +150,6 @@ private:
                              &QFileSystemWatcher::fileChanged }) {
             connect(watcher_, change, settle_, qOverload<>(&QTimer::start));
         }
-
-        readUsers_();
     }
 
     void readUsers_()
@@ -201,8 +207,8 @@ private:
         for (const auto& path : files_(folder)) {
             auto name = path.stemQString();
             auto json = JsonIo::read(path);
-            Theme_ theme{ section_(json.value(u"window"_s).toObject()),
-                          section_(json.value(u"editor"_s).toObject()) };
+            Theme_ theme{ section_(json.value(u"window"_s).toObject(), path),
+                          section_(json.value(u"editor"_s).toObject(), path) };
 
             if (!theme.window && !theme.editor) {
                 WARN("No usable colors in the theme {}", path);
@@ -218,16 +224,18 @@ private:
     }
 
     [[nodiscard]] static std::optional<ThemeColors>
-    section_(const QJsonObject& json)
+    section_(const QJsonObject& json, const Coco::Path& path)
     {
-        ThemeColors colors{ .background = color_(json, u"background"_s),
-                            .text = color_(json, u"text"_s),
-                            .mutedText = color_(json, u"mutedText"_s),
-                            .accent = color_(json, u"accent"_s),
-                            .fields = color_(json, u"fields"_s),
-                            .selection = color_(json, u"selection"_s),
-                            .selectedText = color_(json, u"selectedText"_s),
-                            .lineHighlight = color_(json, u"lineHighlight"_s) };
+        ThemeColors colors{ .background = color_(json, u"background"_s, path),
+                            .text = color_(json, u"text"_s, path),
+                            .mutedText = color_(json, u"mutedText"_s, path),
+                            .accent = color_(json, u"accent"_s, path),
+                            .fields = color_(json, u"fields"_s, path),
+                            .selection = color_(json, u"selection"_s, path),
+                            .selectedText =
+                                color_(json, u"selectedText"_s, path),
+                            .lineHighlight =
+                                color_(json, u"lineHighlight"_s, path) };
 
         if (!colors.background.isValid() || !colors.text.isValid()) {
             return {};
@@ -236,11 +244,28 @@ private:
         return colors;
     }
 
+    // The color at key, or an invalid one when it's missing or can't be used.
+    // path is the theme's file, for the log
     [[nodiscard]] static QColor
-    color_(const QJsonObject& json, const QString& key)
+    color_(const QJsonObject& json, const QString& key, const Coco::Path& path)
     {
+        if (!json.contains(key)) {
+            return {};
+        }
+
         auto text = json.value(key).toString();
-        return isHexColor(text) ? QColor(text) : QColor{};
+        auto color = QColor::fromString(text);
+
+        // Qt reads eight digits with the alpha first, where the web has it
+        // last. A theme's colors are opaque, so neither is taken
+        auto has_alpha = text.size() == 9 && text.startsWith(u'#');
+
+        if (!color.isValid() || color.alpha() < 255 || has_alpha) {
+            WARN("Can't use {} \"{}\" in the theme {}", key, text, path);
+            return {};
+        }
+
+        return color;
     }
 };
 

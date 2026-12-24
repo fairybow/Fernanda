@@ -292,7 +292,6 @@ set(APP_HEADERS
     src/core/writing/WritingHistory.h
 
     src/core/CoreConstants.h
-    src/core/HexColor.h
     src/core/RecentFiles.h
     src/core/WorkspaceKeys.h
 

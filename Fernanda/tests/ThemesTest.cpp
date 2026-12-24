@@ -24,6 +24,7 @@
 #include <QObject>
 #include <QSignalSpy>
 #include <QString>
+#include <QStringList>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -83,6 +84,7 @@ private slots:
     {
         QTemporaryDir users{};
         Themes themes(Coco::Path(":/themes"), pathOf_(users));
+        themes.load();
 
         auto files = QDir(u":/themes"_s).entryInfoList(QDir::Files);
         QVERIFY(!files.isEmpty());
@@ -110,6 +112,7 @@ private slots:
         write_(users, u"Night Page.json"_s, theme_(u"editor"_s, u"#202020"_s));
         write_(users, u"notes.txt"_s, theme_(u"window"_s, u"#101010"_s));
         Themes themes({}, pathOf_(users));
+        themes.load();
 
         QCOMPARE(themes.names(ThemePart::Window), { u"Night Window"_s });
         QCOMPARE(themes.names(ThemePart::Editor), { u"Night Page"_s });
@@ -123,15 +126,40 @@ private slots:
     void aPartWithoutBothColorsIsLeftOut()
     {
         QTemporaryDir users{};
-        write_(users, u"Named.json"_s, theme_(u"window"_s, u"white"_s));
+        write_(users, u"Misspelled.json"_s, theme_(u"window"_s, u"whit"_s));
         write_(
             users,
             u"Half.json"_s,
             "{ \"editor\": { \"background\": \"#202020\" } }");
         Themes themes({}, pathOf_(users));
+        themes.load();
 
         QVERIFY(themes.names(ThemePart::Window).isEmpty());
         QVERIFY(themes.names(ThemePart::Editor).isEmpty());
+    }
+
+    void aColorIsAnyThatQtReadsAndOpaque()
+    {
+        QTemporaryDir users{};
+        write_(users, u"Long.json"_s, theme_(u"window"_s, u"#112233"_s));
+        write_(users, u"Short.json"_s, theme_(u"window"_s, u"#123"_s));
+        write_(users, u"Named.json"_s, theme_(u"window"_s, u"navy"_s));
+
+        // Orange on the web, and purple to Qt
+        write_(users, u"Alpha.json"_s, theme_(u"window"_s, u"#ff8800ff"_s));
+        write_(users, u"Clear.json"_s, theme_(u"window"_s, u"transparent"_s));
+        write_(users, u"Commas.json"_s, theme_(u"window"_s, u"0, 0, 0"_s));
+        Themes themes({}, pathOf_(users));
+        themes.load();
+
+        auto expected = QStringList{ u"Long"_s, u"Named"_s, u"Short"_s };
+        QCOMPARE(themes.names(ThemePart::Window), expected);
+
+        auto background = [&themes](const QString& name) {
+            return themes.colors(ThemePart::Window, name)->background;
+        };
+        QCOMPARE(background(u"Short"_s), QColor(0x11, 0x22, 0x33));
+        QCOMPARE(background(u"Named"_s), QColor(0, 0, 0x80));
     }
 
     void aUsersThemeStandsInForAShippedOne()
@@ -141,6 +169,7 @@ private slots:
         write_(shipped, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
         write_(users, u"Night.json"_s, theme_(u"editor"_s, u"#202020"_s));
         Themes themes(pathOf_(shipped), pathOf_(users));
+        themes.load();
 
         QVERIFY(themes.names(ThemePart::Window).isEmpty());
         QCOMPARE(themes.names(ThemePart::Editor), { u"Night"_s });
@@ -157,6 +186,7 @@ private slots:
         QTemporaryDir users{};
         write_(users, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
         Themes themes({}, pathOf_(users));
+        themes.load();
         QSignalSpy changed(&themes, &Themes::changed);
 
         write_(users, u"Night.json"_s, theme_(u"window"_s, u"#303030"_s));
@@ -182,6 +212,7 @@ private slots:
         QTemporaryDir parent{};
         auto folder = pathOf_(parent) / ".themes";
         Themes themes({}, folder);
+        themes.load();
         QVERIFY(!folder.exists());
 
         themes.ensureUserFolder();
@@ -202,6 +233,7 @@ private slots:
     {
         QTemporaryDir parent{};
         Themes themes({}, pathOf_(parent) / ".themes");
+        themes.load();
 
         QVERIFY(QDir(parent.path()).mkdir(u".themes"_s));
         write_(

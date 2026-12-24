@@ -108,6 +108,10 @@ public:
         // after logging so a font that fails to load is reported
         BundledFonts::registerFonts();
 
+        // Before any window, which asks for its vault's themes as it's made,
+        // and after logging, so a mistake in a theme is reported
+        themes_.load();
+
         // Before any window too: a text view asks for its vault's dictionary
         // as it's made
         SpellCheckers::installBundled(AppDirs::dictionaries());

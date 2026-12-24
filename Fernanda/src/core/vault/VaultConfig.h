@@ -22,12 +22,12 @@
 #include <QJsonValue>
 #include <QLatin1StringView>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QString>
 #include <QtMinMax>
 
 #include <Coco/Path.h>
 
-#include "core/HexColor.h"
 #include "core/files/Io.h"
 #include "core/files/JsonIo.h"
 #include "core/vault/ThemeChoice.h"
@@ -1426,9 +1426,16 @@ private:
         }
     }
 
+    // Whether text is "#rrggbb", the one way an accent is stored
+    [[nodiscard]] static bool isHexColor_(const QString& text)
+    {
+        static const QRegularExpression color(u"^#[0-9A-Fa-f]{6}\\z"_s);
+        return color.match(text).hasMatch();
+    }
+
     [[nodiscard]] static bool setAccent_(QString& stored, const QString& color)
     {
-        if (color == stored || (!color.isEmpty() && !isHexColor(color))) {
+        if (color == stored || (!color.isEmpty() && !isHexColor_(color))) {
             return false;
         }
 
@@ -1439,7 +1446,7 @@ private:
     static void
     readAccent_(const QJsonObject& json, const QString& key, QString& stored)
     {
-        if (auto color = json.value(key).toString(); isHexColor(color)) {
+        if (auto color = json.value(key).toString(); isHexColor_(color)) {
             stored = color;
         }
     }
