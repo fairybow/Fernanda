@@ -406,6 +406,7 @@ set(APP_HEADERS
     src/views/text/TextHighlighter.h
     src/views/text/TextSearch.h
     src/views/text/TypingHelpers.h
+    src/views/text/WebAddress.h
 
     src/views/AbstractFileView.h
     src/views/ImageFileView.h

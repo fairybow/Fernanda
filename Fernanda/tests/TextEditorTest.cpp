@@ -31,9 +31,9 @@ using namespace Qt::StringLiterals;
 using Fernanda::TextEditor;
 
 // Which words the text editor checks the spelling of
-// (views/text/TextEditor.h): in styled Markdown, not those in code or a
-// link's destination, which are found from the lines' syntax and the state
-// the highlighter leaves on each block. Plain text has every word checked.
+// (views/text/TextEditor.h): in any text, not those in a web address, and in
+// styled Markdown, not those in code or a link's destination, which are found
+// from the lines' syntax and the state the highlighter leaves on each block.
 // And how the wheel turned with Ctrl held asks for the font size to step.
 //
 // Qt Test runs every private slot as a test
@@ -123,24 +123,34 @@ private slots:
         QVERIFY(checks_(*editor, u"detctive"_s));
     }
 
-    void everyWordIsCheckedUnstyled()
+    // The syntax means nothing, so only the web addresses are left out
+    void allButAddressesAreCheckedUnstyled()
     {
         QWidget owner{};
         auto* editor = editorWith_(owner, QString(MARKDOWN_), Syntax_::Plain);
 
         for (const auto& word :
-             { u"cdoe"_s, u"exmple"_s, u"anothr"_s, u"mian"_s, u"aftr"_s }) {
+             { u"cdoe"_s, u"lnik"_s, u"wrod"_s, u"mian"_s, u"aftr"_s }) {
             QVERIFY2(checks_(*editor, word), qPrintable(word));
         }
-    }
-
-    void aBareAddressIsNotChecked()
-    {
-        QWidget owner{};
-        auto* editor =
-            editorWith_(owner, u"see www.exmple.com"_s, Syntax_::Markdown);
 
         QVERIFY(!checks_(*editor, u"exmple"_s));
+        QVERIFY(!checks_(*editor, u"anothr"_s));
+    }
+
+    void aBareAddressIsNotCheckedInAnyText()
+    {
+        for (auto syntax :
+             { Syntax_::Plain, Syntax_::Markdown, Syntax_::Fountain }) {
+            QWidget owner{};
+            auto* editor =
+                editorWith_(owner, u"Se www.exmple.com nwo."_s, syntax);
+
+            QVERIFY(checks_(*editor, u"Se"_s));
+            QVERIFY(!checks_(*editor, u"www"_s));
+            QVERIFY(!checks_(*editor, u"exmple"_s));
+            QVERIFY(checks_(*editor, u"nwo"_s));
+        }
     }
 
     // The caret goes to the first heading the slug matches, and nowhere when

@@ -72,6 +72,7 @@
 #include "views/text/TextHighlighter.h"
 #include "views/text/TextSearch.h"
 #include "views/text/TypingHelpers.h"
+#include "views/text/WebAddress.h"
 
 namespace Fernanda {
 
@@ -124,9 +125,10 @@ private:
 // The current-line highlight is an extra selection over the caret's visual
 // row. A double-click on whitespace selects the run under the mouse.
 // Misspelled words in view get a wavy underline (paintMisspellings_), looked up
-// at each paint, with nothing stored. In styled Markdown, words in code and in
-// a link's destination aren't checked, nor, in a styled screenplay, a scene
-// heading's prefix, a scene number, or a cue (isSpellChecked). SelectionHandles
+// at each paint, with nothing stored. Words in a web address aren't checked,
+// nor, in styled Markdown, those in code or a link's destination, nor, in a
+// styled screenplay, a scene heading's prefix, a scene number, or a cue
+// (isSpellChecked). SelectionHandles
 // are painted after the text and offered each mouse event first; TypingHelpers
 // get each key press first, and hear when the caret moves.
 //
@@ -334,6 +336,7 @@ public:
 
         return isSpellCheckedIn_(
             block,
+            WebAddress::find(block.text()),
             word.selectionStart() - block.position(),
             word.selectionEnd() - word.selectionStart());
     }
@@ -984,15 +987,22 @@ private:
         return line ? panelOf_(*line) : Panel_::None;
     }
 
-    // Whether a word in a block is checked, by the rules of the syntax the
-    // block is styled as: in Markdown, words in code or a link's destination
-    // aren't prose; in a screenplay, nor are a scene heading's prefix, a scene
-    // number, or a cue. A plain block's words are all checked
+    // Whether a word in a block is checked. A web address's words aren't, in
+    // any text. The rest goes by the syntax the block is styled as: in
+    // Markdown, words in code or a link's destination aren't prose; in a
+    // screenplay, nor are a scene heading's prefix, a scene number, or a cue.
+    // addresses is the block's text's (WebAddress::find), found once for all
+    // its words
     [[nodiscard]] static bool isSpellCheckedIn_(
         const QTextBlock& block,
+        const QList<WebAddress::Range>& addresses,
         qsizetype start,
         qsizetype length)
     {
+        if (WebAddress::overlaps(addresses, start, length)) {
+            return false;
+        }
+
         if (const auto* markdown = TextHighlighter::markdownLineOf(block)) {
             return MarkdownSyntax::isSpellChecked(*markdown, start, length);
         }
@@ -1295,6 +1305,7 @@ private:
             }
 
             auto text = block.text();
+            auto addresses = WebAddress::find(text);
             auto caret_in_block = caret - block.position();
             const auto* layout = block.layout();
 
@@ -1302,7 +1313,11 @@ private:
                 auto end = word.start + word.length;
 
                 if (end == caret_in_block ||
-                    !isSpellCheckedIn_(block, word.start, word.length) ||
+                    !isSpellCheckedIn_(
+                        block,
+                        addresses,
+                        word.start,
+                        word.length) ||
                     !isMisspelled(text.mid(word.start, word.length))) {
                     continue;
                 }
