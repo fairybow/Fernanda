@@ -31,19 +31,14 @@
 // The palettes a window and its editor take for a vault's themes. Free
 // functions, tested without a window.
 //
-// Qt has one light or dark mode for the whole application, so the light and
-// dark palettes here are Fernanda's own, in the colors Qt gives its palettes on
-// Windows in each mode. A theme that follows the system needs neither: it's the
-// application's palette, which Qt keeps up to date.
+// Light and dark are Fernanda's own palettes, since Qt has one mode for the
+// whole application. A part that follows the system has the application's. A
+// custom theme's are made from its file's colors (ThemeColors), and any it
+// leaves out are worked out from its background and text.
 //
-// A custom theme's palettes are made from its file's colors (Themes): a
-// background and a text color, and whatever else the file sets. The rest is
-// worked out from those two.
-//
-// A palette holds what it sets and takes the rest from its widget's parent. So
-// a window sets an accent only when it has one of its own, and otherwise has
-// the system's, while an editor always sets one: left unset, it would be the
-// window's
+// A palette sets only what was chosen, and a widget takes the rest from its
+// parent. An editor's always sets an accent, which would otherwise be the
+// window's. See docs/Architecture.md, "Themes"
 namespace Fernanda::Ui::ThemePalettes {
 
 namespace Internal {

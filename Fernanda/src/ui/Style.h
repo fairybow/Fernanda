@@ -230,20 +230,14 @@ public:
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll
     // bars, but not on tab bars or item views, whose hover washes need them.
     //
-    // A menu has rounded corners and a soft shadow (drawMenuPanel_), so its
-    // window must be see-through, with the system's square shadow off, both set
-    // before the window is first made. On Windows only a frameless window can
-    // be see-through (Qt::WA_TranslucentBackground), and a popup must say it's
-    // frameless, so the flag goes first. A combo box's list gets the same
-    // (isComboPopup_), since Qt fills it with the menu panel, which an opaque
-    // square window would show inside a second edge.
+    // A menu, and a combo box's list, has rounded corners and a soft shadow
+    // (drawMenuPanel_), so its window is see-through, without the system's
+    // square shadow, set before the window is made. Windows allows that only
+    // for a frameless window, so that flag goes first.
     //
-    // A dialog, a menu, or a drop-down list takes the palette of the widget it
-    // belongs to, so it has its vault window's accent and follows a change
-    // while it's open. Qt passes a palette down to child widgets but stops at a
-    // window unless it's asked not to, and gives a drop-down list the
-    // application's own (eventFilter). A tooltip keeps the palette Qt gives
-    // every tooltip
+    // A dialog, a menu, or a drop-down list takes its vault window's palette:
+    // Qt stops a palette at a window unless told to pass it on, and a drop-down
+    // list needs more (eventFilter). A tooltip keeps the system's
     void polish(QWidget* widget) override
     {
         QProxyStyle::polish(widget);

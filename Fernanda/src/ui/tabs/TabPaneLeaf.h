@@ -643,15 +643,13 @@ private:
     }
 
     // Draw the page's tab mark (PageIcon), or clear the tab's icon if it has
-    // none, so a replaced marked page leaves nothing behind. Called wherever a
-    // tab gains a page (addPage, replacePage), for every tab when its colors
-    // change (applyTabColors_), and for one page when its mark changes
-    // (refreshPageIcon). The leaf never asks what a mark means.
+    // none, so a replaced marked page leaves nothing behind. The leaf never
+    // asks what a mark means.
     //
-    // The color is read from the leaf, not the bar, though they share it: a
-    // palette change reaches a parent before its children, so changeEvent
-    // runs this while the bar still holds the old palette. The current tab's is
-    // the editor's, when it has colors of its own
+    // The current tab's mark has the editor's color, when the editor has its
+    // own. The rest have the leaf's, not the bar's: a palette change reaches a
+    // parent before its children, so changeEvent runs this while the bar still
+    // holds the old one
     void applyPageIcon_(int index, QWidget* page)
     {
         if (index < 0 || index >= bar_->count()) {

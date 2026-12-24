@@ -38,17 +38,16 @@ namespace Fernanda {
 using namespace Qt::StringLiterals;
 
 // The custom themes: the ones Fernanda ships, compiled in from
-// resources/Themes.qrc, and the user's, in a folder of theirs.
+// resources/Themes.qrc, and the user's, in a folder of theirs. One App-owned
+// object serves every window.
 //
-// A theme is a JSON file, and its name is the file's. It has a "window"
-// section, an "editor" section, or both, and is offered for the parts it has.
-// Each color is "#rrggbb". A section without a background and a text color is
-// left out, as is any color that isn't one. A theme of the user's stands in for
-// a shipped one of the same name.
+// A theme is a JSON file, named for the theme, with a "window" section, an
+// "editor" section, or both. A section needs a background and a text color, as
+// "#rrggbb". A theme of the user's stands in for a shipped one of the same
+// name.
 //
-// The folder is watched, so an edit shows as soon as it's saved. A file caught
-// half-written, or left with a mistake in it, keeps the colors it last had
-// here. One App-owned object serves every window
+// The folder is watched, so an edit shows as soon as it's saved. A file with a
+// mistake in it, or caught half-written, keeps the colors it last had
 class Themes : public QObject
 {
     Q_OBJECT

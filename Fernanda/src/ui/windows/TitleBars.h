@@ -30,20 +30,16 @@
 
 namespace Fernanda::Ui {
 
-// Keeps each window's title bar as light or dark as the window under it. For
-// Windows alone: App includes and makes this only there. Qt colors every title
-// bar for the application's own light or dark mode, whatever a window's palette
-// is, so a vault whose window theme isn't the system's, and its dialogs, would
-// have a title bar of the other kind.
+// Keeps each window's title bar as light or dark as the window under it. Qt
+// colors every title bar for the application's own mode, which a vault's window
+// and dialogs may not be in. For Windows alone: App includes and makes this
+// only there.
 //
 // An event filter on the application, since dialogs and message boxes are made
-// all over. A window's title bar is set when the window shows and when its
-// palette changes. It's set again after the application's palette changes, as
-// Qt has just set it itself: the application's filters see an event only after
-// the platform's own window has had it.
-//
-// Linux window managers draw their own title bars, and macOS colors one by its
-// window's appearance, which would need its own code
+// all over. A title bar is set when its window shows or changes palette, and
+// again after the application's palette changes, when Qt has just set it
+// itself: the application's filters see an event only after the platform's own
+// window has had it
 class TitleBars : public QObject
 {
 public:

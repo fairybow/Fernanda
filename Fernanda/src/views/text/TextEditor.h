@@ -122,15 +122,12 @@ private:
 // owned by the editor's document, its syntax switched but the highlighter never
 // removed (setSyntax).
 //
-// The current-line highlight is an extra selection over the caret's visual
-// row. A double-click on whitespace selects the run under the mouse.
-// Misspelled words in view get a wavy underline (paintMisspellings_), looked up
-// at each paint, with nothing stored. Words in a web address aren't checked,
-// nor, in styled Markdown, those in code or a link's destination, nor, in a
-// styled screenplay, a scene heading's prefix, a scene number, or a cue
-// (isSpellChecked). SelectionHandles
-// are painted after the text and offered each mouse event first; TypingHelpers
-// get each key press first, and hear when the caret moves.
+// The current-line highlight is an extra selection over the caret's visual row.
+// A double-click on whitespace selects the run under the mouse. Misspelled
+// words in view get a wavy underline (paintMisspellings_), looked up at each
+// paint, with nothing stored; which words are checked is isSpellCheckedIn_'s.
+// SelectionHandles are painted after the text and offered each mouse event
+// first; TypingHelpers get each key press first, and hear when the caret moves.
 //
 // In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
 // destination (linkActivated), and the pointer is a hand over a link while

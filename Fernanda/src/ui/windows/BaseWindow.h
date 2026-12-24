@@ -123,15 +123,15 @@ public:
         return found;
     }
 
-    // The themes, the accent color, the status bar's settings, and whether the
-    // panes show their header, from the hosting vault's config. A window
-    // doesn't know its vault — a pop-out has none of its own — so the
-    // VaultWindow calls this on itself and on each pop-out it makes, at
-    // construction and on every Vault::configChanged; the same arrangement, and
-    // the same hosting-vault rule, as the views' applyConfig. With both items
-    // switched off the bar itself hides, giving its strip back to the editor,
-    // unless the update notice is showing. With either on it stays, even over a
-    // page that leaves it empty (see class note)
+    // The themes, the accents, whether the panes show their header, and the
+    // status bar's settings, from the hosting vault's config. A window doesn't
+    // know its vault, and a pop-out has none of its own, so the VaultWindow
+    // calls this on itself and on each pop-out, when it's made and on every
+    // Vault::configChanged.
+    //
+    // With both of its items off, the status bar hides, unless the update
+    // notice is showing. With either on it stays, even over a page that leaves
+    // it empty
     void applyConfig(const VaultConfig& config)
     {
         windowTheme_ = config.windowTheme();
@@ -369,8 +369,8 @@ private:
         setupStatusBar_();
 
         // For the mouse's back and forward buttons, and a change of the
-        // application's palette (eventFilter). Qt drops the
-        // filter when this window is destroyed
+        // application's palette (eventFilter). Qt drops the filter when this
+        // window is destroyed
         qApp->installEventFilter(this);
 
         connect(themes_, &Themes::changed, this, &BaseWindow::applyPalettes_);
