@@ -58,6 +58,7 @@
 
 #include <Coco/Debug.h>
 
+#include "ui/widgets/Colors.h"
 #include "views/PdfRecolor.h"
 #include "views/ViewConstants.h"
 #include "views/WebLinks.h"
@@ -77,10 +78,10 @@ namespace Fernanda {
 // the spot under the point it's anchored on, a resize the spot at the top of
 // the view, and a reload the scroll position.
 //
-// Colors: in a dark palette (its Base under half lightness, as TextEditor
-// judges), unless switched off (setRecolorsInDark), each render is recolored
-// as it lands (PdfRecolor), and pages are filled with PDF_DARK_PAPER_ROLE
-// rather than white.
+// Colors: in a dark palette (its Base is dark, Ui::Colors::isDark), unless
+// switched off (setRecolorsInDark), each render is recolored as it lands
+// (PdfRecolor), and pages are filled with PDF_DARK_PAPER_ROLE rather than
+// white.
 //
 // Links: a left click follows the link under it. A web link opens in the
 // system's browser when WebLinks allows its scheme; a link to a place in the
@@ -743,7 +744,7 @@ private:
     [[nodiscard]] bool recolors_() const
     {
         return recolorsInDark_ &&
-               palette().color(QPalette::Base).lightness() < 128;
+               Ui::Colors::isDark(palette().color(QPalette::Base));
     }
 
     // A change of palette or of the switch. Kept renders go stale only if

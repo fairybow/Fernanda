@@ -22,12 +22,12 @@
 #include <QJsonValue>
 #include <QLatin1StringView>
 #include <QLocale>
-#include <QRegularExpression>
 #include <QString>
 #include <QtMinMax>
 
 #include <Coco/Path.h>
 
+#include "core/HexColor.h"
 #include "core/files/Io.h"
 #include "core/files/JsonIo.h"
 #include "core/vault/ThemeChoice.h"
@@ -1428,7 +1428,7 @@ private:
 
     [[nodiscard]] static bool setAccent_(QString& stored, const QString& color)
     {
-        if (color == stored || (!color.isEmpty() && !isColor_(color))) {
+        if (color == stored || (!color.isEmpty() && !isHexColor(color))) {
             return false;
         }
 
@@ -1439,7 +1439,7 @@ private:
     static void
     readAccent_(const QJsonObject& json, const QString& key, QString& stored)
     {
-        if (auto color = json.value(key).toString(); isColor_(color)) {
+        if (auto color = json.value(key).toString(); isHexColor(color)) {
             stored = color;
         }
     }
@@ -1468,14 +1468,6 @@ private:
                 json[key] = QString(name);
             }
         }
-    }
-
-    // "#rrggbb": the one form written, and the only one taken from a
-    // hand-edited file
-    [[nodiscard]] static bool isColor_(const QString& text)
-    {
-        static const QRegularExpression color(u"^#[0-9A-Fa-f]{6}\\z"_s);
-        return color.match(text).hasMatch();
     }
 
     static Coco::Path appearancePath_(const Coco::Path& vaultRoot)

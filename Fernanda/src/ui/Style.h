@@ -51,6 +51,7 @@
 #include "ui/UiConstants.h"
 #include "ui/tabs/TabBar.h"
 #include "ui/widgets/Accent.h"
+#include "ui/widgets/Colors.h"
 
 namespace Fernanda::Ui {
 
@@ -126,20 +127,6 @@ public:
         return wash_(palette, STYLE_DIVIDER_ALPHA);
     }
 
-    // The color amount of the way from one color to another, in every
-    // channel, alpha included. Public so a widget that animates between two
-    // palette colors blends them as the style does (ToggleSwitch)
-    [[nodiscard]] static QColor
-    blend(const QColor& from, const QColor& to, qreal amount)
-    {
-        auto fraction = static_cast<float>(amount);
-        return QColor::fromRgbF(
-            from.redF() + (to.redF() - from.redF()) * fraction,
-            from.greenF() + (to.greenF() - from.greenF()) * fraction,
-            from.blueF() + (to.blueF() - from.blueF()) * fraction,
-            from.alphaF() + (to.alphaF() - from.alphaF()) * fraction);
-    }
-
     // A one-pixel line, horizontal or vertical, centered on line and running
     // its length. It's a whole number of device pixels thick: the scale
     // rounded down, and at least one, as browsers draw a 1px border. A band
@@ -184,7 +171,7 @@ public:
     // Public so Fernanda's own light palette (ThemePalettes) gets the same
     static void softenWindow(QPalette& palette)
     {
-        if (palette.color(QPalette::Window).lightness() < 128) {
+        if (Colors::isDark(palette.color(QPalette::Window))) {
             return;
         }
 
@@ -193,7 +180,7 @@ public:
             palette.setColor(
                 group,
                 QPalette::Window,
-                blend(
+                Colors::blend(
                     palette.color(group, QPalette::Window),
                     palette.color(group, QPalette::Base),
                     STYLE_WINDOW_TOWARD_BASE));
@@ -206,7 +193,7 @@ public:
     // ThemePalettes, as softenWindow is
     static void setLineHighlight(QPalette& palette)
     {
-        auto dark = palette.color(QPalette::Base).lightness() < 128;
+        auto dark = Colors::isDark(palette.color(QPalette::Base));
 
         palette.setColor(
             QPalette::AlternateBase,
@@ -304,8 +291,7 @@ public:
                 isComboPopup_(popup)) {
                 auto* combo = qobject_cast<QComboBox*>(popup->parentWidget());
                 auto palette = combo->palette();
-                setAllGroups_(
-                    palette,
+                palette.setColor(
                     QPalette::Window,
                     palette.color(QPalette::Base));
                 palette.setResolveMask(~QPalette::ResolveMask{ 0 });
@@ -692,13 +678,11 @@ public:
                 // color text has there, which isn't the window's when the
                 // editor's theme differs
                 if (tab->state & State_Selected) {
-                    setAllGroups_(
-                        copy.palette,
+                    copy.palette.setColor(
                         QPalette::WindowText,
                         tab->palette.color(QPalette::Text));
                 } else {
-                    setAllGroups_(
-                        copy.palette,
+                    copy.palette.setColor(
                         QPalette::WindowText,
                         wash_(tab->palette, STYLE_MUTED_TEXT_ALPHA));
                 }
@@ -730,8 +714,7 @@ public:
                 // A default button's label sits on the accent
                 if (isDefaultButton_(button)) {
                     QStyleOptionButton copy(*button);
-                    setAllGroups_(
-                        copy.palette,
+                    copy.palette.setColor(
                         QPalette::ButtonText,
                         Accent::textOn(
                             button->palette.color(QPalette::Accent)));
@@ -842,7 +825,7 @@ private:
                 QPalette::Accent);
         }
 
-#if defined(Q_OS_WINDOWS)
+#if defined(Q_OS_WIN)
         auto accent = palette.color(QPalette::Active, QPalette::Highlight);
 #else
         auto accent = palette.color(QPalette::Active, QPalette::Accent);
@@ -890,16 +873,6 @@ private:
         auto color = palette.color(QPalette::WindowText);
         color.setAlphaF(alpha);
         return color;
-    }
-
-    static void setAllGroups_(
-        QPalette& palette,
-        QPalette::ColorRole role,
-        const QColor& color)
-    {
-        palette.setColor(QPalette::Active, role, color);
-        palette.setColor(QPalette::Inactive, role, color);
-        palette.setColor(QPalette::Disabled, role, color);
     }
 
     static void fillRounded_(
@@ -1139,8 +1112,7 @@ private:
             STYLE_COMBO_ARROW_INSET,
             -STYLE_COMBO_ARROW_INSET,
             -STYLE_COMBO_ARROW_INSET);
-        setAllGroups_(
-            arrow.palette,
+        arrow.palette.setColor(
             QPalette::ButtonText,
             wash_(combo->palette, STYLE_MUTED_TEXT_ALPHA));
         QProxyStyle::drawPrimitive(

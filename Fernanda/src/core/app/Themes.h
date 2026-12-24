@@ -29,41 +29,13 @@
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
 
+#include "core/HexColor.h"
+#include "core/app/ThemeColors.h"
 #include "core/files/JsonIo.h"
 
 namespace Fernanda {
 
 using namespace Qt::StringLiterals;
-
-// The two parts of a window a theme can color, each chosen on its own: the
-// editor is the current tab and the page under it, the window everything else
-enum class ThemePart
-{
-    Window,
-    Editor
-};
-
-// One part's colors, as a theme's file gives them. background and text are
-// always there; any other may be invalid, which leaves it to be worked out from
-// those two (Ui::ThemePalettes). Without an accent, it has the system's.
-//
-// fields (boxes to type in, menus, lists) is the window's alone, and selection,
-// selectedText, and lineHighlight the editor's
-struct ThemeColors
-{
-    QColor background{};
-    QColor text{};
-    QColor mutedText{};
-    QColor accent{};
-
-    QColor fields{};
-
-    QColor selection{};
-    QColor selectedText{};
-    QColor lineHighlight{};
-
-    bool operator==(const ThemeColors&) const = default;
-};
 
 // The custom themes: the ones Fernanda ships, compiled in from
 // resources/Themes.qrc, and the user's, in a folder of theirs.
@@ -265,14 +237,11 @@ private:
         return colors;
     }
 
-    // Only "#rrggbb": Qt also takes color names, and reads eight digits with
-    // the alpha first, where the web has it last
     [[nodiscard]] static QColor
     color_(const QJsonObject& json, const QString& key)
     {
         auto text = json.value(key).toString();
-        return text.size() == 7 && text.startsWith(u'#') ? QColor(text)
-                                                         : QColor{};
+        return isHexColor(text) ? QColor(text) : QColor{};
     }
 };
 

@@ -21,18 +21,20 @@
 #include <QObject>
 #include <QPalette>
 #include <QWidget>
+#include <QWindow>
 
-#if defined(Q_OS_WIN)
-#    include <Windows.h>
-#    include <dwmapi.h>
-#endif
+#include <Windows.h>
+#include <dwmapi.h>
+
+#include "ui/widgets/Colors.h"
 
 namespace Fernanda::Ui {
 
-// Keeps each window's title bar as light or dark as the window under it, on
-// Windows. Qt colors every title bar for the application's own light or dark
-// mode, whatever a window's palette is, so a vault whose window theme isn't the
-// system's, and its dialogs, would have a title bar of the other kind.
+// Keeps each window's title bar as light or dark as the window under it. For
+// Windows alone: App includes and makes this only there. Qt colors every title
+// bar for the application's own light or dark mode, whatever a window's palette
+// is, so a vault whose window theme isn't the system's, and its dialogs, would
+// have a title bar of the other kind.
 //
 // An event filter on the application, since dialogs and message boxes are made
 // all over. A window's title bar is set when the window shows and when its
@@ -40,8 +42,8 @@ namespace Fernanda::Ui {
 // Qt has just set it itself: the application's filters see an event only after
 // the platform's own window has had it.
 //
-// Does nothing elsewhere: Linux window managers draw their own title bars, and
-// macOS colors one by its window's appearance, which would need its own code
+// Linux window managers draw their own title bars, and macOS colors one by its
+// window's appearance, which would need its own code
 class TitleBars : public QObject
 {
 public:
@@ -99,14 +101,12 @@ private:
                                   ? widget->palette()
                                   : QGuiApplication::palette();
 
-        auto dark = palette.color(QPalette::Window).lightness() < 128;
+        auto dark = Colors::isDark(palette.color(QPalette::Window));
         setDark_(widget->internalWinId(), dark);
     }
 
-    static void
-    setDark_([[maybe_unused]] WId window, [[maybe_unused]] bool dark)
+    static void setDark_(WId window, bool dark)
     {
-#if defined(Q_OS_WIN)
         // DWMWA_USE_IMMERSIVE_DARK_MODE, by number since older SDKs don't name
         // it. Windows before 10 version 2004 refuses it, which leaves the title
         // bar as Qt made it
@@ -118,7 +118,6 @@ private:
             DARK_MODE_ATTRIBUTE,
             &value,
             sizeof(value));
-#endif
     }
 };
 

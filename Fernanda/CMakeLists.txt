@@ -241,6 +241,7 @@ set(APP_HEADERS
     src/core/app/BundledFonts.h
     src/core/app/Clargs.h
     src/core/app/CMakeMacroGuard.h
+    src/core/app/ThemeColors.h
     src/core/app/Themes.h
     src/core/app/Translations.h
     src/core/app/VaultEntry.h
@@ -291,6 +292,7 @@ set(APP_HEADERS
     src/core/writing/WritingHistory.h
 
     src/core/CoreConstants.h
+    src/core/HexColor.h
     src/core/RecentFiles.h
     src/core/WorkspaceKeys.h
 
@@ -333,6 +335,7 @@ set(APP_HEADERS
     src/ui/settings/SettingsPage.h
     src/ui/settings/SettingsSnapshotsPage.h
     src/ui/settings/SettingsStatusBarPage.h
+    src/ui/settings/Swatch.h
     src/ui/settings/ThemePicker.h
 
     src/ui/sidebar/Drawer.h
@@ -365,6 +368,7 @@ set(APP_HEADERS
 
     src/ui/widgets/Accent.h
     src/ui/widgets/ButtonWash.h
+    src/ui/widgets/Colors.h
     src/ui/widgets/DisplaySlider.h
     src/ui/widgets/Glyph.h
     src/ui/widgets/GlyphButton.h

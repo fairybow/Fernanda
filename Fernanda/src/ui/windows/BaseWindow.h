@@ -39,6 +39,7 @@
 
 #include "core/app/ActionIds.h"
 #include "core/app/AppActions.h"
+#include "core/app/ThemeColors.h"
 #include "core/app/Themes.h"
 #include "core/dist/Updater.h"
 #include "core/vault/ThemeChoice.h"

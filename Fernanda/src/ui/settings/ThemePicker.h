@@ -17,7 +17,6 @@
 
 #include <numbers>
 
-#include <QAbstractButton>
 #include <QBrush>
 #include <QButtonGroup>
 #include <QColor>
@@ -30,17 +29,16 @@
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
-#include <QSize>
-#include <QSizePolicy>
 #include <QString>
 #include <QWidget>
 
 #include <Coco/Debug.h>
 
+#include "core/app/ThemeColors.h"
 #include "core/app/Themes.h"
 #include "core/vault/ThemeChoice.h"
-#include "ui/Style.h"
 #include "ui/UiConstants.h"
+#include "ui/settings/Swatch.h"
 
 namespace Fernanda::Ui {
 
@@ -49,15 +47,15 @@ namespace Internal {
 // One choice's circle: white for light, dark for dark, split corner to corner
 // between them for the system's, and the gradient of Fernanda's icon for a
 // custom theme. The colors are fixed, since they say what the choice is and not
-// what's in use. The chosen one has a ring around it
-// in the accent, or, with the keyboard focus, in the focus ring's color
-class ThemeSwatch_ : public QAbstractButton
+// what's in use. The chosen one has a ring around it in the accent, or, with
+// the keyboard focus, in the focus ring's color
+class ThemeSwatch_ : public Swatch
 {
     Q_OBJECT
 
 public:
     ThemeSwatch_(ThemeChoice theme, const QString& name, QWidget* parentPicker)
-        : QAbstractButton(parentPicker)
+        : Swatch(parentPicker)
         , theme_(theme)
     {
         setup_(name);
@@ -65,19 +63,13 @@ public:
 
     ~ThemeSwatch_() override { TRACER; }
 
-    [[nodiscard]] QSize sizeHint() const override
-    {
-        return { THEME_SWATCH_EXTENT, THEME_SWATCH_EXTENT };
-    }
-
 protected:
     void paintEvent([[maybe_unused]] QPaintEvent* event) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
 
-        auto inset = THEME_SWATCH_RING_MARGIN;
-        auto circle = QRectF(rect()).adjusted(inset, inset, -inset, -inset);
+        auto circle = this->circle();
 
         painter.setPen(Qt::NoPen);
         painter.setBrush(fill_(circle));
@@ -98,14 +90,8 @@ protected:
         painter.drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5));
 
         if (isChecked()) {
-            auto half_pen = THEME_SWATCH_RING_WIDTH / 2.0;
-            auto role = hasFocus() ? TOGGLE_FOCUS_RING_ROLE : QPalette::Accent;
-
-            painter.setPen(
-                QPen(palette().color(role), THEME_SWATCH_RING_WIDTH));
-            painter.drawEllipse(
-                QRectF(rect())
-                    .adjusted(half_pen, half_pen, -half_pen, -half_pen));
+            auto role = hasFocus() ? SWATCH_FOCUS_RING_ROLE : QPalette::Accent;
+            drawRing(&painter, palette().color(role));
         }
     }
 
@@ -144,9 +130,6 @@ private:
         setCheckable(true);
         setToolTip(name);
         setAccessibleName(name);
-        setFocusPolicy(Qt::TabFocus);
-        setCursor(Qt::PointingHandCursor);
-        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
 };
 

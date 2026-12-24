@@ -33,8 +33,8 @@
 
 #include <Coco/Debug.h>
 
-#include "ui/Style.h"
 #include "ui/UiConstants.h"
+#include "ui/widgets/Colors.h"
 
 namespace Fernanda::Ui {
 
@@ -95,8 +95,8 @@ protected:
 
         painter.setPen(Qt::NoPen);
         painter.setBrush(
-            Style::blend(
-                Style::blend(
+            Colors::blend(
+                Colors::blend(
                     colors.color(QPalette::Window),
                     colors.color(QPalette::WindowText),
                     TOGGLE_OFF_TRACK_STRENGTH),

@@ -21,11 +21,12 @@
 #include <QGuiApplication>
 #include <QPalette>
 
-#include "core/app/Themes.h"
+#include "core/app/ThemeColors.h"
 #include "core/vault/ThemeChoice.h"
 #include "ui/Style.h"
 #include "ui/UiConstants.h"
 #include "ui/widgets/Accent.h"
+#include "ui/widgets/Colors.h"
 
 // The palettes a window and its editor take for a vault's themes. Free
 // functions, tested without a window.
@@ -108,7 +109,7 @@ struct Colors_
 custom_(const ThemeColors& theme, const QColor& base)
 {
     auto toward_text = [&theme](qreal strength) {
-        return Style::blend(theme.background, theme.text, strength);
+        return Colors::blend(theme.background, theme.text, strength);
     };
 
     auto rule = toward_text(THEME_RULE_STRENGTH);
@@ -118,11 +119,11 @@ custom_(const ThemeColors& theme, const QColor& base)
           .window = theme.background,
           .base = base,
           .button = toward_text(THEME_BUTTON_STRENGTH),
-          .light = Style::blend(theme.background, Qt::white, 0.5),
+          .light = Colors::blend(theme.background, Qt::white, 0.5),
           .midlight = toward_text(THEME_BUTTON_STRENGTH),
           .mid = rule,
           .dark = rule,
-          .shadow = Style::blend(theme.background, Qt::black, 0.5),
+          .shadow = Colors::blend(theme.background, Qt::black, 0.5),
           .disabledText = toward_text(THEME_DISABLED_STRENGTH),
           .mutedText = theme.mutedText.isValid()
                            ? theme.mutedText
@@ -131,15 +132,13 @@ custom_(const ThemeColors& theme, const QColor& base)
 
 [[nodiscard]] inline QPalette customWindow_(const ThemeColors& theme)
 {
-    auto palette = custom_(
+    return custom_(
         theme,
         theme.fields.isValid() ? theme.fields
-                               : Style::blend(
+                               : Colors::blend(
                                      theme.background,
                                      theme.text,
                                      THEME_FIELDS_STRENGTH));
-
-    return palette;
 }
 
 // Selected text is the accent's, faded, unless the theme sets its own. Its
@@ -155,7 +154,7 @@ customEditor_(const ThemeColors& theme, const QColor& accent)
     palette.setColor(
         QPalette::AlternateBase,
         theme.lineHighlight.isValid() ? theme.lineHighlight
-                                      : Style::blend(
+                                      : Colors::blend(
                                             theme.background,
                                             theme.text,
                                             THEME_LINE_HIGHLIGHT_STRENGTH));
@@ -226,9 +225,11 @@ inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
                                                     : choice;
 }
 
-// The accent of a window or an editor: the one chosen for it, else its custom
-// theme's, else the system's. chosen is invalid when there's none
-[[nodiscard]] inline QColor accent(
+namespace Internal {
+
+// The accent chosen for a window or an editor, else its custom theme's, else an
+// invalid color. chosen is invalid when there's none
+[[nodiscard]] inline QColor ownAccent_(
     ThemeChoice choice,
     const std::optional<ThemeColors>& custom,
     const QColor& chosen)
@@ -242,7 +243,23 @@ inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
         return custom->accent;
     }
 
-    return QGuiApplication::palette().color(QPalette::Active, QPalette::Accent);
+    return {};
+}
+
+} // namespace Internal
+
+// The accent of a window or an editor: its own, else the system's
+[[nodiscard]] inline QColor accent(
+    ThemeChoice choice,
+    const std::optional<ThemeColors>& custom,
+    const QColor& chosen)
+{
+    auto own = Internal::ownAccent_(choice, custom, chosen);
+
+    return own.isValid() ? own
+                         : QGuiApplication::palette().color(
+                               QPalette::Active,
+                               QPalette::Accent);
 }
 
 // The palette for a window: empty when it follows the system and has no accent
@@ -253,10 +270,9 @@ inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
     const std::optional<ThemeColors>& custom,
     const QColor& chosenAccent)
 {
-    auto in_use = inUse(choice, custom);
     QPalette palette{};
 
-    switch (in_use) {
+    switch (inUse(choice, custom)) {
     case ThemeChoice::System:
         break;
     case ThemeChoice::Light:
@@ -270,9 +286,9 @@ inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
         break;
     }
 
-    if (chosenAccent.isValid() ||
-        (in_use == ThemeChoice::Custom && custom->accent.isValid())) {
-        Accent::apply(palette, accent(choice, custom, chosenAccent));
+    if (auto own = Internal::ownAccent_(choice, custom, chosenAccent);
+        own.isValid()) {
+        Accent::apply(palette, own);
     }
 
     return palette;

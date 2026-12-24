@@ -29,6 +29,7 @@
 
 #include <Coco/Debug.h>
 
+#include "core/app/ThemeColors.h"
 #include "core/app/Themes.h"
 #include "core/vault/ThemeChoice.h"
 #include "core/vault/Vault.h"

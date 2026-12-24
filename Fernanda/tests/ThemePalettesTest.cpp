@@ -23,7 +23,7 @@
 #include <QTest>
 #include <QWidget>
 
-#include "core/app/Themes.h"
+#include "core/app/ThemeColors.h"
 #include "core/vault/ThemeChoice.h"
 #include "ui/Style.h"
 #include "ui/ThemePalettes.h"

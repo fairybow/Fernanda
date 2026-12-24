@@ -61,8 +61,11 @@
 #include "ui/dialogs/BetaAlert.h"
 #include "ui/dialogs/RescueNotice.h"
 #include "ui/windows/ManageVaults.h"
-#include "ui/windows/TitleBars.h"
 #include "ui/windows/VaultWindow.h"
+
+#if defined(Q_OS_WIN)
+#    include "ui/windows/TitleBars.h"
+#endif
 
 namespace Fernanda {
 
@@ -323,7 +326,10 @@ private:
         // Before any window, so every widget is made in Fernanda's style. It
         // replaces whatever style a -style argument asked for
         setStyle(new Ui::Style);
+
+#if defined(Q_OS_WIN)
         new Ui::TitleBars(this);
+#endif
 
         // Fernanda's own menus have no icons. Qt's, in every box to type in, do
         setAttribute(Qt::AA_DontShowIconsInMenus);

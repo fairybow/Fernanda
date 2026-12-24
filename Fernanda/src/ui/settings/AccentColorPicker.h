@@ -22,10 +22,6 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPalette>
-#include <QPen>
-#include <QRectF>
-#include <QSize>
-#include <QSizePolicy>
 #include <QString>
 #include <QWidget>
 
@@ -33,6 +29,7 @@
 #include <Coco/Path.h>
 
 #include "ui/UiConstants.h"
+#include "ui/settings/Swatch.h"
 #include "ui/widgets/GlyphButton.h"
 
 namespace Fernanda::Ui {
@@ -41,59 +38,33 @@ using namespace Qt::StringLiterals;
 
 namespace Internal {
 
-// The round swatch, filled with the accent in its palette, which the picker
-// sets (setColorInUse)
-class AccentSwatch_ : public QAbstractButton
+// The swatch, filled with the accent in its palette, which the picker sets
+// (setColorInUse). It has a ring while it has the keyboard's focus
+class AccentSwatch_ : public Swatch
 {
     Q_OBJECT
 
 public:
     explicit AccentSwatch_(QWidget* parentPicker)
-        : QAbstractButton(parentPicker)
+        : Swatch(parentPicker)
     {
-        setup_();
     }
 
     ~AccentSwatch_() override { TRACER; }
 
-    [[nodiscard]] QSize sizeHint() const override
-    {
-        return { ACCENT_SWATCH_EXTENT, ACCENT_SWATCH_EXTENT };
-    }
-
 protected:
-    // The keyboard-focus ring is a gap away from the color, inside the
-    // widget, as the toggle switch's is
     void paintEvent([[maybe_unused]] QPaintEvent* event) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
 
-        auto inset = ACCENT_SWATCH_FOCUS_MARGIN;
         painter.setPen(Qt::NoPen);
         painter.setBrush(palette().color(QPalette::Accent));
-        painter.drawEllipse(
-            QRectF(rect()).adjusted(inset, inset, -inset, -inset));
+        painter.drawEllipse(circle());
 
         if (hasFocus()) {
-            auto half_pen = TOGGLE_FOCUS_RING_WIDTH / 2.0;
-
-            painter.setPen(QPen(
-                palette().color(TOGGLE_FOCUS_RING_ROLE),
-                TOGGLE_FOCUS_RING_WIDTH));
-            painter.setBrush(Qt::NoBrush);
-            painter.drawEllipse(
-                QRectF(rect())
-                    .adjusted(half_pen, half_pen, -half_pen, -half_pen));
+            drawRing(&painter, palette().color(SWATCH_FOCUS_RING_ROLE));
         }
-    }
-
-private:
-    void setup_()
-    {
-        setFocusPolicy(Qt::TabFocus);
-        setCursor(Qt::PointingHandCursor);
-        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
 };
 
