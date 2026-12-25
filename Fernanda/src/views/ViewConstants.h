@@ -79,7 +79,7 @@ inline constexpr int TEXT_SIDE_PADDING = 20;
 
 // The editor's current-line highlight (TextEditor): the band behind the row
 // the text cursor is on. Fernanda's palettes hold its color in this role
-// (Style::setLineHighlight), which nothing else here uses
+// (Accent::apply, ThemePalettes), which nothing else here uses
 inline constexpr auto LINE_HIGHLIGHT_ROLE = QPalette::AlternateBase;
 
 // What a search found, tinted over the text (TextEditor): this role's color,

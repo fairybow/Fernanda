@@ -169,6 +169,7 @@ Edit the file while Fernanda is open, and the new colors show each time you save
 - The line between two panels lights up when you point at it to resize them
 - Web addresses starting with `http://`, `https://`, or `www.` are no longer spellchecked in any file
 - Accents and selected text no longer fade when another window is in front
+- The current line highlight is a faint shade of the editor's accent, no longer red on a dark page
 - The beta warning, and the message about rescue copies when Fernanda starts, open in the middle of the screen
 
 See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) for the details.

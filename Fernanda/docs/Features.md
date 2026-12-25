@@ -480,7 +480,7 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 
 - The current tab is the color of the page below it
 - Menus are rounded, with a soft shadow, and so are the drop-down lists of choices in Settings
-- The current line highlight is a soft blue on a light page and a muted red on a dark one, unless a custom theme sets its own
+- The current line highlight is the editor's accent, faint, or a custom theme's own color for it (see [Theme colors](#theme-colors))
 - The line between two panels that can be resized (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent under the pointer and while it's dragged. Nothing moves to make room for it. A line that can't move, such as the one over a closed Common Vault, stays as it is
 - Accents and selected text look the same whether or not their window is the one in front
 
@@ -497,7 +497,7 @@ Each theme is one of four choices, shown as circles:
 An accent color marks what's on, chosen, or a link:
 
 - The **window's**: a dialog's default button, switches, checked boxes, sliders, a focused text field, the bar beside a selected row, pins, the focus timer's ring, the update notice, the line between two panels while it's resized, and the highlight where a dragged tab or file will land
-- The **editor's**: headings, links, and the other styling of Markdown and Fountain, selected text, search matches, selection handles, and the current tab's pin
+- The **editor's**: headings, links, and the other styling of Markdown and Fountain, selected text, search matches, selection handles, the current line highlight in System, Light, and Dark, and the current tab's pin
 
 Each accent is the first of these there is:
 

@@ -63,7 +63,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [ ] The AppImage bundles only Qt's X11 platform plugin, so on a Wayland desktop Fernanda runs through XWayland, which can be blurry with fractional scaling. Bundling the Wayland plugin is a change to the AppImage step in `release.yml`
 - [ ] On macOS, a window's title bar follows the system, not the window's theme, so a light theme has a dark title bar in dark mode. AppKit colors one by its window's appearance (`NSWindow.appearance`), which would go in `TitleBars`
 - [x] Sidebar page switch buttons need constant for padding between the buttons (right now they're completely adjacent)
-- [x] Switch line highlights (in editor, not diff) back to QPalette roles? The editor now reads the palette's `AlternateBase`, which holds a custom theme's own highlight, or the soft blue or muted red
+- [x] Switch line highlights (in editor, not diff) back to QPalette roles? The editor now reads the palette's `AlternateBase`, which holds a custom theme's own highlight, or a faint shade of the accent
 - [ ] Would very much like a way to update the FocusTimer's current time in the context menu and tooltip in real time
 - [ ] Perhaps change FocusTimer icon to hourglass
 - [x] May want to allow clicking to left or right of file in tree to also clear selection (right now clearing selection only works when clicking below all files in a tree)

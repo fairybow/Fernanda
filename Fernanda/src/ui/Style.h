@@ -191,19 +191,6 @@ public:
         }
     }
 
-    // Put the current line's band (TextEditor) in the palette: one color for a
-    // light page and one for a dark one. AlternateBase is Qt's for the
-    // alternate rows of a list, which Fernanda has none of. Public for
-    // ThemePalettes, as softenWindow is
-    static void setLineHighlight(QPalette& palette)
-    {
-        auto dark = Colors::isDark(palette.color(QPalette::Base));
-
-        palette.setColor(
-            QPalette::AlternateBase,
-            dark ? LINE_HIGHLIGHT_DARK : LINE_HIGHLIGHT_LIGHT);
-    }
-
     using QProxyStyle::polish;
     using QProxyStyle::unpolish;
 
@@ -228,7 +215,6 @@ public:
         }
 
         softenWindow(palette);
-        setLineHighlight(palette);
     }
 
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll

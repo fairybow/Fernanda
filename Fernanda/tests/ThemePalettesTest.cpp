@@ -161,9 +161,34 @@ private slots:
         for (const auto& palette : { window, editor }) {
             for (auto role : { QPalette::PlaceholderText,
                                QPalette::Mid,
-                               QPalette::Button,
-                               QPalette::AlternateBase }) {
+                               QPalette::Button }) {
                 QVERIFY(palette.isBrushSet(QPalette::Active, role));
+            }
+        }
+
+        // The current line is worked out from the theme's page and text, so
+        // it's opaque, where one from the accent isn't
+        QCOMPARE(editor.color(QPalette::AlternateBase).alpha(), 255);
+    }
+
+    void theCurrentLineFollowsTheEditorsAccent()
+    {
+        for (auto choice :
+             { ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark }) {
+            for (auto window_choice : { ThemeChoice::System,
+                                        ThemeChoice::Light,
+                                        ThemeChoice::Dark }) {
+                auto chosen = QColor(200, 100, 0);
+
+                QCOMPARE(
+                    ThemePalettes::editor(choice, {}, chosen, window_choice)
+                        .color(QPalette::AlternateBase),
+                    Accent::lineHighlight(chosen));
+                QCOMPARE(
+                    ThemePalettes::editor(choice, {}, {}, window_choice)
+                        .color(QPalette::AlternateBase),
+                    Accent::lineHighlight(
+                        QGuiApplication::palette().color(QPalette::Accent)));
             }
         }
     }

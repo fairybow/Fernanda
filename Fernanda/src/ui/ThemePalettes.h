@@ -94,7 +94,6 @@ struct Colors_
     // A disabled control's accent is grey, as the platforms have it
     palette.setColor(QPalette::Disabled, QPalette::Accent, colors.disabledText);
 
-    Style::setLineHighlight(palette);
     return palette;
 }
 
@@ -143,7 +142,7 @@ customEditor_(const ThemeColors& theme, const QColor& accent)
 {
     auto palette = custom_(theme, theme.background);
 
-    // Before the selection, whose band this sets too
+    // Before the current line and the selection, whose bands this sets too
     Accent::apply(palette, accent);
 
     palette.setColor(

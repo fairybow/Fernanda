@@ -102,10 +102,12 @@ inline constexpr int TAB_ICON_EXTENT = 16;
 
 // The shades of the accent color (ui/widgets/Accent.h), each worked out from
 // whatever the accent is. FADED_ALPHA is the strength of the band behind
-// selected text and of the wash over a drop target. A filled button is
-// HOVERED_LIGHTER percent as light under the pointer, and PRESSED_DARKER
-// percent as dark held down
+// selected text and of the wash over a drop target, and LINE_HIGHLIGHT_ALPHA of
+// the band behind the current line, unless a custom theme has its own. A filled
+// button is HOVERED_LIGHTER percent as light under the pointer, and
+// PRESSED_DARKER percent as dark held down
 inline constexpr qreal ACCENT_FADED_ALPHA = 0.35;
+inline constexpr qreal ACCENT_LINE_HIGHLIGHT_ALPHA = 0.18;
 inline constexpr int ACCENT_HOVERED_LIGHTER = 108;
 inline constexpr int ACCENT_PRESSED_DARKER = 115;
 
@@ -136,12 +138,6 @@ inline constexpr std::pair<qreal, QColor> THEME_SWATCH_CUSTOM[] = {
     { 1.0,  QColor(0xf9, 0xb3, 0xf9) }
 };
 inline constexpr int THEME_BOX_MIN_CHARS = 24;
-
-// The current line's band (Style::setLineHighlight): LIGHT on a light page and
-// DARK on a dark one, unless a custom theme has its own. The alpha tints the
-// page rather than covering it
-inline constexpr auto LINE_HIGHLIGHT_LIGHT = QColor(0, 120, 215, 46);
-inline constexpr auto LINE_HIGHLIGHT_DARK = QColor(230, 70, 70, 72);
 
 // What a custom theme's file leaves out (ThemePalettes), each worked out by
 // moving its background this far toward its text: muted text, a disabled

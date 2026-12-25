@@ -61,6 +61,15 @@ inline constexpr qreal MIN_WHITE_CONTRAST_ = 3.0;
     return color;
 }
 
+// The band behind the current line, fainter than the one behind selected text,
+// which can be on top of it
+[[nodiscard]] inline QColor lineHighlight(QColor color)
+{
+    color.setAlphaF(
+        color.alphaF() * static_cast<float>(ACCENT_LINE_HIGHLIGHT_ALPHA));
+    return color;
+}
+
 // The accent of a filled button under the pointer, and of one held down
 [[nodiscard]] inline QColor hovered(const QColor& accent)
 {
@@ -82,11 +91,14 @@ inline constexpr qreal MIN_WHITE_CONTRAST_ = 3.0;
                                                            : QColor(Qt::black);
 }
 
-// Gives a palette its accent: the accent itself, links in it, and selected text
-// on the faded accent. The accent is the same in an inactive window as in the
-// active one. The platforms mute it there, Windows to the window's own color,
-// which would hide a glyph drawn in it, and Qt counts a window behind a modal
-// dialog as inactive. A disabled control's accent is left as the palette has it
+// Gives a palette its accent: the accent itself, links in it, selected text on
+// the faded accent, and the editor's current line (TextEditor) on a fainter
+// one. AlternateBase holds that last, being Qt's for the alternate rows of a
+// list, which Fernanda has none of. The accent is the same in an inactive
+// window as in the active one. The platforms mute it there, Windows to the
+// window's own color, which would hide a glyph drawn in it, and Qt counts a
+// window behind a modal dialog as inactive. A disabled control's accent is left
+// as the palette has it
 inline void apply(QPalette& palette, const QColor& accent)
 {
     for (auto group : { QPalette::Active, QPalette::Inactive }) {
@@ -94,6 +106,7 @@ inline void apply(QPalette& palette, const QColor& accent)
     }
 
     palette.setColor(QPalette::Highlight, faded(accent));
+    palette.setColor(QPalette::AlternateBase, lineHighlight(accent));
     palette.setColor(QPalette::Link, accent);
 }
 
