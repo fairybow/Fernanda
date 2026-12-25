@@ -59,6 +59,8 @@ private slots:
         row("inside a word", u"xwww.a.b"_s, 1, {});
         row("no prefix", u"github.com"_s, 0, {});
         row("another scheme", u"ftp://a.b"_s, 0, {});
+        row("in quotation marks", u"\"www.a.b\""_s, 1, {});
+        row("in square brackets", u"[www.a.b]"_s, 1, {});
     }
 
     void lengthAt()
@@ -105,8 +107,27 @@ private slots:
             << u"[wrod](https://b.c)"_s << u"b"_s << true;
         QTest::newRow("a link's text")
             << u"[wrod](https://b.c)"_s << u"wrod"_s << false;
-        QTest::newRow("a hyphen before one")
-            << u"wrod-www.b.c"_s << u"wrod-www"_s << false;
+
+        QTest::newRow("in straight quotes")
+            << u"\"https://b.c\""_s << u"b"_s << true;
+        QTest::newRow("in curly quotes")
+            << u"\u201Cwww.b.c\u201D"_s << u"b"_s << true;
+        QTest::newRow("in single curly quotes")
+            << u"\u2018www.b.c\u2019"_s << u"b"_s << true;
+        QTest::newRow("in guillemets")
+            << u"\u00ABwww.b.c\u00BB"_s << u"b"_s << true;
+        QTest::newRow("past a closing quote")
+            << u"\"www.b.c\"\u2014wrod"_s << u"wrod"_s << false;
+        QTest::newRow("past a closing curly quote")
+            << u"\u201Cwww.b.c\u201D\u2014wrod"_s << u"wrod"_s << false;
+        QTest::newRow("after a dash")
+            << u"wrod\u2014www.b.c"_s << u"b"_s << true;
+        QTest::newRow("before a dash and one")
+            << u"wrod\u2014www.b.c"_s << u"wrod"_s << false;
+        QTest::newRow("in square brackets") << u"[www.b.c]"_s << u"b"_s << true;
+        QTest::newRow("after a letter") << u"wrodwww.b.c"_s << u"b"_s << false;
+        QTest::newRow("a prefix alone in quotes")
+            << u"\"www.\" wrod"_s << u"wrod"_s << false;
     }
 
     void overlaps()

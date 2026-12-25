@@ -823,12 +823,16 @@ private:
 
         for (const auto& suggestion : suggestions) {
             // One edit, so one undo step. The text is the suggestion, not the
-            // action's, which a style may have given a shortcut marker
+            // action's, which a style may have given a shortcut marker. A
+            // reload while the menu is open can take the word from under the
+            // cursor, which then has no place for a suggestion
             menu->addAction(
                 suggestion,
                 editor_,
-                [cursor = wordCursor, suggestion]() mutable {
-                    cursor.insertText(suggestion);
+                [cursor = wordCursor, word, suggestion]() mutable {
+                    if (cursor.selectedText() == word) {
+                        cursor.insertText(suggestion);
+                    }
                 });
         }
 

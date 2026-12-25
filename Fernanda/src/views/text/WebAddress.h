@@ -20,14 +20,19 @@
 #include <QStringView>
 #include <QtTypes>
 
-// Finds web addresses typed into text as themselves, as GitHub's Markdown does.
-// One rule for all text: MarkdownSyntax styles an address by it, and the text
-// editor leaves an address's words out of spellchecking by it, whatever the
-// file's syntax. Free functions, tested without an editor. QtCore-only.
+// Finds web addresses typed into text as themselves. Free functions, tested
+// without an editor. QtCore-only.
 //
-// An address starts with http://, https://, or www., in any case, where the
-// text starts or after whitespace or one of *_~(. It runs to whitespace or a <,
-// less any trailing ?!.,:*_~'" and any trailing ) that closes nothing
+// An address starts with http://, https://, or www., in any case, and runs to
+// whitespace or a <, less any trailing ?!.,:*_~'" and any trailing ) that
+// closes nothing. What it may follow depends on what it's found for:
+//
+// - lengthAt, for styling Markdown (MarkdownSyntax), goes by GitHub's rule: an
+//   address follows whitespace or one of *_~(, or starts the text. One in
+//   quotation marks isn't styled
+// - find, for leaving addresses out of spellchecking in any text (TextEditor),
+//   takes one after anything but a letter or a digit, such as a quotation mark,
+//   a dash, or a bracket, and ends it at a quotation mark too
 namespace Fernanda::WebAddress {
 
 // An address's place in its line, in UTF-16 code units, as QString indexes them
@@ -41,17 +46,16 @@ namespace Internal {
 
 [[nodiscard]] inline bool endsRun_(QChar c) { return c.isSpace() || c == u'<'; }
 
-// The length of the prefix at text[at], or 0 if no address can start there
+// Straight or typographic. A plain apostrophe isn't one: an address can have it
+[[nodiscard]] inline bool isQuotationMark_(QChar c)
+{
+    return c == u'"' || c.category() == QChar::Punctuation_InitialQuote ||
+           c.category() == QChar::Punctuation_FinalQuote;
+}
+
+// The length of the prefix at text[at], or 0 if there is none
 [[nodiscard]] inline qsizetype prefixLength_(QStringView text, qsizetype at)
 {
-    if (at > 0) {
-        auto before = text[at - 1];
-
-        if (!before.isSpace() && !QStringView(u"*_~(").contains(before)) {
-            return 0;
-        }
-    }
-
     for (auto prefix : { u"https://", u"http://", u"www." }) {
         QStringView prefix_view(prefix);
 
@@ -63,12 +67,42 @@ namespace Internal {
     return 0;
 }
 
+// The length of the address in text, which starts with its prefix and ends
+// where the address at most does, or 0 if there's nothing after the prefix
+[[nodiscard]] inline qsizetype
+trimmedLength_(QStringView text, qsizetype prefix)
+{
+    auto end = text.size();
+
+    // How many more ) there are than (
+    auto unopened = text.count(u')') - text.count(u'(');
+
+    while (end > 0) {
+        auto last = text[end - 1];
+
+        if (last == u')' && unopened > 0) {
+            --unopened;
+        } else if (!QStringView(u"?!.,:*_~'\"").contains(last)) {
+            break;
+        }
+
+        --end;
+    }
+
+    return end > prefix ? end : 0;
+}
+
 } // namespace Internal
 
-// The length of the address that starts at text[at], or 0 if none does. A
-// prefix with nothing after it is none
+// The length of the address that starts at text[at], by GitHub's rule, or 0 if
+// none does. A prefix with nothing after it is none
 [[nodiscard]] inline qsizetype lengthAt(QStringView text, qsizetype at)
 {
+    if (at > 0 && !text[at - 1].isSpace() &&
+        !QStringView(u"*_~(").contains(text[at - 1])) {
+        return 0;
+    }
+
     auto prefix = Internal::prefixLength_(text, at);
 
     if (prefix == 0) {
@@ -81,47 +115,39 @@ namespace Internal {
         ++end;
     }
 
-    // How many more ) there are than (
-    auto address = text.sliced(at, end - at);
-    auto unopened = address.count(u')') - address.count(u'(');
-
-    while (end > at) {
-        auto last = text[end - 1];
-
-        if (last == u')' && unopened > 0) {
-            --unopened;
-        } else if (!QStringView(u"?!.,:*_~'\"").contains(last)) {
-            break;
-        }
-
-        --end;
-    }
-
-    return end - at > prefix ? end - at : 0;
+    return Internal::trimmedLength_(text.sliced(at, end - at), prefix);
 }
 
-// Every address in one line's text, in order. What follows a < counts as the
-// start of the text, so an address in angle brackets is found too
+// Every address in one line's text, in order, for spellchecking
 [[nodiscard]] inline QList<Range> find(QStringView text)
 {
     QList<Range> addresses{};
-    qsizetype run_start = 0;
 
     for (qsizetype at = 0; at < text.size();) {
-        if (Internal::endsRun_(text[at])) {
-            run_start = ++at;
-            continue;
-        }
+        auto prefix = at > 0 && text[at - 1].isLetterOrNumber()
+                          ? 0
+                          : Internal::prefixLength_(text, at);
 
-        auto length = lengthAt(text.sliced(run_start), at - run_start);
-
-        if (length == 0) {
+        if (prefix == 0) {
             ++at;
             continue;
         }
 
-        addresses << Range{ at, length };
-        at += length;
+        auto end = at + prefix;
+
+        while (end < text.size() && !Internal::endsRun_(text[end]) &&
+               !Internal::isQuotationMark_(text[end])) {
+            ++end;
+        }
+
+        auto length =
+            Internal::trimmedLength_(text.sliced(at, end - at), prefix);
+
+        if (length > 0) {
+            addresses << Range{ at, length };
+        }
+
+        at = end;
     }
 
     return addresses;

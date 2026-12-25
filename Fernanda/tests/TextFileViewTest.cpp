@@ -13,21 +13,29 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QAction>
 #include <QByteArray>
 #include <QColor>
+#include <QCoreApplication>
+#include <QFile>
 #include <QFont>
+#include <QIODevice>
+#include <QMenu>
 #include <QObject>
 #include <QSignalSpy>
 #include <QString>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextFormat>
 #include <QTextLayout>
+#include <QWidget>
 
 #include <Coco/Path.h>
 
 #include "core/files/PathKey.h"
+#include "core/spell/SpellChecker.h"
 #include "core/vault/VaultConfig.h"
 #include "models/text/TextFileModel.h"
 #include "views/text/TextEditor.h"
@@ -49,7 +57,8 @@ using Fernanda::VaultConfig;
 // after making it. Its font is chosen the same way: Markdown's for a Markdown
 // file, styled or not, Fountain's for a Fountain file, and the text font
 // otherwise. A followed link to a file goes to the window, decoded, and so does
-// zoom, as a change to the font size.
+// zoom, as a change to the font size. A spelling suggestion replaces the word
+// it was offered for, or nothing.
 //
 // Qt Test runs every private slot as a test
 class TextFileViewTest : public QObject
@@ -357,6 +366,64 @@ private slots:
         QCOMPARE(steps.at(0).at(0).toInt(), 1);
         QCOMPARE(steps.at(1).at(0).toInt(), -1);
         QCOMPARE(resets.count(), 1);
+    }
+
+    void aSuggestionReplacesItsWordUnlessAReloadTookIt_data()
+    {
+        QTest::addColumn<QByteArray>("reloaded");
+        QTest::addColumn<QString>("expected");
+
+        QTest::newRow("no reload") << QByteArray{} << u"a word here"_s;
+        QTest::newRow("a reload")
+            << QByteArray("quite another text") << u"quite another text"_s;
+    }
+
+    void aSuggestionReplacesItsWordUnlessAReloadTookIt()
+    {
+        QFETCH(QByteArray, reloaded);
+        QFETCH(QString, expected);
+
+        QTemporaryDir folder{};
+        auto write = [&folder](const QString& name, const QByteArray& bytes) {
+            QFile file(folder.filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(bytes);
+        };
+        write(u"test.aff"_s, "SET UTF-8\n");
+        write(u"test.dic"_s, "3\na\nword\nhere\n");
+        Fernanda::SpellChecker checker(
+            Coco::Path(folder.filePath(u"test.aff"_s)),
+            Coco::Path(folder.filePath(u"test.dic"_s)));
+
+        TextFileModel model(key_("a.txt"), nullptr);
+        model.setData(QByteArray("a wrod here"));
+
+        QWidget window{};
+        auto* view = new TextFileView(&model);
+        view->setParent(&window);
+        view->resize(600, 400);
+        applyDefaults_(*view);
+        view->setSpellChecker(&checker);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* editor = view->findChild<TextEditor*>();
+        QTextCursor in_word(editor->document());
+        in_word.setPosition(4);
+        emit editor->customContextMenuRequested(
+            editor->cursorRect(in_word).center());
+
+        auto* menu = window.findChild<QMenu*>();
+        QVERIFY(menu);
+        auto* suggestion = menu->actions().first();
+        QCOMPARE(suggestion->text(), u"word"_s);
+
+        if (!reloaded.isEmpty()) {
+            model.reloadContent(reloaded);
+        }
+
+        suggestion->trigger();
+        QCOMPARE(editor->document()->toPlainText(), expected);
     }
 };
 
