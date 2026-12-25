@@ -129,6 +129,12 @@ Leave the file open in an editor and keep changing it. **Fernanda shows the new 
 
 Each section needs only a `background` and a `text`, and a theme can have just one of the two sections. [Features.md](Fernanda/docs/Features.md#custom-themes) lists every color you can set, and what's used for each one you leave out.
 
+These come with Fernanda. The Pocket and Snooze themes are shown with their Shell, a theme for the window around them:
+
+<p align="center">
+    <img src="pages/assets/screenshots/10-ThemesGallery.png" alt="Eight windows, each in a custom theme, with its name under it: Cuttlefish, Limestone, Pocket, Snooze, Kraken, Lapis, Pocket (Alt), and Snooze (Alt)">
+</p>
+
 ## Privacy
 
 Fernanda never sends your writing anywhere on its own. The only thing it sends unasked is the update check, a request to GitHub for the list of releases. If you use the Git page, your commits go to your repository's remote, and only when you click its sync button. The [privacy statement](PRIVACY.md) has the details.

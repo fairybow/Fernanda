@@ -329,6 +329,18 @@ code {
         color: var(--muted);
     }
 
+/* A row of its own. Its picture is several windows on transparency, so a border
+   or a shadow would box them in */
+.shot-wide {
+    grid-column: 1 / -1;
+}
+
+    .shot-wide img {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
 .shot-light {
     display: none;
 }
