@@ -57,7 +57,7 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **Git, built in,** for a vault in a Git repository: see what's changed, with each changed word marked, then commit, discard, switch and make branches, and sync with the remote, as GitHub Desktop does. It uses the Git on your computer, and reaches the remote only when you click
 - **A focus timer** for writing in focus periods, with a short break after each and a longer one after several
 - **Writing history** for each vault: words written, net words, and time spent writing, today and over the vault's life, added up from every computer the vault is synced to
-- **Themes for the window and the editor, chosen separately** for each vault: your system's light or dark mode, either one always, or a custom theme. Ten come with Fernanda, and your own is a short file of colors. Each part has an accent color too
+- **Themes for the window and the editor, chosen separately** for each vault: your system's light or dark mode, either one always, or a custom theme. Ten come with Fernanda, and you can [make your own](#making-a-theme). Each part has an accent color too
 - **PDFs and images** open read-only beside your text. PDFs are recolored to match a dark editor theme, or, if you like, to take on a custom theme's colors
 - **Typing helpers** that pair brackets and quotes, and let you step past a closing one with a second space
 - **A word counter**, bundled fonts for prose, and settings kept per vault
@@ -97,6 +97,33 @@ Fernanda is also in the [Microsoft Store](https://apps.microsoft.com/detail/9NJM
 The builds are unsigned, so Windows and macOS will warn you the first time you run one. The macOS and Linux builds aren't well tested yet.
 
 If something doesn't work, or you'd like Fernanda to do something it doesn't, please [open an issue](https://github.com/fairybow/Fernanda/issues/new/choose).
+
+## Making a theme
+
+A theme is a `.json` file of colors, named for the theme. To make one called Moss:
+
+1. In Settings → Appearance, click **Show folder**. It opens `Documents/Fernanda/.themes`, and makes it the first time
+2. Save this there as `Moss.json`:
+
+```json
+{
+    "window": {
+        "background": "#20281f",
+        "text": "#d8e0cc"
+    },
+    "editor": {
+        "background": "#2a3428",
+        "text": "#d8e0cc",
+        "accent": "#a3c585"
+    }
+}
+```
+
+3. Back in Settings → Appearance, choose **Custom** for the window, the editor, or both, and pick Moss from the list
+
+Leave the file open in an editor and keep changing it. **Fernanda shows the new colors each time you save,** with no restart, in every vault that uses the theme.
+
+Each section needs only a `background` and a `text`, and a theme can have just one of the two sections. [Features.md](Fernanda/docs/Features.md#custom-themes) lists every color you can set, and what's used for each one you leave out.
 
 ## Privacy
 

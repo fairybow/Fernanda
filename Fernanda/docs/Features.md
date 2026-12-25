@@ -526,43 +526,50 @@ Fernanda comes with ten:
 | Snooze (Alt) | The same, red | Window and editor |
 | Snooze Shell | The clock's wooden case, to go around either | Window |
 
-To add your own, put a theme file in `Documents/Fernanda/.themes`. **Show folder**, in Settings → Appearance, opens the folder, and makes it the first time. If you make the folder yourself while Fernanda is open, click **Show folder** once so Fernanda reads it. Its themes are offered in every vault.
+#### Making a theme
 
-A theme is a `.json` file, and the file's name is the theme's name:
+1. Click **Show folder**, in Settings → Appearance. It opens `Documents/Fernanda/.themes`, and makes it the first time. If you make the folder yourself while Fernanda is open, click **Show folder** once so Fernanda reads it
+2. Save a `.json` file there. The file's name is the theme's name, so `Moss.json` is Moss
+3. Choose **Custom** for the window or the editor, and pick the theme from the list. It's offered in every vault
 
 ```json
 {
     "window": {
-        "background": "#132a3e",
-        "text": "#e6d6b0",
-        "accent": "#d9b168"
+        "background": "#20281f",
+        "text": "#d8e0cc"
     },
     "editor": {
-        "background": "#1a3550",
-        "text": "#e6d6b0",
-        "accent": "#d9b168"
+        "background": "#2a3428",
+        "text": "#d8e0cc",
+        "accent": "#a3c585"
     }
 }
 ```
 
-It can have a `window` section, an `editor` section, or both, and is offered for the parts it has. A section needs a `background` and a `text`. The rest are optional:
+A theme can have a `window` section, an `editor` section, or both, and is offered for the parts it has. A section needs a `background` and a `text`, and the rest is optional.
+
+**Changes show as soon as the file is saved,** in every open vault that uses the theme, with no restart. If a save leaves neither section usable (a missing comma, say), the theme keeps the colors it had until the file is fixed.
+
+#### Theme colors
+
+In the last column, a color "10% toward the text" is the section's `background` moved that far toward its `text`.
 
 | Color | In | Is | Left out |
 |---|---|---|---|
 | `background` | Both | What's behind everything | The section isn't used |
 | `text` | Both | Text, and a few icons, such as a tab's close button | The section isn't used |
-| `mutedText` | Both | Quieter text, such as descriptions and folder names, and most icons | Between the background and the text |
-| `accent` | Both | That part's accent color | The system's accent |
-| `fields` | `window` | Boxes to type in, menus, and drop-down lists | Close to the background |
-| `selection` | `editor` | The band behind selected text, and, fainter, behind search matches | The editor's accent, faded: the one you chose, or the theme's, or the system's |
+| `mutedText` | Both | Quieter text, such as descriptions, folder names, and line numbers, and most icons | 70% toward the text |
+| `accent` | Both | That part's accent color (see [Themes and accent colors](#themes-and-accent-colors)) | The system's accent |
+| `fields` | `window` | Boxes to type in, menus, and drop-down lists | 6% toward the text |
+| `selection` | `editor` | The band behind selected text, and, at a quarter strength, behind search matches | The editor's accent, at 35% strength. Search matches are the same color, fainter |
 | `selectedText` | `editor` | Selected text. Used only with `selection` | The same as `text` |
-| `lineHighlight` | `editor` | The current line highlight | Close to the background |
+| `lineHighlight` | `editor` | The current line highlight | 8% toward the text |
 
-- The titles of tabs that aren't the current one are the window's `text`, faded
+- An accent you choose in Settings is used in place of the theme's `accent`, so it changes the selected text too, unless the theme sets `selection`. That stays whatever accent you choose
+- Neither section borrows from the other. An editor with no `accent` takes the system's, not the window's
 - A color can be written `#rrggbb`, `#rgb`, or as a name, such as `navy` (the web's color names). One that can't be read, or that has transparency, is ignored, as if it were left out, and noted in the log
-- A theme that sets `selection` keeps it whatever accent you choose. One that doesn't has selected text change with the accent
-- Selected text in the window's own boxes, such as Go to File, is always on the window's accent, faded
-- A change to a theme file shows as soon as it's saved. If a save leaves neither section usable, the theme keeps the colors it had until the file is fixed
+- Some colors are always worked out from the section's own: buttons are 10% toward the text, the lines between things 20%, and disabled text 45%. The titles of tabs that aren't the current one are the window's `text`, faded. Selected text in the window's own boxes, such as Go to File, is on the window's accent, faded
+- Some are the same in every theme: the spelling underline, Markdown's `==highlight==`, and the Git page's and diffs' colors for added, changed, and removed
 - To change one of Fernanda's own themes, make a file with its name. Yours is used in its place, all of it, until you delete the file
 - A vault keeps the names of its themes, not their colors. On a computer that doesn't have the theme, it's listed as not installed, and that part looks as System does until the theme is there
 

@@ -132,38 +132,46 @@ git push origin v0.0.0-beta.0
 
 ## What's New?
 
-**Themes for the window and the editor.** **Settings → Appearance** has a **Window theme** and an **Editor theme**, chosen separately for each vault. Each can be **System** (the default, following your computer's light or dark mode), **Light**, **Dark**, or **Custom**. A dark window can hold a light page, or the other way around, and a change shows everywhere at once.
+**Themes.** In **Settings → Appearance**, the window and the editor each have a theme, chosen for each vault: **System** (the default, following your computer's light or dark mode), **Light**, **Dark**, or **Custom**. A dark window can hold a light page, or the other way around.
 
 **Ten custom themes.** Choose **Custom**, then pick one from the list beside it.
 
-- **Cuttlefish** is purple-black ink and teal on white paper, and **Kraken** is its dark counterpart, white ink and teal on soft black
-- **Lapis** is beige and gold on deep blue, and **Limestone** is its light counterpart, deep blue and brown on beige
-- **Pocket** and **Pocket (Alt)** are an early handheld game's screen, in grey-green and bright green
-- **Snooze** and **Snooze (Alt)** are an alarm clock's display, in amber and red
-- **Pocket Shell** and **Snooze Shell** are for the window only: the handheld's grey plastic and the clock's wooden case, to go around their screens
+- **Cuttlefish**, purple-black ink and teal on white paper, and **Kraken**, its dark counterpart
+- **Lapis**, beige and gold on deep blue, and **Limestone**, its light counterpart
+- **Pocket** and **Pocket (Alt)**, an early handheld game's screen, with **Pocket Shell** to go around it
+- **Snooze** and **Snooze (Alt)**, an alarm clock's display, with **Snooze Shell** to go around it
 
-**Make your own theme.** A theme is a small `.json` file of colors in `Documents/Fernanda/.themes`, which **Settings → Appearance → Show folder** opens. It can color the window, the editor, or both, and needs only a background and a text color for each. Your themes are offered in every vault, and an edit shows as soon as you save the file.
+**Make your own theme.** A theme is a short file of colors. Click **Show folder** in **Settings → Appearance**, and save a file like this one there as `Moss.json`. It's now in the list as Moss.
 
-**Accent colors.** The window and the editor each have an accent color too, set under their themes in **Settings → Appearance**.
+```json
+{
+    "window": {
+        "background": "#20281f",
+        "text": "#d8e0cc"
+    },
+    "editor": {
+        "background": "#2a3428",
+        "text": "#d8e0cc",
+        "accent": "#a3c585"
+    }
+}
+```
 
-- The window's colors buttons, switches, checkboxes, and pins. The editor's colors headings, links, selected text, and the current tab's pin
-- Each follows its theme, or your system's accent if the theme has none, until you choose one. The arrow beside the color goes back to the theme's
+Edit the file while Fernanda is open, and the new colors show each time you save it, with no restart. Everything but `background` and `text` is optional. [Custom themes](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#custom-themes) lists every color, and what's used for one you leave out.
+
+**Accent colors.** The window and the editor each have one, set under their themes. The window's is used for buttons, switches, and pins, and the editor's for headings, links, and selected text. Each follows its theme, or your system's accent if the theme has none, until you choose one.
+
+**PDFs follow the editor's theme.** They're now recolored when the editor is dark, whatever your system is set to, unless **PDFs follow dark mode** is off. Turn on **Use theme colors in PDFs** to see them in a custom theme's own colors.
+
+**Smaller changes.**
+
+- The pin, close, and new tab buttons are larger, and switches that are off are easier to see in dark mode
+- The line between two panels lights up when you point at it to resize them
+- Web addresses starting with `http://`, `https://`, or `www.` are no longer spellchecked in any file
 - Accents and selected text no longer fade when another window is in front
+- The beta warning, and the message about rescue copies when Fernanda starts, open in the middle of the screen
 
-**PDFs follow the editor's theme.** PDF pages are now recolored when the editor's theme is dark, whatever your system is set to. **PDFs follow dark mode**, in **Settings → Appearance**, still turns this off. A new switch under it, **Use theme colors in PDFs**, shows them in a custom theme's own colors, light or dark. It's off to begin with, and a dark theme needs both switches on.
-
-**Easier to see.** The pin, close, and new tab buttons are larger, and pins are in the accent color. Switches that are off are easier to make out in dark mode.
-
-**Lines that light up.** The line between two panels you can resize (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent when you point at it or drag it.
-
-**Web addresses aren't spellchecked** in plain text and Fountain files, or in Markdown with styling off, as they already weren't in styled Markdown. An address starts with `http://`, `https://`, or `www.`
-
-**Smaller fixes.**
-
-- The beta warning, and the message about rescue copies from the last time Fernanda closed, open in the middle of the screen, and Fernanda's other windows wait until you close them. Before, they could open off to one side of a maximized window
-- Right-click menus in text boxes have no icons, like Fernanda's other menus
-
-See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) and [Custom themes](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#custom-themes) for the details.
+See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) for the details.
 
 ---
 
