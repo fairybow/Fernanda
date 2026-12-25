@@ -138,8 +138,8 @@ git push origin v0.0.0-beta.0
 
 - **Cuttlefish**, purple-black ink and teal on white paper, and **Kraken**, its dark counterpart
 - **Lapis**, beige and gold on deep blue, and **Limestone**, its light counterpart
-- **Pocket** and **Pocket (Alt)**, an early handheld game's screen, with **Pocket Shell** to go around it
-- **Snooze** and **Snooze (Alt)**, an alarm clock's display, with **Snooze Shell** to go around it
+- **Pocket** and **Pocket (Alt)**, an early handheld game's screen, with **Pocket (Shell)** to go around it
+- **Snooze** and **Snooze (Alt)**, an alarm clock's display, with **Snooze (Shell)** to go around it
 
 **Make your own theme.** A theme is a short file of colors. Click **Show folder** in **Settings → Appearance**, and save a file like this one there as `Moss.json`. It's now in the list as Moss.
 

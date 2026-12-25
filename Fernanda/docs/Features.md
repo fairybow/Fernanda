@@ -521,10 +521,10 @@ Fernanda comes with ten:
 | Limestone | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
 | Pocket | An early handheld game's screen, grey-green | Window and editor |
 | Pocket (Alt) | The same, bright green | Window and editor |
-| Pocket Shell | The handheld's grey plastic, to go around either | Window |
+| Pocket (Shell) | The handheld's grey plastic, to go around either | Window |
 | Snooze | An alarm clock's display, amber | Window and editor |
 | Snooze (Alt) | The same, red | Window and editor |
-| Snooze Shell | The clock's wooden case, to go around either | Window |
+| Snooze (Shell) | The clock's wooden case, to go around either | Window |
 
 #### Making a theme
 
