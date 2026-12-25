@@ -5,6 +5,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] The current line highlight can have a hairline gap where the line's text ends, at any display scale over 100%, depending on the line. Qt seems to paint the band in two pieces, behind the text and after it, that don't always meet. Painting it as one rectangle before the text, as `paintMarkdownPanels_` does, would close it
 - [x] Accent color, defaulting to the system's, on switches, important buttons, and pins. Built as one for the window and one for the editor (see "Themes and accent colors" in [Features.md](Features.md))
 - [x] Ability to set window and editor to system, dark, light, or custom, separately. **Settings → Appearance**
 - [x] Re: the above: how to choose when to use PDF dark mode? By the editor's theme: a PDF is recolored when the page it's on is dark, a custom theme's included. **Use theme colors in PDFs**, off by default, uses a custom theme's own colors, light or dark
