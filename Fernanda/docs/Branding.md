@@ -102,7 +102,9 @@ The website links to the Store listing with Microsoft's official badges, downloa
 
 ## Screenshots
 
-Taken of the Candide sample vault at twice its size (`QT_SCALE_FACTOR=2`), so they stay sharp on any display. They're captures of the Linux build, without a title bar, since that belongs to the desktop. The interface is in Selawik, Microsoft's open font made to match Segoe UI, and the accent is Windows' default blue, `#0078D4`. Each window then gets corners rounded with a 20 px radius, and a 2-pixel border in grey `#707070` at 42% opacity, both anti-aliased.
+Made by the scripts in [`.github/scripts/screenshots/`](../../.github/scripts/screenshots), whose README says how to run them again.
+
+They're taken of the Candide sample vault at twice its size (`QT_SCALE_FACTOR=2`), so they stay sharp on any display. They're captures of the Linux build, without a title bar, since that belongs to the desktop. The interface is in Selawik, Microsoft's open font made to match Segoe UI, and the accent is Windows' default blue, `#0078D4`. Each window then gets corners rounded with a 20 px radius, and a 2-pixel border in grey `#707070` at 42% opacity, both anti-aliased.
 
 - **`pages/assets/screenshots/`** holds them, as `<scene>-light.png` and `<scene>-dark.png`, for four scenes: the vault, two panes, the Git page, and Settings. The website shows each in the visitor's own scheme. `themes.png` is one window cut into diagonal bands, a custom theme in each. The README shows `window-composite.png`, the vault window split diagonally between light and dark, and `themes-composite.png`, the bands. Both have a soft shadow, on a transparent background
 - **`microsoft-store/`**, at the top of the repository, holds the Microsoft Store's versions: the same windows on the brand gradient, with the listing's logos. [MicrosoftStoreListing.md](../../microsoft-store/MicrosoftStoreListing.md) says which file went where
