@@ -16,10 +16,14 @@
 #pragma once
 
 #include <QAbstractButton>
+#include <QComboBox>
+#include <QEvent>
 #include <QFrame>
 #include <QList>
+#include <QObject>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSlider>
 #include <QString>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -33,6 +37,36 @@
 #include "ui/widgets/ToggleSwitch.h"
 
 namespace Fernanda::Ui {
+
+namespace Internal {
+
+// Leaves the mouse wheel to the page, for the controls it's installed on. Qt
+// passes a wheel event that a widget ignores up to its parent, and so to the
+// scroll area.
+//
+// An object of its own rather than the page's eventFilter: a page may also
+// watch the whole application (SettingsAppearancePage), and would then take the
+// wheel from every widget there is
+class WheelIgnorer_ : public QObject
+{
+public:
+    explicit WheelIgnorer_(QObject* parentPage)
+        : QObject(parentPage)
+    {
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Wheel) {
+            event->ignore();
+            return true;
+        }
+
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+} // namespace Internal
 
 // The base of every page in the settings dialog: a scroll area over a single
 // column of headings and rows, top-aligned by a trailing stretch, so a page
@@ -84,11 +118,13 @@ protected:
     // another is on); most callers ignore it.
     //
     // No button in the control is ever the dialog's default
-    // (clearAutoDefaults_)
+    // (clearAutoDefaults_), and the wheel never changes a setting
+    // (leaveWheelToPage_)
     SettingRow*
     addRow(const QString& name, const QString& description, QWidget* control)
     {
         clearAutoDefaults_(control);
+        leaveWheelToPage_(control);
         insert_(new SettingRule(Qt::Horizontal, content_));
 
         auto* row = new SettingRow(name, description, control, content_);
@@ -145,6 +181,7 @@ private:
 
     QWidget* content_ = new QWidget(this);
     QVBoxLayout* layout_ = new QVBoxLayout(content_);
+    Internal::WheelIgnorer_* wheelIgnorer_ = new Internal::WheelIgnorer_(this);
 
     void setup_()
     {
@@ -175,6 +212,38 @@ private:
 
         for (auto* button : control->findChildren<QPushButton*>()) {
             button->setAutoDefault(false);
+        }
+    }
+
+    // The wheel over a drop-down list or a slider scrolls the page, as it does
+    // everywhere else on it, focused or not: a page scrolled past one would
+    // otherwise change a setting unasked. An open list still scrolls.
+    //
+    // Neither takes the focus from the wheel, which Qt gives before the event
+    // is sent, or a page scrolled past one would leave the arrow keys on it
+    void leaveWheelToPage_(QWidget* control)
+    {
+        QList<QWidget*> wheeled{};
+
+        if (qobject_cast<QComboBox*>(control) ||
+            qobject_cast<QSlider*>(control)) {
+            wheeled << control;
+        }
+
+        for (auto* combo_box : control->findChildren<QComboBox*>()) {
+            wheeled << combo_box;
+        }
+
+        for (auto* slider : control->findChildren<QSlider*>()) {
+            wheeled << slider;
+        }
+
+        for (auto* widget : wheeled) {
+            widget->installEventFilter(wheelIgnorer_);
+
+            if (widget->focusPolicy() == Qt::WheelFocus) {
+                widget->setFocusPolicy(Qt::StrongFocus);
+            }
         }
     }
 
