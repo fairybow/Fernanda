@@ -30,10 +30,8 @@ SHADOW_COLOR = (16, 20, 40)
 SHADOW_OPACITY = 0.42
 SHADOW_BLUR = 60
 
-# How far a slash leans, across for down, and where the one between light and
-# dark crosses the middle of the window
+# How far the line between two bands leans, across for down
 SLANT = 291 / 902
-LIGHT_DARK_SPLIT = 0.52
 
 # The bands from left to right, and where each after the first starts, halfway
 # down the window
@@ -89,7 +87,7 @@ def framed(window: Image.Image, radius: int = CORNER_RADIUS) -> Image.Image:
     return result
 
 
-def slashed(windows: list[Image.Image], starts: tuple) -> Image.Image:
+def banded(windows: list[Image.Image], starts: tuple) -> Image.Image:
     """One window cut from several, each showing from its start to the next's."""
     scale = 3
     result = windows[0].copy()
@@ -162,21 +160,16 @@ def make_pictures(raw_folder: Path) -> dict[str, Image.Image]:
     def raw(name: str) -> Image.Image:
         return Image.open(raw_folder / f"{name}.png").convert("RGB")
 
-    def light_dark(scene: str) -> Image.Image:
-        light = raw(f"{scene}-light")
-        return slashed([light, raw(f"{scene}-dark")],
-                       (light.width * LIGHT_DARK_SPLIT,))
-
-    bands = slashed([raw(f"bands/{name}") for name in BANDS], BAND_STARTS)
+    bands = banded([raw(f"bands/{name}") for name in BANDS], BAND_STARTS)
 
     return {
-        "01-WindowComposite.png": framed(light_dark("vault")),
+        "01-VaultLight.png": framed(raw("vault-light")),
         "02-ThemesComposite.png": framed(bands),
-        "03-VaultLight.png": framed(raw("vault-light")),
-        "04-VaultDark.png": framed(raw("vault-dark")),
-        "05-SplitLight.png": framed(raw("split-light")),
-        "06-SplitDark.png": framed(raw("split-dark")),
-        "07-GitComposite.png": framed(light_dark("git")),
+        "03-VaultDark.png": framed(raw("vault-dark")),
+        "04-SplitLight.png": framed(raw("split-light")),
+        "05-SplitDark.png": framed(raw("split-dark")),
+        "06-GitLight.png": framed(raw("git-light")),
+        "07-GitDark.png": framed(raw("git-dark")),
         "08-SettingsLight.png": framed(raw("settings-light")),
         "09-SettingsDark.png": framed(raw("settings-dark")),
         "10-ThemesGallery.png": gallery(

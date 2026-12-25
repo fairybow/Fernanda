@@ -24,7 +24,10 @@
 <p align="center">
     &nbsp
     <br>
-    <img src="pages/assets/screenshots/01-WindowComposite.png" alt="Screenshot" width="720">
+    <picture>
+        <source srcset="pages/assets/screenshots/03-VaultDark.png" media="(prefers-color-scheme: dark)">
+        <img src="pages/assets/screenshots/01-VaultLight.png" alt="Fernanda's window: a file tree of chapters and notes on the left, and the first chapter of Candide open in a tab on the right" width="720">
+    </picture>
     <br>
     &nbsp
 </p>

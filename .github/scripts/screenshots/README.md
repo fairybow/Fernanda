@@ -8,7 +8,7 @@ They run on Linux only. Claude made them, and can run them again: ask for new sc
 | --- | --- |
 | `MakeVaults.py` | Makes the sample vaults: *Candide* in plain text, with a revision under way in Git, and again in Markdown |
 | `Capture.py` | Opens Fernanda in each theme and layout, and captures the window |
-| `Compose.py` | Rounds the corners, cuts the diagonals, adds shadows and the gradient, and writes the files into the repository |
+| `Compose.py` | Rounds the corners, cuts the diagonal bands, adds shadows and the gradient, and writes the files into the repository |
 | `ThemesChapter.md` | The chapter in the theme pictures, with some of everything Markdown styles |
 | `FreytagsPyramid.pdf` | The PDF beside the draft in the split picture, made for it |
 
@@ -48,4 +48,4 @@ With nothing changed in Fernanda, the pictures come out the same to the byte, so
 - **A new custom theme** goes in `THEMES` in `Capture.py`, and in `BANDS`, `BAND_STARTS`, and `GALLERY` in `Compose.py`
 - **A new scene** goes in `capture_scenes` in `Capture.py`, and in `make_pictures` in `Compose.py`, which puts it in both folders. The Store takes ten pictures at most, and there are ten, so a new one replaces another
 - **Every picture is taken at twice its size,** so sizes and places are in real pixels: a window 1240 wide on screen is 2480 here
-- **Text runs unbroken across a diagonal** only while each capture has the same size, the same text, and the same scroll position
+- **Text runs unbroken from band to band** only while each capture has the same size, the same text, and the same scroll position

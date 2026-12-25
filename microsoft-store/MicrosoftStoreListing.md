@@ -107,11 +107,10 @@ At least one, and up to ten, each at least 1366 × 768 and at most 3840 × 2160.
 
 | File | Shows |
 | --- | --- |
-| `01-WindowComposite.png` | The vault window, split diagonally between light and dark |
+| `01-VaultLight.png`, `03-VaultDark.png` | A chapter open beside the file tree and the Common Vault drawer |
 | `02-ThemesComposite.png` | One window in diagonal bands, a custom theme in each |
-| `03-VaultLight.png`, `04-VaultDark.png` | A chapter open beside the file tree and the Common Vault drawer |
-| `05-SplitLight.png`, `06-SplitDark.png` | Two panes: a chapter and a PDF |
-| `07-GitComposite.png` | The Git page, with a chapter's changes open, split between light and dark |
+| `04-SplitLight.png`, `05-SplitDark.png` | Two panes: a chapter and a PDF |
+| `06-GitLight.png`, `07-GitDark.png` | The Git page, with a chapter's changes open |
 | `08-SettingsLight.png`, `09-SettingsDark.png` | Settings, on the Appearance page |
 | `10-ThemesGallery.png` | Eight windows, each in a custom theme, with their names |
 
