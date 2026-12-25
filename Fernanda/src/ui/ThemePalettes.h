@@ -208,7 +208,8 @@ customEditor_(const ThemeColors& theme, const QColor& accent)
           .mutedText = QColor(255, 255, 255, 128) });
 }
 
-// The choice in use: a custom theme that isn't on this computer is the system's
+// The choice in use: a custom theme that isn't on this computer, or has a
+// mistake in it, is the system's
 [[nodiscard]] inline ThemeChoice
 inUse(ThemeChoice choice, const std::optional<ThemeColors>& custom)
 {

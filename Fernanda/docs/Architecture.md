@@ -623,6 +623,7 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
 
 - **Where nothing waits on the answer, `exec()` isn't used.** Settings, Licenses, and the Git page's messages are opened with `open()`, and the writing history with `show()`. Quit can be triggered from inside Settings, and deletes its window.
 - **A dialog that is run with `exec()` is application-modal,** so no other window can close its host meanwhile: Quit can't reach `App` while one is up. It's for an operation that can't go on without the answer, such as opening a file that isn't UTF-8, or closing over a failed save.
+- **A view's or a tab's context menu is shown with `popup()`, not `exec()`.** A file deleted outside Fernanda closes its tab while the menu is open, and `exec()` would return into a view that's gone. The menu deletes itself when it closes or its view goes, and each action is connected with the view as its context.
 - **The vault-folder check waits while a nested loop runs.** Modality blocks input, not activation, and `App::checkVaultFolders_` runs when Fernanda becomes active and may close a window. So while `QThread::loopLevel()` is above 1 it only marks itself pending, and runs when the focus next changes.
 - **What the app says at launch belongs to no window.** The beta warning and the message about rescue copies made at the last exit have no parent, so they have the system's colors and Qt centers them on the screen. Over a vault's window, they were centered on the size it had before it was maximized, which Qt still reports at launch.
 - **A message box meant to block every window is shown with `show()`, not `open()`,** which always makes it window-modal, and so blocks nothing when it has no parent.
@@ -662,6 +663,7 @@ A vault's themes and accents (`VaultConfig`) become two palettes per window, mad
 - **The accent is one color, and its shades are Fernanda's** (`ui/widgets/Accent.h`). The system's own shades aren't used, since a color chosen in Settings wouldn't have them.
 - **A theme file sets a few colors, and the rest are worked out** by moving the background toward the text. A theme can't leave a control half colored, and a new control needs nothing from the theme files already made.
 - **`Themes` holds the custom themes,** the shipped ones with the user's over them by name. It watches the user's folder and announces any change, and each window makes its palettes again.
+- **A custom theme that can't be used is System everywhere,** whether it's missing or has a mistake in it (`ThemePalettes::inUse`). What's shown is never out of step with the file. A user's broken file still replaces the shipped theme of its name: showing the shipped one would hide the mistake.
 
 ### PDF pages
 

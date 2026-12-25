@@ -157,7 +157,7 @@ git push origin v0.0.0-beta.0
 }
 ```
 
-Edit the file while Fernanda is open, and the new colors show each time you save it, with no restart. Everything but `background` and `text` is optional. [Custom themes](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#custom-themes) lists every color, and what's used for one you leave out.
+Edit the file while Fernanda is open, and the new colors show each time you save it, with no restart. If a mistake keeps it from being used, such as a missing comma, you see **System**'s colors until you fix it. Everything but `background` and `text` is optional. [Custom themes](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#custom-themes) lists every color, and what's used for one you leave out.
 
 **Accent colors.** The window and the editor each have one, set under their themes. The window's is used for buttons, switches, and pins, and the editor's for headings, links, and selected text. Each follows its theme, or your system's accent if the theme has none, until you choose one.
 
@@ -167,10 +167,16 @@ Edit the file while Fernanda is open, and the new colors show each time you save
 
 - The pin, close, and new tab buttons are larger, and switches that are off are easier to see in dark mode
 - The line between two panels lights up when you point at it to resize them
-- Web addresses starting with `http://`, `https://`, or `www.` are no longer spellchecked in any file
+- Web addresses starting with `http://`, `https://`, or `www.` are no longer spellchecked in any file, in quotation marks or brackets too
 - Accents and selected text no longer fade when another window is in front
-- The current line highlight is a faint shade of the editor's accent, no longer red on a dark page
+- The current line highlight is a faint shade of the editor's accent, no longer red on a dark page. A custom theme can set its own
+- Scrolling through Settings no longer changes the lists and sliders under the pointer
 - The beta warning, and the message about rescue copies when Fernanda starts, open in the middle of the screen
+
+**Fixes.**
+
+- Fernanda could crash if a file was deleted by another program while the right-click menu of its tab, its text, or a link in a PDF was open. With other tabs open, the tab menu could close or pin the wrong one
+- A spelling suggestion could be inserted in the wrong place if the file was changed by another program while the menu was open
 
 See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.32.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) for the details.
 

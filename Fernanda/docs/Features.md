@@ -313,7 +313,7 @@ Ctrl+F opens a find bar across the top of the text, and Ctrl+H opens it with a s
 Misspelled words are underlined with a red wave as you write. Spelling is checked against a Hunspell dictionary, the format LibreOffice uses. US English and British English are bundled.
 
 - The word you are typing isn't marked until the cursor leaves it
-- Right-click a marked word for up to five suggestions. Choosing one replaces the word, and one undo puts it back. A suggestion takes the word's apostrophe, straight or curly
+- Right-click a marked word for up to five suggestions. Choosing one replaces the word, and one undo puts it back. A suggestion takes the word's apostrophe, straight or curly. If the file is changed by another program while the menu is open, choosing one does nothing
 - **Add to dictionary** adds the word to the vault's own dictionary. Words in the Common Vault's dictionary are accepted in every vault
 - **Ignore** accepts the word in this vault until the vault is closed
 - A possessive is added or ignored without its 's: choosing either on "Pangloss's" takes "Pangloss"
@@ -321,7 +321,7 @@ Misspelled words are underlined with a red wave as you write. Spelling is checke
 - An added or ignored word is accepted as a possessive too, and as a part of a hyphenated word: with "Pangloss" added, so are "Pangloss's" and "Pangloss-like"
 - "don't" and "well-known" are each checked as one word. A hyphenated word is accepted when each of its parts is
 - Words with a digit in them aren't checked, and neither is Chinese or Japanese text
-- A web address isn't checked, in any file: one that starts with `http://`, `https://`, or `www.`. One without, like `github.com`, and a file path are checked piece by piece. In styled Markdown, words in code and in a link's address aren't checked either
+- A web address isn't checked, in any file: one that starts with `http://`, `https://`, or `www.`, in quotation marks or brackets too. It ends at a space, a `<`, or a quotation mark, so a word straight after a closing quote is still checked, but a word joined to an address by a hyphen is skipped with it. An address without one of those, like `github.com`, and a file path are checked piece by piece. In styled Markdown, words in code and in a link's address aren't checked either
 - A vault's dictionary is `.fernanda/dictionary.txt`, one word per line, and can be edited by hand. A hand edit takes effect when the vault is next opened, or when a word is next added from the menu
 - Checking can be turned off, and the language chosen, per vault in Settings
 - Until a language is chosen, a vault checks your system's language. English anywhere but the United States (the United Kingdom, Singapore, Australia, India, Canada, and so on) is British English. Another language whose dictionary isn't in the dictionaries folder is listed as not installed, and nothing is checked until its dictionary is added; it is then used without choosing it. Such a vault follows the computer it's opened on, so the same vault can check British English on one computer and US English on another. Choosing a language keeps it in the vault; to keep the one already shown, choose another and then switch back
@@ -497,7 +497,7 @@ Each theme is one of four choices, shown as circles:
 An accent color marks what's on, chosen, or a link:
 
 - The **window's**: a dialog's default button, switches, checked boxes, sliders, a focused text field, the bar beside a selected row, pins, the focus timer's ring, the update notice, the line between two panels while it's resized, and the highlight where a dragged tab or file will land
-- The **editor's**: headings, links, and the other styling of Markdown and Fountain, selected text, search matches, selection handles, the current line highlight in System, Light, and Dark, and the current tab's pin
+- The **editor's**: headings, links, and the other styling of Markdown and Fountain, selected text, search matches, selection handles, the current line highlight, and the current tab's pin. A custom theme can set its own colors for selected text and the current line
 
 Each accent is the first of these there is:
 
@@ -548,7 +548,7 @@ Fernanda comes with ten:
 
 A theme can have a `window` section, an `editor` section, or both, and is offered for the parts it has. A section needs a `background` and a `text`, and the rest is optional.
 
-**Changes show as soon as the file is saved,** in every open vault that uses the theme, with no restart. If a save leaves neither section usable (a missing comma, say), the theme keeps the colors it had until the file is fixed.
+**Changes show as soon as the file is saved,** in every open vault that uses the theme, with no restart. A section whose `background` or `text` is missing or can't be read isn't used, and neither is any of a file with, say, a missing comma. What it colored looks as System does until the file is fixed, and the theme is listed as not available.
 
 #### Theme colors
 
@@ -563,19 +563,19 @@ In the last column, a color "10% toward the text" is the section's `background` 
 | `fields` | `window` | Boxes to type in, menus, and drop-down lists | 6% toward the text |
 | `selection` | `editor` | The band behind selected text, and, at a quarter strength, behind search matches | The editor's accent, at 35% strength. Search matches are the same color, fainter |
 | `selectedText` | `editor` | Selected text. Used only with `selection` | The same as `text` |
-| `lineHighlight` | `editor` | The current line highlight | 8% toward the text |
+| `lineHighlight` | `editor` | The current line highlight | The editor's accent, at 18% strength |
 
-- An accent you choose in Settings is used in place of the theme's `accent`, so it changes the selected text too, unless the theme sets `selection`. That stays whatever accent you choose
+- An accent you choose in Settings is used in place of the theme's `accent`, so it changes the selected text and the current line highlight too, unless the theme sets `selection` or `lineHighlight`. Those stay whatever accent you choose
 - Neither section borrows from the other. An editor with no `accent` takes the system's, not the window's
 - A color can be written `#rrggbb`, `#rgb`, or as a name, such as `navy` (the web's color names). One that can't be read, or that has transparency, is ignored, as if it were left out, and noted in the log
 - Some colors are always worked out from the section's own: buttons are 10% toward the text, the lines between things 20%, and disabled text 45%. The titles of tabs that aren't the current one are the window's `text`, faded. Selected text in the window's own boxes, such as Go to File, is on the window's accent, faded
 - Some are the same in every theme: the spelling underline, Markdown's `==highlight==`, and the Git page's and diffs' colors for added, changed, and removed
-- To change one of Fernanda's own themes, make a file with its name. Yours is used in its place, all of it, until you delete the file
-- A vault keeps the names of its themes, not their colors. On a computer that doesn't have the theme, it's listed as not installed, and that part looks as System does until the theme is there
+- To change one of Fernanda's own themes, make a file with its name. Yours is used in its place, all of it, until you delete the file. That includes one with a mistake in it, which looks as System does rather than as the theme it replaces
+- A vault keeps the names of its themes, not their colors. On a computer that doesn't have the theme, it's listed as not available, and that part looks as System does until the theme is there. PDFs do the same
 
 ## Settings
 
-Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and apply as you change them, apart from General's, which belong to Fernanda as a whole.
+Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and apply as you change them, apart from General's, which belong to Fernanda as a whole. The scroll wheel always scrolls the page, and never changes a list or a slider it passes over.
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
 - **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), markup opacity, new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
