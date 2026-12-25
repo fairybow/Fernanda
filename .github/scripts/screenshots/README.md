@@ -39,13 +39,13 @@ python3 $S/Compose.py $W
 
 `Capture.py` takes about four minutes. **Look through `raw/` before running `Compose.py`:** the clicks are at fixed places in the window, so a change to the sidebar or to Settings can make one miss. The places are constants at the top of `Capture.py`.
 
-`Compose.py` also leaves a few that nothing uses in `extras/`: each scene split between light and dark, with no gradient, and the same of the split and Settings with one.
+**`Compose.py` writes one set of pictures to two folders:** the plain windows to `pages/assets/screenshots/`, and the same pictures on the gradient to `microsoft-store/`, under the same names. It deletes the old set from both first. Keep it that way: the two folders always hold the same pictures.
 
 With nothing changed in Fernanda, the pictures come out the same to the byte, so whatever Git lists as changed really looks different.
 
 ## Changing them
 
 - **A new custom theme** goes in `THEMES` in `Capture.py`, and in `BANDS`, `BAND_STARTS`, and `GALLERY` in `Compose.py`
-- **A new scene** goes in `capture_scenes` in `Capture.py`, and in `SCENES` and `main` in `Compose.py`. The Store takes ten pictures at most, and has ten
+- **A new scene** goes in `capture_scenes` in `Capture.py`, and in `make_pictures` in `Compose.py`, which puts it in both folders. The Store takes ten pictures at most, and there are ten, so a new one replaces another
 - **Every picture is taken at twice its size,** so sizes and places are in real pixels: a window 1240 wide on screen is 2480 here
 - **Text runs unbroken across a diagonal** only while each capture has the same size, the same text, and the same scroll position

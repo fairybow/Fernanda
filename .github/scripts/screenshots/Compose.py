@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
 Make the finished screenshots from Capture.py's, and write them over the ones
-in this repository: pages/assets/screenshots/ and microsoft-store/. A few that
-neither uses go in <work folder>/extras.
+in this repository. There's one set, in two versions with the same file names:
+
+  pages/assets/screenshots/  the plain windows
+  microsoft-store/           the same pictures, on the brand gradient
 
 Usage: Compose.py <work folder>
 """
@@ -18,8 +20,6 @@ STORE = ROOT / "microsoft-store"
 BACKGROUND = STORE / "GradientBackground-3840x2160.png"
 LABEL_FONT = ROOT / "Fernanda/resources/fonts/literata/Literata-Regular.ttf"
 
-SCENES = ("vault", "split", "git", "settings")
-
 # A window's rounded corners and the border inside them
 CORNER_RADIUS = 20
 BORDER_WIDTH = 2
@@ -28,6 +28,7 @@ BORDER_OPACITY = 0.42
 
 SHADOW_COLOR = (16, 20, 40)
 SHADOW_OPACITY = 0.42
+SHADOW_BLUR = 60
 
 # How far a slash leans, across for down, and where the one between light and
 # dark crosses the middle of the window
@@ -40,7 +41,8 @@ BANDS = ("snooze-alt", "snooze", "limestone", "cuttlefish", "pocket",
          "pocket-alt", "lapis", "kraken")
 BAND_STARTS = (800, 1045, 1285, 1520, 1755, 1980, 2205)
 
-# The gallery, four to a row, each theme over its counterpart
+# The gallery, four to a row, each theme over its counterpart. The labels are a
+# grey that reads on the gradient, and on a light or a dark page
 GALLERY = (
     ("cuttlefish", "Cuttlefish"), ("limestone", "Limestone"),
     ("pocket", "Pocket"), ("snooze", "Snooze"),
@@ -52,7 +54,7 @@ GALLERY_WINDOW_WIDTH = 856
 GALLERY_GAP = 64
 GALLERY_ROW_GAP = 44
 GALLERY_LABEL_HEIGHT = 92
-GALLERY_LABEL_COLOR = (0x29, 0x36, 0x42)
+GALLERY_LABEL_COLOR = (0x6E, 0x77, 0x81)
 
 # The Store takes nothing larger than 3840 x 2160
 STORE_SIZE = (3520, 1980)
@@ -87,20 +89,6 @@ def framed(window: Image.Image, radius: int = CORNER_RADIUS) -> Image.Image:
     return result
 
 
-def place(canvas: Image.Image, window: Image.Image, x: int, y: int,
-          blur: int) -> None:
-    """Put a framed window on the canvas, over its shadow."""
-    shadow = Image.new("L", canvas.size, 0)
-    shadow.paste(
-        window.getchannel("A").point(
-            lambda value: int(value * SHADOW_OPACITY)),
-        (x, y + int(blur * 0.45)))
-    layer = Image.new("RGBA", canvas.size, (*SHADOW_COLOR, 255))
-    layer.putalpha(shadow.filter(ImageFilter.GaussianBlur(blur)))
-    canvas.alpha_composite(layer)
-    canvas.alpha_composite(window, (x, y))
-
-
 def slashed(windows: list[Image.Image], starts: tuple) -> Image.Image:
     """One window cut from several, each showing from its start to the next's."""
     scale = 3
@@ -121,89 +109,94 @@ def slashed(windows: list[Image.Image], starts: tuple) -> Image.Image:
     return result
 
 
-def on_gradient(window: Image.Image) -> Image.Image:
-    size = STORE_SIZE_WIDE if window.width > 2500 else STORE_SIZE
-    canvas = Image.open(BACKGROUND).convert("RGB")
-    canvas = canvas.resize(size, Image.LANCZOS).convert("RGBA")
-    place(canvas, framed(window),
-          (size[0] - window.width) // 2,
-          (size[1] - window.height) // 2 - 14,
-          blur=60)
-    return canvas.convert("RGB")
+def gallery(windows: list[Image.Image]) -> Image.Image:
+    """The GALLERY's windows with their names under them, on transparency."""
+    width = GALLERY_WINDOW_WIDTH
+    height = round(width * windows[0].height / windows[0].width)
+    column_width = width + GALLERY_GAP
+    row_height = height + GALLERY_LABEL_HEIGHT + GALLERY_ROW_GAP
+    rows = len(GALLERY) // GALLERY_COLUMNS
 
-
-def on_transparency(window: Image.Image) -> Image.Image:
-    canvas = Image.new("RGBA", (window.width + 288, window.height + 288))
-    place(canvas, framed(window), 144, 124, blur=45)
-    return canvas
-
-
-def gallery(windows: dict[str, Image.Image]) -> Image.Image:
-    canvas = Image.open(BACKGROUND).convert("RGBA")
+    canvas = Image.new("RGBA", (GALLERY_COLUMNS * column_width - GALLERY_GAP,
+                                rows * row_height - GALLERY_ROW_GAP))
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.truetype(str(LABEL_FONT), 44)
 
-    first = next(iter(windows.values()))
-    width = GALLERY_WINDOW_WIDTH
-    height = round(width * first.height / first.width)
-    row_height = height + GALLERY_LABEL_HEIGHT + GALLERY_ROW_GAP
-    left = (canvas.width - GALLERY_COLUMNS * width -
-            (GALLERY_COLUMNS - 1) * GALLERY_GAP) // 2
-    top = (canvas.height - 2 * row_height + GALLERY_ROW_GAP) // 2 + 14
-
-    for index, (name, label) in enumerate(GALLERY):
+    for index, (window, (_, label)) in enumerate(
+            zip(windows, GALLERY, strict=True)):
         row, column = divmod(index, GALLERY_COLUMNS)
-        x = left + column * (width + GALLERY_GAP)
-        y = top + row * row_height
-        small = windows[name].resize((width, height), Image.LANCZOS)
-        place(canvas, framed(small, radius=14), x, y, blur=30)
+        x = column * column_width
+        y = row * row_height
+        small = window.resize((width, height), Image.LANCZOS)
+        canvas.paste(framed(small, radius=14), (x, y))
         draw.text((x + width / 2, y + height + 56), label, font=font,
                   fill=GALLERY_LABEL_COLOR, anchor="mm")
 
+    return canvas
+
+
+def on_gradient(picture: Image.Image) -> Image.Image:
+    """The picture centered on the brand gradient, over its shadow."""
+    size = STORE_SIZE_WIDE if picture.width > 2500 else STORE_SIZE
+    canvas = Image.open(BACKGROUND).convert("RGB")
+    canvas = canvas.resize(size, Image.LANCZOS).convert("RGBA")
+    x = (size[0] - picture.width) // 2
+    y = (size[1] - picture.height) // 2 - 14
+
+    shadow = Image.new("L", size, 0)
+    shadow.paste(
+        picture.getchannel("A").point(
+            lambda value: int(value * SHADOW_OPACITY)),
+        (x, y + int(SHADOW_BLUR * 0.45)))
+    layer = Image.new("RGBA", size, (*SHADOW_COLOR, 255))
+    layer.putalpha(shadow.filter(ImageFilter.GaussianBlur(SHADOW_BLUR)))
+
+    canvas.alpha_composite(layer)
+    canvas.alpha_composite(picture, (x, y))
     return canvas.convert("RGB")
+
+
+def make_pictures(raw_folder: Path) -> dict[str, Image.Image]:
+    """The whole set, by file name, numbered in the Store's upload order."""
+
+    def raw(name: str) -> Image.Image:
+        return Image.open(raw_folder / f"{name}.png").convert("RGB")
+
+    def light_dark(scene: str) -> Image.Image:
+        light = raw(f"{scene}-light")
+        return slashed([light, raw(f"{scene}-dark")],
+                       (light.width * LIGHT_DARK_SPLIT,))
+
+    bands = slashed([raw(f"bands/{name}") for name in BANDS], BAND_STARTS)
+
+    return {
+        "01-WindowComposite.png": framed(light_dark("vault")),
+        "02-ThemesComposite.png": framed(bands),
+        "03-VaultLight.png": framed(raw("vault-light")),
+        "04-VaultDark.png": framed(raw("vault-dark")),
+        "05-SplitLight.png": framed(raw("split-light")),
+        "06-SplitDark.png": framed(raw("split-dark")),
+        "07-GitComposite.png": framed(light_dark("git")),
+        "08-SettingsLight.png": framed(raw("settings-light")),
+        "09-SettingsDark.png": framed(raw("settings-dark")),
+        "10-ThemesGallery.png": gallery(
+            [raw(f"gallery/{name}") for name, _ in GALLERY]),
+    }
 
 
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
 
-    work = Path(sys.argv[1]).resolve()
-    extras = work / "extras"
-    extras.mkdir(exist_ok=True)
+    pictures = make_pictures(Path(sys.argv[1]).resolve() / "raw")
 
-    def raw(name: str) -> Image.Image:
-        return Image.open(work / f"raw/{name}.png").convert("RGB")
+    # Clear out the old set, so a picture dropped or renamed is gone from both
+    for old in [*SITE.glob("*.png"), *STORE.glob("[0-9][0-9]-*.png")]:
+        old.unlink()
 
-    light = {scene: raw(f"{scene}-light") for scene in SCENES}
-    dark = {scene: raw(f"{scene}-dark") for scene in SCENES}
-    slash = {scene: slashed([light[scene], dark[scene]],
-                            (light[scene].width * LIGHT_DARK_SPLIT,))
-             for scene in SCENES}
-    bands = slashed([raw(f"bands/{name}") for name in BANDS], BAND_STARTS)
-
-    for scene in SCENES:
-        framed(light[scene]).save(SITE / f"{scene}-light.png")
-        framed(dark[scene]).save(SITE / f"{scene}-dark.png")
-        framed(slash[scene]).save(extras / f"{scene}-composite.png")
-    framed(bands).save(SITE / "themes.png")
-    on_transparency(slash["vault"]).save(SITE / "window-composite.png")
-    on_transparency(bands).save(SITE / "themes-composite.png")
-
-    # In the order they're uploaded (microsoft-store/MicrosoftStoreListing.md)
-    on_gradient(slash["vault"]).save(STORE / "01-WindowComposite.png")
-    on_gradient(bands).save(STORE / "02-ThemesComposite.png")
-    on_gradient(light["vault"]).save(STORE / "03-VaultLight.png")
-    on_gradient(dark["vault"]).save(STORE / "04-VaultDark.png")
-    on_gradient(light["split"]).save(STORE / "05-SplitLight.png")
-    on_gradient(dark["split"]).save(STORE / "06-SplitDark.png")
-    on_gradient(slash["git"]).save(STORE / "07-GitComposite.png")
-    on_gradient(light["settings"]).save(STORE / "08-SettingsLight.png")
-    on_gradient(dark["settings"]).save(STORE / "09-SettingsDark.png")
-    gallery({name: raw(f"gallery/{name}") for name, _ in GALLERY}).save(
-        STORE / "10-ThemesGallery.png")
-
-    on_gradient(slash["split"]).save(extras / "SplitComposite-Store.png")
-    on_gradient(slash["settings"]).save(extras / "SettingsComposite-Store.png")
+    for name, picture in pictures.items():
+        picture.save(SITE / name)
+        on_gradient(picture).save(STORE / name)
 
 
 if __name__ == "__main__":

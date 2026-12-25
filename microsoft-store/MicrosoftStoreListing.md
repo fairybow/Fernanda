@@ -103,7 +103,7 @@ manuscript
 
 ## Screenshots
 
-At least one, and up to ten, each at least 1366 × 768 and at most 3840 × 2160. Each window is centered on the brand gradient, with a soft shadow. They were taken on Linux, which the description says (see "Screenshots" in [Branding.md](../Fernanda/docs/Branding.md)). The files are in this folder, numbered in upload order:
+At least one, and up to ten, each at least 1366 × 768 and at most 3840 × 2160. Each window is centered on the brand gradient, with a soft shadow. They were taken on Linux, which the description says (see "Screenshots" in [Branding.md](../Fernanda/docs/Branding.md)). The files are in this folder, numbered in upload order. `pages/assets/screenshots/` has the same ten without the gradient:
 
 | File | Shows |
 | --- | --- |

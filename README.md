@@ -24,7 +24,7 @@
 <p align="center">
     &nbsp
     <br>
-    <img src="pages/assets/screenshots/window-composite.png" alt="Screenshot" width="720">
+    <img src="pages/assets/screenshots/01-WindowComposite.png" alt="Screenshot" width="720">
     <br>
     &nbsp
 </p>
@@ -101,7 +101,7 @@ If something doesn't work, or you'd like Fernanda to do something it doesn't, pl
 ## Making a theme
 
 <p align="center">
-    <img src="pages/assets/screenshots/themes-composite.png" alt="One window cut into diagonal bands, each in a different custom theme" width="720">
+    <img src="pages/assets/screenshots/02-ThemesComposite.png" alt="One window cut into diagonal bands, each in a different custom theme" width="720">
 </p>
 
 A theme is a `.json` file of colors, named for the theme. To make one called Moss:
