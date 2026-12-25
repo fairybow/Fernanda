@@ -18,7 +18,6 @@
 #include <optional>
 
 #include <QAbstractScrollArea>
-#include <QAction>
 #include <QClipboard>
 #include <QColor>
 #include <QContextMenuEvent>
@@ -268,9 +267,13 @@ protected:
         QAbstractScrollArea::mousePressEvent(event);
     }
 
-    // Open link and Copy link address over a link; no menu anywhere else. The
-    // menu runs its own event loop, in which a reload can lay the pages out
-    // anew, perhaps fewer of them, so Open link checks the link again
+    // Open link and Copy link address over a link; no menu anywhere else. A
+    // reload while the menu is open can lay the pages out anew, perhaps fewer
+    // of them, so Open link checks the link again.
+    //
+    // A file deleted outside Fernanda takes this view away while the menu is
+    // open. So the menu deletes itself when it's closed or the view goes, and
+    // never runs an event loop here
     void contextMenuEvent(QContextMenuEvent* event) override
     {
         auto link = linkAt_(event->pos());
@@ -284,31 +287,25 @@ protected:
 
         // The window's, not the page's: a menu takes its parent's palette
         // (Style::polish), and this one isn't in the editor's colors
-        QMenu menu(window());
-        QAction* open_link = nullptr;
-        QAction* copy_link = nullptr;
+        auto* menu = new QMenu(window());
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        connect(this, &QObject::destroyed, menu, &QObject::deleteLater);
 
         if (followable) {
-            open_link = menu.addAction(tr("Open link"));
+            menu->addAction(tr("Open link"), this, [this, link] {
+                if (isFollowable_(link)) {
+                    follow_(link);
+                }
+            });
         }
 
         if (has_address) {
-            copy_link = menu.addAction(tr("Copy link address"));
+            menu->addAction(tr("Copy link address"), this, [link] {
+                QGuiApplication::clipboard()->setText(link.url().toString());
+            });
         }
 
-        auto* chosen = menu.exec(event->globalPos());
-
-        if (!chosen) {
-            return;
-        }
-
-        if (chosen == open_link) {
-            if (isFollowable_(link)) {
-                follow_(link);
-            }
-        } else if (chosen == copy_link) {
-            QGuiApplication::clipboard()->setText(link.url().toString());
-        }
+        menu->popup(event->globalPos());
     }
 
     // A link's address as its tooltip, so where it goes can be seen before

@@ -565,46 +565,47 @@ private:
 
     // Right-click on a tab: Close, a separator, then Pin or Unpin depending on
     // the page's current state. tabAt returns -1 on empty bar space, where
-    // there is nothing to act on
+    // there is nothing to act on.
+    //
+    // The menu is about the page, not the tab's index: a file deleted outside
+    // Fernanda takes its tab away while the menu is open, which moves the tabs
+    // after it, and may take this leaf too. So the menu deletes itself when
+    // it's closed or its page goes, and never runs an event loop here
     void onTabContextMenu_(const QPoint& pos)
     {
-        auto index = bar_->tabAt(pos);
-        if (index < 0) {
+        auto* page = pageAt(bar_->tabAt(pos));
+        if (!page) {
             return;
         }
 
-        QMenu menu(this);
+        auto* menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        connect(page, &QObject::destroyed, menu, &QObject::deleteLater);
 
         connect(
-            menu.addAction(tr("Close")),
+            menu->addAction(tr("Close")),
             &QAction::triggered,
-            this,
-            [this, index] { closePage(index); });
+            page,
+            [this, page] { closePage(indexOf(page)); });
 
-        menu.addSeparator();
+        menu->addSeparator();
 
-        auto pinned = isPagePinned(pageAt(index));
         connect(
-            menu.addAction(pinned ? tr("Unpin") : tr("Pin")),
+            menu->addAction(isPagePinned(page) ? tr("Unpin") : tr("Pin")),
             &QAction::triggered,
-            this,
-            [this, index] { togglePin_(index); });
+            page,
+            [this, page] { togglePin_(page); });
 
-        menu.exec(bar_->mapToGlobal(pos));
+        menu->popup(bar_->mapToGlobal(pos));
     }
 
     // Flip the page's pin flag, refresh its button, and announce it so the tree
     // can persist (pinChanged -> layoutChanged). The flag lives on the page
     // (PagePin), so it rides drags and restores with the widget
-    void togglePin_(int index)
+    void togglePin_(QWidget* page)
     {
-        auto* page = pageAt(index);
-        if (!page) {
-            return;
-        }
-
         setPagePinned(page, !isPagePinned(page));
-        refreshCloseButton_(index);
+        refreshCloseButton_(indexOf(page));
         emit pinChanged();
     }
 

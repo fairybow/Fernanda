@@ -759,19 +759,15 @@ private:
         return kind != Kind::None;
     }
 
-    // The editor's context menu. Over a link, it starts with Open link (when
-    // followLink_ goes somewhere from it) and Copy link address, which copies
-    // the link's destination without its title or backslash escapes
-    // (MarkdownLinks::destinationOf). Over a misspelled word, the dictionary's
-    // suggestions come next, then Add to dictionary and Ignore, sent as
-    // requests since a view doesn't know its vault. Then always Undo/Redo, the
-    // clipboard items, Delete (the selection only), and Select All.
+    // The editor's context menu: a link's items, a misspelled word's, then the
+    // ones that are always there. Shortcuts are display-only hints
+    // (Ui::MenuText::withKey), so none competes with the window's actions or
+    // the editor's keys. Items that can't apply are disabled.
     //
-    // Undo/Redo go to the model's shared stack, not the editor's disabled
-    // document; the rest are the editor's own, reaching the buffer as typing
-    // does. Shortcuts are display-only hints (Ui::MenuText::withKey), so none
-    // competes with the window's actions or the editor's keys. Items that
-    // can't apply are disabled, so exec()'s result needs no re-check.
+    // A file deleted outside Fernanda takes this view away while the menu is
+    // open. So the menu deletes itself when it's closed or the editor goes, and
+    // never runs an event loop here. The editor is every item's context, as
+    // the first of what they use to go.
     //
     // The request's position is in viewport coordinates, so the menu is placed
     // from the viewport
@@ -779,117 +775,134 @@ private:
     {
         // The window's, not the editor's: a menu takes its parent's font and
         // palette (Style::polish), and this one isn't in the text's font
-        QMenu menu(window());
+        auto* menu = new QMenu(window());
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        connect(editor_, &QObject::destroyed, menu, &QObject::deleteLater);
 
-        auto link = editor_->linkDestinationAt(pos);
-        QAction* open_link = nullptr;
-        QAction* copy_link = nullptr;
-
-        if (link) {
-            if (isFollowable_(*link)) {
-                open_link = menu.addAction(tr("Open link"));
-            }
-
-            copy_link = menu.addAction(tr("Copy link address"));
-            menu.addSeparator();
+        if (auto link = editor_->linkDestinationAt(pos)) {
+            addLinkActions_(menu, *link);
         }
 
         auto word_cursor = editor_->wordAt(pos);
-        auto word = word_cursor.selectedText();
-        auto misspelled =
-            editor_->isSpellChecked(word_cursor) && editor_->isMisspelled(word);
 
-        QStringList suggestions{};
-        QList<QAction*> suggestion_actions{};
-        QAction* add_to_dictionary = nullptr;
-        QAction* ignore = nullptr;
-
-        if (misspelled) {
-            suggestions = suggestionsFor_(word);
-
-            for (const auto& suggestion : suggestions) {
-                suggestion_actions << menu.addAction(suggestion);
-            }
-
-            if (suggestion_actions.isEmpty()) {
-                menu.addAction(tr("No suggestions"))->setEnabled(false);
-            }
-
-            menu.addSeparator();
-            add_to_dictionary = menu.addAction(tr("Add to dictionary"));
-            ignore = menu.addAction(tr("Ignore"));
-            menu.addSeparator();
+        if (editor_->isSpellChecked(word_cursor) &&
+            editor_->isMisspelled(word_cursor.selectedText())) {
+            addSpellingActions_(menu, word_cursor);
         }
 
+        addEditActions_(menu);
+        menu->popup(editor_->viewport()->mapToGlobal(pos));
+    }
+
+    // Open link, when followLink_ goes somewhere from it, and Copy link
+    // address, which copies the link's destination without its title or
+    // backslash escapes (MarkdownLinks::destinationOf)
+    void addLinkActions_(QMenu* menu, const QString& written)
+    {
+        if (isFollowable_(written)) {
+            menu->addAction(tr("Open link"), editor_, [this, written] {
+                followLink_(written, false);
+            });
+        }
+
+        menu->addAction(tr("Copy link address"), editor_, [written] {
+            QGuiApplication::clipboard()->setText(
+                MarkdownLinks::destinationOf(written));
+        });
+
+        menu->addSeparator();
+    }
+
+    // The dictionary's suggestions for the word a cursor selects, then Add to
+    // dictionary and Ignore, sent as requests since a view doesn't know its
+    // vault
+    void addSpellingActions_(QMenu* menu, const QTextCursor& wordCursor)
+    {
+        auto word = wordCursor.selectedText();
+        auto suggestions = suggestionsFor_(word);
+
+        for (const auto& suggestion : suggestions) {
+            // One edit, so one undo step. The text is the suggestion, not the
+            // action's, which a style may have given a shortcut marker
+            menu->addAction(
+                suggestion,
+                editor_,
+                [cursor = wordCursor, suggestion]() mutable {
+                    cursor.insertText(suggestion);
+                });
+        }
+
+        if (suggestions.isEmpty()) {
+            menu->addAction(tr("No suggestions"))->setEnabled(false);
+        }
+
+        menu->addSeparator();
+
+        menu->addAction(tr("Add to dictionary"), editor_, [this, word] {
+            emit addToDictionaryRequested(Misspelling::withoutPossessive(word));
+        });
+
+        menu->addAction(tr("Ignore"), editor_, [this, word] {
+            emit ignoreWordRequested(Misspelling::withoutPossessive(word));
+        });
+
+        menu->addSeparator();
+    }
+
+    // Undo and Redo, the clipboard items, Delete (the selection only), and
+    // Select All. Undo and Redo go to the model's shared stack, not the
+    // editor's disabled document; the rest are the editor's own, reaching the
+    // buffer as typing does
+    void addEditActions_(QMenu* menu)
+    {
         auto has_selection = editor_->textCursor().hasSelection();
         auto writable = !editor_->isReadOnly();
 
-        auto* undo = menu.addAction(
-            Ui::MenuText::withKey(tr("Undo"), QKeySequence::Undo));
-        undo->setEnabled(model_->isUndoAvailable());
+        auto* undo_action = menu->addAction(
+            Ui::MenuText::withKey(tr("Undo"), QKeySequence::Undo),
+            editor_,
+            [this] { undo(); });
+        undo_action->setEnabled(model_->isUndoAvailable());
 
-        auto* redo = menu.addAction(
-            Ui::MenuText::withKey(tr("Redo"), QKeySequence::Redo));
-        redo->setEnabled(model_->isRedoAvailable());
+        auto* redo_action = menu->addAction(
+            Ui::MenuText::withKey(tr("Redo"), QKeySequence::Redo),
+            editor_,
+            [this] { redo(); });
+        redo_action->setEnabled(model_->isRedoAvailable());
 
-        menu.addSeparator();
+        menu->addSeparator();
 
-        auto* cut =
-            menu.addAction(Ui::MenuText::withKey(tr("Cut"), QKeySequence::Cut));
+        auto* cut = menu->addAction(
+            Ui::MenuText::withKey(tr("Cut"), QKeySequence::Cut),
+            editor_,
+            &QPlainTextEdit::cut);
         cut->setEnabled(has_selection && writable);
 
-        auto* copy = menu.addAction(
-            Ui::MenuText::withKey(tr("Copy"), QKeySequence::Copy));
+        auto* copy = menu->addAction(
+            Ui::MenuText::withKey(tr("Copy"), QKeySequence::Copy),
+            editor_,
+            &QPlainTextEdit::copy);
         copy->setEnabled(has_selection);
 
-        auto* paste = menu.addAction(
-            Ui::MenuText::withKey(tr("Paste"), QKeySequence::Paste));
+        auto* paste = menu->addAction(
+            Ui::MenuText::withKey(tr("Paste"), QKeySequence::Paste),
+            editor_,
+            &QPlainTextEdit::paste);
         paste->setEnabled(editor_->canPaste());
 
-        auto* remove = menu.addAction(
-            Ui::MenuText::withKey(tr("Delete"), QKeySequence::Delete));
+        auto* remove = menu->addAction(
+            Ui::MenuText::withKey(tr("Delete"), QKeySequence::Delete),
+            editor_,
+            [this] { editor_->textCursor().removeSelectedText(); });
         remove->setEnabled(has_selection && writable);
 
-        menu.addSeparator();
+        menu->addSeparator();
 
-        auto* select_all = menu.addAction(
-            Ui::MenuText::withKey(tr("Select All"), QKeySequence::SelectAll));
+        auto* select_all = menu->addAction(
+            Ui::MenuText::withKey(tr("Select All"), QKeySequence::SelectAll),
+            editor_,
+            &QPlainTextEdit::selectAll);
         select_all->setEnabled(!localDocument()->isEmpty());
-
-        auto* chosen = menu.exec(editor_->viewport()->mapToGlobal(pos));
-
-        if (!chosen) {
-            return;
-        }
-
-        if (chosen == open_link) {
-            followLink_(*link, false);
-        } else if (chosen == copy_link) {
-            QGuiApplication::clipboard()->setText(
-                MarkdownLinks::destinationOf(*link));
-        } else if (chosen == undo) {
-            this->undo();
-        } else if (chosen == redo) {
-            this->redo();
-        } else if (chosen == cut) {
-            editor_->cut();
-        } else if (chosen == copy) {
-            editor_->copy();
-        } else if (chosen == paste) {
-            editor_->paste();
-        } else if (chosen == remove) {
-            editor_->textCursor().removeSelectedText();
-        } else if (chosen == select_all) {
-            editor_->selectAll();
-        } else if (chosen == add_to_dictionary) {
-            emit addToDictionaryRequested(Misspelling::withoutPossessive(word));
-        } else if (chosen == ignore) {
-            emit ignoreWordRequested(Misspelling::withoutPossessive(word));
-        } else if (auto i = suggestion_actions.indexOf(chosen); i >= 0) {
-            // One edit, so one undo step. The text comes from the list, not
-            // the action, which a style may have given a shortcut marker
-            word_cursor.insertText(suggestions.at(i));
-        }
     }
 
     // What the dictionary offers for a word. The dictionary gives a plain

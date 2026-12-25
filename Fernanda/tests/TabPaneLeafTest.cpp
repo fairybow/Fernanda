@@ -13,9 +13,12 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QAction>
+#include <QMenu>
 #include <QObject>
 #include <QPointer>
 #include <QSignalSpy>
+#include <QTabBar>
 #include <QTest>
 #include <QWidget>
 
@@ -32,10 +35,23 @@ using Fernanda::Ui::TabPaneLeaf;
 // page's handler running on a leaf already partly destroyed is undefined
 // behavior, reported there, though it may well pass here.
 //
+// A tab's menu is about its page, and goes with it, since a file deleted
+// outside Fernanda can take pages away while the menu is open.
+//
 // Qt Test runs every private slot as a test
 class TabPaneLeafTest : public QObject
 {
     Q_OBJECT
+
+private:
+    // The open menu of the tab at index, as a right-click opens it. The leaf
+    // must be shown, so its tabs are laid out
+    [[nodiscard]] static QMenu* openTabMenu_(TabPaneLeaf& leaf, int index)
+    {
+        auto* bar = leaf.findChild<QTabBar*>();
+        emit bar->customContextMenuRequested(bar->tabRect(index).center());
+        return leaf.findChild<QMenu*>();
+    }
 
 private slots:
     void aPageDeletedOnItsOwnTakesItsTab()
@@ -72,6 +88,56 @@ private slots:
         QVERIFY(first.isNull());
         QVERIFY(second.isNull());
         QCOMPARE(count_changes, 0);
+    }
+
+    void aTabsMenuClosesItsOwnPageAfterAnotherGoes()
+    {
+        TabPaneLeaf leaf{};
+        auto* first = new QWidget;
+        QPointer<QWidget> second = new QWidget;
+        QPointer<QWidget> third = new QWidget;
+        leaf.addPage(first, u"First"_s);
+        leaf.addPage(second, u"Second"_s);
+        leaf.addPage(third, u"Third"_s);
+        leaf.show();
+
+        auto* menu = openTabMenu_(leaf, 1);
+        QVERIFY(menu);
+
+        delete first;
+        menu->actions().first()->trigger();
+
+        QTRY_VERIFY(second.isNull());
+        QVERIFY(!third.isNull());
+        QCOMPARE(leaf.count(), 1);
+    }
+
+    void aTabsMenuGoesWithItsPage()
+    {
+        TabPaneLeaf leaf{};
+        auto* page = new QWidget;
+        leaf.addPage(page, u"Page"_s);
+        leaf.show();
+
+        QPointer<QMenu> menu = openTabMenu_(leaf, 0);
+        QVERIFY(menu);
+
+        delete page;
+        QTRY_VERIFY(menu.isNull());
+    }
+
+    // As when the pane's only file goes and the split closes up
+    void aLeafCanGoWhileATabsMenuIsOpen()
+    {
+        auto* leaf = new TabPaneLeaf;
+        leaf->addPage(new QWidget, u"Page"_s);
+        leaf->show();
+
+        QPointer<QMenu> menu = openTabMenu_(*leaf, 0);
+        QVERIFY(menu);
+
+        delete leaf;
+        QVERIFY(menu.isNull());
     }
 };
 

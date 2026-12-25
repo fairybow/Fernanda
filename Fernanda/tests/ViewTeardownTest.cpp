@@ -13,17 +13,22 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QAction>
 #include <QBuffer>
 #include <QByteArray>
 #include <QColor>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QFile>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMovie>
 #include <QObject>
 #include <QPainter>
 #include <QPalette>
 #include <QPdfWriter>
+#include <QPoint>
+#include <QPointer>
 #include <QString>
 #include <QTemporaryDir>
 #include <QTest>
@@ -40,6 +45,7 @@
 #include "models/text/TextFileModel.h"
 #include "views/ImageFileView.h"
 #include "views/PdfFileView.h"
+#include "views/PdfPageView.h"
 #include "views/text/FindBar.h"
 #include "views/text/TextEditor.h"
 #include "views/text/TextFileView.h"
@@ -116,6 +122,21 @@ private:
         }
 
         return buffer.data();
+    }
+
+    // A one-page PDF that is all one web link. It has no table of where its
+    // objects are, which PDFium then finds for itself
+    [[nodiscard]] static QByteArray linkedPdf_()
+    {
+        return "%PDF-1.4\n"
+               "1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n"
+               "2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n"
+               "3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 400 400]"
+               "/Annots[4 0 R]>> endobj\n"
+               "4 0 obj <</Type/Annot/Subtype/Link/Rect[0 0 400 400]"
+               "/A<</S/URI/URI(https://example.com/)>>>> endobj\n"
+               "trailer <</Root 1 0 R>>\n"
+               "%%EOF\n";
     }
 
     // Every editor setting that adds a part to the view, on
@@ -237,6 +258,35 @@ private slots:
         delete second;
     }
 
+    // The view goes while its context menu is open, as when its file is deleted
+    // outside Fernanda. The menu is the window's, so it's still there for a
+    // moment, and choosing from it then does nothing
+    void textWithItsMenuOpen()
+    {
+        TextFileModel model(key_("a.md"), nullptr);
+        fillText_(model);
+
+        QWidget window{};
+        auto* view = fullTextView_(&model);
+        view->setParent(&window);
+        showAndSettle_(&window);
+
+        auto* editor = view->findChild<Fernanda::TextEditor*>();
+        emit editor->customContextMenuRequested(QPoint(5, 5));
+
+        QPointer<QMenu> menu = window.findChild<QMenu*>();
+        QVERIFY(menu);
+
+        delete view;
+
+        for (auto* action : menu->actions()) {
+            action->trigger();
+        }
+
+        QTRY_VERIFY(menu.isNull());
+        QVERIFY(!model.isModified());
+    }
+
     // --- PDF ----------------------------------------------------------------
 
     void pdf()
@@ -273,6 +323,38 @@ private slots:
         QCoreApplication::processEvents();
 
         delete view;
+    }
+
+    // As textWithItsMenuOpen
+    void pdfWithItsMenuOpen()
+    {
+        PdfFileModel model(key_("a.pdf"), nullptr);
+        model.setData(linkedPdf_());
+
+        QWidget window{};
+        auto* view = new PdfFileView(&model);
+        view->setParent(&window);
+        view->resize(600, 400);
+        showAndSettle_(&window);
+
+        auto* viewport = view->findChild<Fernanda::PdfPageView*>()->viewport();
+        QPoint middle(300, 200);
+        QContextMenuEvent request(
+            QContextMenuEvent::Mouse,
+            middle,
+            viewport->mapToGlobal(middle));
+        QCoreApplication::sendEvent(viewport, &request);
+
+        QPointer<QMenu> menu = window.findChild<QMenu*>();
+        QVERIFY(menu);
+
+        delete view;
+
+        for (auto* action : menu->actions()) {
+            action->trigger();
+        }
+
+        QTRY_VERIFY(menu.isNull());
     }
 
     void pdfThatFailedToLoad()
