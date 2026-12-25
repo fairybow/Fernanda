@@ -35,6 +35,8 @@ Fernanda is still in beta, and new features should arrive somewhat regularly. Ke
 
 Fernanda is an independent project and isn't affiliated with or endorsed by Obsidian.
 
+The pictures were taken on Linux. On Windows, Fernanda looks much the same, with a title bar at the top of each window.
+
 *Fernanda is free and open source, under the GNU GPL, and you can download it from GitHub at no cost. If you buy it here, you're supporting its development directly, and I love you for it. You also get easy installation and automatic updates through the Microsoft Store, with every new feature and fix. In Ukraine, Fernanda is free in the Microsoft Store.
 ```
 
@@ -101,16 +103,17 @@ manuscript
 
 ## Screenshots
 
-At least one, and up to ten, each at least 1366 × 768. The screenshots are smaller than that, so each window is centered on the brand gradient, with the website's shadow, at its own size rather than scaled up. The files are in this folder, numbered in upload order:
+At least one, and up to ten, each at least 1366 × 768 and at most 3840 × 2160. Each window is centered on the brand gradient, with a soft shadow. They were taken on Linux, which the description says (see "Screenshots" in [Branding.md](../Fernanda/docs/Branding.md)). The files are in this folder, numbered in upload order:
 
 | File | Shows |
 | --- | --- |
 | `01-WindowComposite.png` | The vault window, split diagonally between light and dark |
-| `02-VaultLight.png`, `03-VaultDark.png` | A chapter open beside the file tree and the Common Vault drawer |
-| `04-SplitLight.png`, `05-SplitDark.png` | Two panes: a chapter and a PDF |
-| `06-GitLight.png`, `07-GitDark.png` | The Git page, with a diff open |
-| `08-SettingsLight.png`, `09-SettingsDark.png` | Settings, on the Editor page |
-| `10-ManageVaultsLight.png` | Manage Vaults |
+| `02-ThemesComposite.png` | One window in diagonal bands, a custom theme in each |
+| `03-VaultLight.png`, `04-VaultDark.png` | A chapter open beside the file tree and the Common Vault drawer |
+| `05-SplitLight.png`, `06-SplitDark.png` | Two panes: a chapter and a PDF |
+| `07-GitLight.png`, `08-GitDark.png` | The Git page, with a chapter's changes open |
+| `09-SettingsComposite.png` | Settings, on the Appearance page, split between light and dark |
+| `10-ThemesGallery.png` | Eight windows, each in a custom theme, with their names |
 
 ## Store logos
 

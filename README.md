@@ -100,6 +100,10 @@ If something doesn't work, or you'd like Fernanda to do something it doesn't, pl
 
 ## Making a theme
 
+<p align="center">
+    <img src="pages/assets/screenshots/themes-composite.png" alt="One window cut into diagonal bands, each in a different custom theme" width="720">
+</p>
+
 A theme is a `.json` file of colors, named for the theme. To make one called Moss:
 
 1. In Settings → Appearance, click **Show folder**. It opens `Documents/Fernanda/.themes`, and makes it the first time
