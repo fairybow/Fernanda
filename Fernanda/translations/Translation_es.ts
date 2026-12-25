@@ -1835,8 +1835,8 @@
         <translation type="unfinished">Personalizado</translation>
     </message>
     <message>
-        <source>%1 (not installed)</source>
-        <translation type="unfinished">%1 (no instalado)</translation>
+        <source>%1 (not available)</source>
+        <translation type="unfinished">%1 (no disponible)</translation>
     </message>
 </context>
 <context>

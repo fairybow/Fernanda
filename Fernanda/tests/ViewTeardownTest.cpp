@@ -36,6 +36,7 @@
 
 #include <Coco/Path.h>
 
+#include "core/app/Themes.h"
 #include "core/files/PathKey.h"
 #include "core/spell/SpellChecker.h"
 #include "core/spell/WordList.h"
@@ -95,6 +96,9 @@ private:
     // misspellings to underline
     QTemporaryDir dictionaryFolder_{};
     Fernanda::SpellChecker* spellChecker_ = nullptr;
+
+    // No custom themes, which a PDF's view asks about
+    Fernanda::Themes themes_{ {}, {} };
 
     // No file is needed: a model only stores its key
     [[nodiscard]] static PathKey key_(const char* name)
@@ -294,7 +298,7 @@ private slots:
         PdfFileModel model(key_("a.pdf"), nullptr);
         model.setData(pdf_());
 
-        auto* view = new PdfFileView(&model);
+        auto* view = new PdfFileView(&model, &themes_);
         showAndSettle_(view);
         view->zoomIn();
         QCoreApplication::processEvents();
@@ -310,7 +314,7 @@ private slots:
         PdfFileModel model(key_("a.pdf"), nullptr);
         model.setData(pdf_());
 
-        auto* view = new PdfFileView(&model);
+        auto* view = new PdfFileView(&model, &themes_);
 
         QPalette dark = view->palette();
         dark.setColor(QPalette::Base, QColor(30, 30, 30));
@@ -332,7 +336,7 @@ private slots:
         model.setData(linkedPdf_());
 
         QWidget window{};
-        auto* view = new PdfFileView(&model);
+        auto* view = new PdfFileView(&model, &themes_);
         view->setParent(&window);
         view->resize(600, 400);
         showAndSettle_(&window);
@@ -362,7 +366,7 @@ private slots:
         PdfFileModel model(key_("a.pdf"), nullptr);
         model.setData(QByteArray("not a PDF"));
 
-        auto* view = new PdfFileView(&model);
+        auto* view = new PdfFileView(&model, &themes_);
         showAndSettle_(view);
 
         delete view;

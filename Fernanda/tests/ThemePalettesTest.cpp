@@ -135,7 +135,8 @@ private slots:
         }
     }
 
-    // Every color a custom theme leaves out is worked out, from two
+    // Every color a custom theme leaves out is worked out, from two and the
+    // accent
     void aCustomThemeNeedsOnlyTwoColors()
     {
         ThemeColors colors{ .background = QColor(230, 220, 198),
@@ -166,9 +167,24 @@ private slots:
             }
         }
 
-        // The current line is worked out from the theme's page and text, so
-        // it's opaque, where one from the accent isn't
-        QCOMPARE(editor.color(QPalette::AlternateBase).alpha(), 255);
+        QCOMPARE(
+            editor.color(QPalette::AlternateBase),
+            Accent::lineHighlight(
+                QGuiApplication::palette().color(QPalette::Accent)));
+
+        // Its own accent, or one chosen in its place, shades it too
+        colors.accent = QColor(23, 100, 95);
+        for (const auto& chosen : { QColor{}, QColor(200, 100, 0) }) {
+            QCOMPARE(
+                ThemePalettes::editor(
+                    ThemeChoice::Custom,
+                    colors,
+                    chosen,
+                    ThemeChoice::System)
+                    .color(QPalette::AlternateBase),
+                Accent::lineHighlight(
+                    chosen.isValid() ? chosen : colors.accent));
+        }
     }
 
     void theCurrentLineFollowsTheEditorsAccent()

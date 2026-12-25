@@ -141,15 +141,13 @@ inline constexpr int THEME_BOX_MIN_CHARS = 24;
 
 // What a custom theme's file leaves out (ThemePalettes), each worked out by
 // moving its background this far toward its text: muted text, a disabled
-// control's text, the rules between things, a button, a box to type in, and the
-// current line's band. MUTED is well past half, since a theme's own two colors
-// may be close together
+// control's text, the rules between things, a button, and a box to type in.
+// MUTED is well past half, since a theme's own two colors may be close together
 inline constexpr qreal THEME_MUTED_STRENGTH = 0.7;
 inline constexpr qreal THEME_DISABLED_STRENGTH = 0.45;
 inline constexpr qreal THEME_RULE_STRENGTH = 0.2;
 inline constexpr qreal THEME_BUTTON_STRENGTH = 0.1;
 inline constexpr qreal THEME_FIELDS_STRENGTH = 0.06;
-inline constexpr qreal THEME_LINE_HIGHLIGHT_STRENGTH = 0.08;
 
 // The accent color's control in the settings (AccentColorPicker): a swatch,
 // and SPACING before it the reset button, whose EXTENT/ICON_EXTENT mean what

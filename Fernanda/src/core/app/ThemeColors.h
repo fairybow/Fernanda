@@ -29,7 +29,8 @@ enum class ThemePart
 
 // One part's colors, as a theme's file gives them. background and text are
 // always there; any other may be invalid, which leaves it to be worked out from
-// those two (Ui::ThemePalettes). Without an accent, it has the system's.
+// those two (Ui::ThemePalettes). Without an accent, it has the system's, and
+// without a selection or a lineHighlight, a shade of the editor's accent.
 //
 // fields (boxes to type in, menus, lists) is the window's alone, and selection,
 // selectedText, and lineHighlight the editor's

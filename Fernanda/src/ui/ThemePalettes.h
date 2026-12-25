@@ -34,7 +34,7 @@
 // Light and dark are Fernanda's own palettes, since Qt has one mode for the
 // whole application. A part that follows the system has the application's. A
 // custom theme's are made from its file's colors (ThemeColors), and any it
-// leaves out are worked out from its background and text.
+// leaves out are worked out from its background and text, or its accent.
 //
 // A palette sets only what was chosen, and a widget takes the rest from its
 // parent. An editor's always sets an accent, which would otherwise be the
@@ -135,23 +135,20 @@ custom_(const ThemeColors& theme, const QColor& base)
                                      THEME_FIELDS_STRENGTH));
 }
 
-// Selected text is the accent's, faded, unless the theme sets its own. Its
-// text color alone is ignored: it's chosen to read on the theme's band
+// Selected text and the current line are on shades of the accent, unless the
+// theme sets its own. Its color for selected text alone is ignored: it's chosen
+// to read on the theme's band
 [[nodiscard]] inline QPalette
 customEditor_(const ThemeColors& theme, const QColor& accent)
 {
     auto palette = custom_(theme, theme.background);
 
-    // Before the current line and the selection, whose bands this sets too
+    // Before the theme's own bands, which replace the two this sets
     Accent::apply(palette, accent);
 
-    palette.setColor(
-        QPalette::AlternateBase,
-        theme.lineHighlight.isValid() ? theme.lineHighlight
-                                      : Colors::blend(
-                                            theme.background,
-                                            theme.text,
-                                            THEME_LINE_HIGHLIGHT_STRENGTH));
+    if (theme.lineHighlight.isValid()) {
+        palette.setColor(QPalette::AlternateBase, theme.lineHighlight);
+    }
 
     if (theme.selection.isValid()) {
         palette.setColor(QPalette::Highlight, theme.selection);

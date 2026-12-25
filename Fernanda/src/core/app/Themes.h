@@ -44,8 +44,11 @@ using namespace Qt::StringLiterals;
 // "editor" section, or both. A section needs a background and a text color. A
 // theme of the user's stands in for a shipped one of the same name.
 //
-// The folder is watched, so an edit shows as soon as it's saved. A file with a
-// mistake in it, or caught half-written, keeps the colors it last had
+// The folder is watched, so an edit shows as soon as it's saved. A section that
+// can't be used, for a mistake in it or in the whole file, gives no colors, so
+// what's shown is never out of step with the file. A user's file with no usable
+// section still stands in for the shipped theme of its name: showing that one
+// would hide the mistake
 class Themes : public QObject
 {
     Q_OBJECT
@@ -66,7 +69,7 @@ public:
     // file is reported
     void load()
     {
-        shipped_ = read_(shippedFolder_, {});
+        shipped_ = read_(shippedFolder_);
         readUsers_();
     }
 
@@ -131,9 +134,8 @@ private:
     Coco::Path shippedFolder_;
     Coco::Path userFolder_;
     ThemeMap_ shipped_{};
-    ThemeMap_ users_{};
 
-    // The two together, the user's over the shipped
+    // The shipped and the user's together, the user's over the shipped
     ThemeMap_ themes_{};
 
     QFileSystemWatcher* watcher_ = new QFileSystemWatcher(this);
@@ -154,11 +156,11 @@ private:
 
     void readUsers_()
     {
-        users_ = read_(userFolder_, users_);
+        auto users = read_(userFolder_);
         watch_();
 
         auto themes = shipped_;
-        for (auto it = users_.cbegin(); it != users_.cend(); ++it) {
+        for (auto it = users.cbegin(); it != users.cend(); ++it) {
             themes.insert(it.key(), it.value());
         }
 
@@ -197,27 +199,21 @@ private:
                               : QList<Coco::Path>{};
     }
 
-    // The themes in folder. A file that gives neither part keeps what before
-    // has for it
-    [[nodiscard]] static ThemeMap_
-    read_(const Coco::Path& folder, const ThemeMap_& before)
+    // The themes in folder, one for each file, even one that gives neither part
+    [[nodiscard]] static ThemeMap_ read_(const Coco::Path& folder)
     {
         ThemeMap_ themes{};
 
         for (const auto& path : files_(folder)) {
-            auto name = path.stemQString();
             auto json = JsonIo::read(path);
             Theme_ theme{ section_(json.value(u"window"_s).toObject(), path),
                           section_(json.value(u"editor"_s).toObject(), path) };
 
             if (!theme.window && !theme.editor) {
                 WARN("No usable colors in the theme {}", path);
-                theme = before.value(name);
             }
 
-            if (theme.window || theme.editor) {
-                themes.insert(name, theme);
-            }
+            themes.insert(path.stemQString(), theme);
         }
 
         return themes;

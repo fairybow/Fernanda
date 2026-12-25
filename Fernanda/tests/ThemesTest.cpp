@@ -180,8 +180,22 @@ private slots:
         QCOMPARE(themes.names(ThemePart::Window), { u"Night"_s });
     }
 
+    // The shipped one's colors would hide the mistake
+    void aUsersBrokenThemeStillStandsInForAShippedOne()
+    {
+        QTemporaryDir shipped{};
+        QTemporaryDir users{};
+        write_(shipped, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
+        write_(users, u"Night.json"_s, "{ \"window\"");
+        Themes themes(pathOf_(shipped), pathOf_(users));
+        themes.load();
+
+        QVERIFY(themes.names(ThemePart::Window).isEmpty());
+        QVERIFY(!themes.colors(ThemePart::Window, u"Night"_s));
+    }
+
     // Edited in place, then left broken, then mended
-    void anEditShowsAndAMistakeChangesNothing()
+    void anEditShowsAndAMistakeTakesTheColorsAway()
     {
         QTemporaryDir users{};
         write_(users, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
@@ -196,8 +210,8 @@ private slots:
             QColor(0x30, 0x30, 0x30));
 
         write_(users, u"Night.json"_s, "{ \"window\"");
-        QVERIFY(!changed.wait(600));
-        QVERIFY(themes.colors(ThemePart::Window, u"Night"_s));
+        QVERIFY(changed.wait());
+        QVERIFY(!themes.colors(ThemePart::Window, u"Night"_s));
 
         write_(users, u"Night.json"_s, theme_(u"window"_s, u"#101010"_s));
         QVERIFY(changed.wait());

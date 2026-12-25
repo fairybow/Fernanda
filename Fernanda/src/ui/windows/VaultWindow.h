@@ -1203,7 +1203,7 @@ private:
 
             view = text_view;
         } else if (auto* pdf = qobject_cast<PdfFileModel*>(model)) {
-            view = new PdfFileView(pdf);
+            view = new PdfFileView(pdf, themes_);
         } else if (auto* image = qobject_cast<ImageFileModel*>(model)) {
             view = new ImageFileView(image);
         }
@@ -1218,6 +1218,9 @@ private:
         // again on every change. The view is the connection's context, so the
         // link dies with it; the vault is captured by value because it outlives
         // every view this window (or its pop-outs) will ever host.
+        //
+        // Applied again when a custom theme comes, goes, or changes too, as a
+        // PDF's colors depend on whether the vault's can be used.
         //
         // The dictionary is one of those settings, but not something a view
         // can make from the config alone, so it is found here and handed over:
@@ -1234,6 +1237,7 @@ private:
 
         apply();
         connect(vault, &Vault::configChanged, view, apply);
+        connect(themes_, &Themes::changed, view, apply);
 
         // The words to take as correct (applyWords_), taken now and again when
         // either vault's words change. The view dies before this window

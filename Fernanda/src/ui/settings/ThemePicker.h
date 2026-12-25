@@ -141,9 +141,9 @@ private:
 // group, so Tab reaches the chosen one and the arrow keys move the choice, as
 // with radio buttons.
 //
-// The list follows the themes folder. A vault's theme that this computer
-// doesn't have is listed first and labeled so, as a missing font is
-// (FontFamilyBox)
+// The list follows the themes folder. A vault's theme that can't be used, as
+// this computer doesn't have it or its file has a mistake in it, is listed
+// first and labeled so, as a missing font is (FontFamilyBox)
 class ThemePicker : public QWidget
 {
     Q_OBJECT
@@ -225,7 +225,7 @@ private:
             &ThemePicker::fillCustomThemes_);
     }
 
-    // Each item's data is the theme's name, which a missing one's label isn't
+    // Each item's data is the theme's name, which an unusable one's label isn't
     void fillCustomThemes_()
     {
         customThemes_->clear();
@@ -234,7 +234,7 @@ private:
 
         if (!names.contains(customTheme_)) {
             customThemes_->addItem(
-                tr("%1 (not installed)").arg(customTheme_),
+                tr("%1 (not available)").arg(customTheme_),
                 customTheme_);
         }
 

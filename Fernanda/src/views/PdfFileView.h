@@ -31,6 +31,8 @@
 #include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
+#include "core/app/ThemeColors.h"
+#include "core/app/Themes.h"
 #include "core/vault/ThemeChoice.h"
 #include "core/vault/VaultConfig.h"
 #include "models/PdfFileModel.h"
@@ -65,9 +67,12 @@ class PdfFileView : public AbstractFileView
     Q_OBJECT
 
 public:
-    explicit PdfFileView(PdfFileModel* fileModel)
+    // themes is App's, borrowed to know whether the vault's custom theme is
+    // one that can be used (applyConfig)
+    PdfFileView(PdfFileModel* fileModel, const Themes* themes)
         : AbstractFileView(fileModel)
         , model_(fileModel)
+        , themes_(themes)
     {
         setup_();
     }
@@ -97,10 +102,14 @@ public:
 
     // Which pages are recolored. Light ones are only in a custom theme's
     // colors, and only when the vault uses those. Dark ones match the editor,
-    // unless it has a custom theme whose colors the vault doesn't use
+    // unless it has a custom theme whose colors the vault doesn't use. A custom
+    // theme that can't be used is no theme: the editor follows the system then
+    // (Ui::ThemePalettes::inUse), and so do pages
     void applyConfig(const VaultConfig& config) override
     {
-        auto custom = config.editorTheme() == ThemeChoice::Custom;
+        auto custom =
+            config.editorTheme() == ThemeChoice::Custom &&
+            themes_->colors(ThemePart::Editor, config.customEditorTheme());
         auto uses_custom = config.pdfUsesThemeColors();
 
         pageView_->setRecoloring(
@@ -195,6 +204,7 @@ protected:
 
 private:
     PdfFileModel* model_ = nullptr;
+    const Themes* themes_ = nullptr;
     PdfPageView* pageView_ = nullptr;
     ZoomControl* zoomControl_ = nullptr;
 
