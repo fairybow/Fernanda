@@ -42,6 +42,7 @@
 #include "ui/UiConstants.h"
 #include "ui/widgets/ButtonWash.h"
 #include "ui/widgets/Glyph.h"
+#include "ui/widgets/Hairline.h"
 #include "ui/widgets/HoverSync.h"
 
 namespace Fernanda::Ui {
@@ -350,7 +351,7 @@ protected:
         // above it is: a divider line across the sidebar's whole width
         QPainter painter(this);
         auto y = height() - 0.5;
-        Style::drawHairline(
+        Hairline::draw(
             &painter,
             QLineF(0, y, width(), y),
             Style::divider(palette()));

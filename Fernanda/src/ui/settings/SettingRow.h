@@ -30,8 +30,8 @@
 
 #include <Coco/Debug.h>
 
-#include "ui/Style.h"
 #include "ui/UiConstants.h"
+#include "ui/widgets/Hairline.h"
 
 namespace Fernanda::Ui {
 
@@ -132,7 +132,7 @@ private:
 // The thin line above each row on a settings page (Obsidian's row border),
 // laid in by the page before every SettingRow, and, upright, the line between
 // the settings dialog's list and its pages. A widget one pixel thick that
-// draws a hairline down its middle (Style::drawHairline) in RULE_ROLE, so
+// draws a hairline down its middle (Hairline::draw) in RULE_ROLE, so
 // every rule is the same number of device pixels thick, wherever it lands.
 //
 // The line is a widget of its own rather than an edge a row draws, so a page
@@ -164,10 +164,7 @@ protected:
                 : QLineF(center.x(), area.top(), center.x(), area.bottom());
 
         QPainter painter(this);
-        Style::drawHairline(
-            &painter,
-            line,
-            palette().color(SETTING_ROW_RULE_ROLE));
+        Hairline::draw(&painter, line, palette().color(SETTING_ROW_RULE_ROLE));
     }
 
 private:

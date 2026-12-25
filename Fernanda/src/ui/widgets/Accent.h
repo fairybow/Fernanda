@@ -26,9 +26,10 @@
 // functions, tested without a window.
 //
 // Fernanda reads the accent from QPalette::Accent alone. The shades the system
-// offers beside its accent are never used: a shade comes from faded, hovered,
-// or pressed, whatever the accent is. QPalette::Highlight is the faded accent,
-// since Qt reads that role itself to draw selected text
+// offers beside its accent are never used: a shade comes from faded,
+// lineHighlight, hovered, or pressed, whatever the accent is.
+// QPalette::Highlight is the faded accent, since Qt reads that role itself to
+// draw selected text
 namespace Fernanda::Ui::Accent {
 
 namespace Internal {

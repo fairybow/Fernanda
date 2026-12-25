@@ -119,7 +119,7 @@ public:
     // takes the project vault's settings, and one open in the Common Vault's
     // own window takes the Common Vault's. A tab only ever moves within its
     // window family, all of one vault, so a view's source never changes. No-op
-    // on the base, like the zoom virtuals: a view with nothing to apply (PDF,
+    // on the base, like the zoom virtuals: a view with nothing to apply (an
     // image) inherits it and ignores the config
     virtual void applyConfig(const VaultConfig&) {}
 

@@ -639,7 +639,7 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
 - **Shapes in the style, colors in the palette.** The style decides shape, spacing, and which palette color goes where. A shade the palette has no role for (a hover, a selected row, a divider) is the palette's text color at a low alpha, a wash, so it lands right over any background, light or dark.
 - **Every number the style draws with is a knob** in `ui/UiConstants.h`, prefixed `STYLE_`. Layout values that belong to a widget sit with that widget's other constants.
 - **A widget that paints itself uses the style's drawing, not a copy of it:** `ui/widgets/ButtonWash.h` for a flat button's panel, `Style::buttonWash` or `Style::divider` for a shade, `Colors::blend` to mix one.
-- **Every one-pixel line is drawn by `Style::drawHairline`,** a whole number of device pixels thick. Drawn any other way, lines meant to match come out in two thicknesses at a fractional scale.
+- **Every one-pixel line is drawn by `Hairline::draw`** (`ui/widgets/Hairline.h`), a whole number of device pixels thick. Drawn any other way, lines meant to match come out in two thicknesses at a fractional scale.
 - **Every splitter the user can drag is a `Splitter`,** whose dividers light up. A lit one is painted thicker over the widgets beside it, never laid out thicker.
 - **A widget that moves under a still pointer has its hover brought up to date** (`ui/widgets/HoverSync.h`). Qt works out which widget is under the mouse only when the mouse moves. For the same reason, every scrollable item view calls `HoverSync::followScrollBars` where it's set up.
 

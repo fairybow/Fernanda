@@ -44,34 +44,18 @@
 
 namespace Fernanda::Ui {
 
-// The settings dialog's Appearance page, Obsidian's Appearance tab: the themes
-// and the accent colors, the fonts, and whether tabs show their header. The
-// column, and how a page talks to its Vault, are SettingsPage's.
+// The settings dialog's Appearance page, Obsidian's Appearance tab. The column,
+// and how a page talks to its Vault, are SettingsPage's.
 //
-// The Color section, first as in Obsidian, has a theme and an accent color for
-// the window and the same for the editor, where Obsidian has one of each, and
-// the folder of the user's own themes. The two parts are apart: neither takes
-// anything from the other.
-//
-// The Font section, in Obsidian's order where it has the setting: the text
-// font's family, then Markdown's and Fountain's (each a switch to use the text
-// font for that type too, and a family box that applies while it's off,
-// addOwnFont_), Bold and Italic, then the size. Bold, Italic, and the size
-// apply to every family. Obsidian has one font for everything it shows, and no
-// bold or italic for it; Fernanda keeps them because a plain-text file has no
-// styling to carry emphasis. Obsidian's size slider has a reset button beside
-// it; this one doesn't.
-//
-// The Interface section, after Font as in Obsidian, has Obsidian's "Show tab
-// title bar": the header over each pane's pages (TabHeader). Then, on Windows
-// and Linux, the menu bar, which Ctrl+M also shows and hides, so its switch
-// follows the vault's config (see SettingsPage). Obsidian has no such switch
-// (its menu bar comes with its window frame style), and macOS has none because
-// the system owns the menu bar there. Last, whether PDFs follow dark mode,
-// which Obsidian keeps in its PDF view's own options ("Adapt to theme"), and
-// whether they use a custom theme's colors, which Obsidian has no setting for.
-// The second isn't disabled by the first: with that off, a light theme's colors
-// are still used
+// - Color: a theme and an accent color for the window, the same for the editor,
+//   and the folder of the user's own themes. The window and the editor take
+//   nothing from each other
+// - Font: a family for text files, one each for Markdown and Fountain
+//   (addOwnFont_), then Bold, Italic, and the size, which apply to them all
+// - Interface: the tab header, the menu bar (not on macOS, where the system
+//   owns it), and how PDFs are colored. A custom theme's colors can be used
+//   with dark mode off, since a light theme's still show, so neither PDF switch
+//   disables the other
 class SettingsAppearancePage : public SettingsPage
 {
     Q_OBJECT

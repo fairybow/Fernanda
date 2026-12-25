@@ -31,8 +31,8 @@
 
 #include <Coco/Debug.h>
 
-#include "ui/Style.h"
 #include "ui/UiConstants.h"
+#include "ui/widgets/Hairline.h"
 
 namespace Fernanda::Ui {
 
@@ -41,11 +41,10 @@ namespace Internal {
 // Splitter's handle: the style's one-pixel divider, and, under the pointer or
 // dragged, a thicker line in the accent.
 //
-// Only the drawing is thicker. A handle this thin is already a few pixels wide
-// to the mouse, lying over the widgets beside it, and QSplitterHandle masks its
-// painting to the one pixel. Lit, the mask is opened to the thicker line.
-// Unlit, it's Qt's own: a wider one would lie over the text beside it, which
-// could then no longer be scrolled by moving pixels.
+// Only the drawing is thicker. The handle already lies a few pixels over the
+// widgets beside it, for the mouse, with its painting masked to the one pixel.
+// Lit, the mask is opened to the thicker line. Unlit, it's left as Qt sets it:
+// text under a wider one couldn't be scrolled by moving pixels.
 //
 // A handle that can't move, such as the one over a closed Drawer, doesn't light
 // up or change the pointer
@@ -118,7 +117,7 @@ protected:
                 : QLineF(area.left(), center.y(), area.right(), center.y());
 
         QPainter painter(this);
-        Style::drawHairline(
+        Hairline::draw(
             &painter,
             line,
             palette().color(SPLITTER_LIT_ROLE),

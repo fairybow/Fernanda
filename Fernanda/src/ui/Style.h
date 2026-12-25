@@ -15,8 +15,6 @@
 
 #pragma once
 
-#include <cmath>
-
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QBrush>
@@ -28,7 +26,6 @@
 #include <QLineF>
 #include <QMenu>
 #include <QObject>
-#include <QPaintDevice>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
@@ -52,6 +49,7 @@
 #include "ui/tabs/TabBar.h"
 #include "ui/widgets/Accent.h"
 #include "ui/widgets/Colors.h"
+#include "ui/widgets/Hairline.h"
 
 namespace Fernanda::Ui {
 
@@ -125,47 +123,6 @@ public:
     [[nodiscard]] static QColor divider(const QPalette& palette)
     {
         return wash_(palette, STYLE_DIVIDER_ALPHA);
-    }
-
-    // A one-pixel line, horizontal or vertical, centered on line and running
-    // its length. It's a whole number of device pixels thick: the scale
-    // rounded down, and at least one, as browsers draw a 1px border. A band
-    // one logical pixel thick is 1.25 device pixels at 125%, and Qt fills it
-    // as one row or two depending on where it lands, so lines meant to match
-    // come out in two thicknesses. A band a whole number of rows thick always
-    // covers that many. Public so every widget that draws a line draws it
-    // this way (SettingRule). width is for a line meant to be thicker than one
-    // pixel (Splitter), and is rounded down the same way
-    static void drawHairline(
-        QPainter* painter,
-        const QLineF& line,
-        const QColor& color,
-        int width = 1)
-    {
-        auto ratio = painter->device()->devicePixelRatio();
-        auto device_pixels = qMax(1.0, std::floor(ratio * width));
-        auto thickness = device_pixels / ratio;
-
-        QRectF band{};
-
-        if (qFuzzyIsNull(line.dy())) {
-            band = QRectF(
-                qMin(line.x1(), line.x2()),
-                line.y1() - thickness / 2,
-                qAbs(line.dx()),
-                thickness);
-        } else {
-            band = QRectF(
-                line.x1() - thickness / 2,
-                qMin(line.y1(), line.y2()),
-                thickness,
-                qAbs(line.dy()));
-        }
-
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, false);
-        painter->fillRect(band, color);
-        painter->restore();
     }
 
     // In a light palette, the window's color is lightened toward the page's, as
@@ -1239,7 +1196,7 @@ private:
         QRectF rect(item->rect);
         auto y = rect.center().y();
 
-        drawHairline(
+        Hairline::draw(
             painter,
             QLineF(
                 rect.left() + STYLE_MENU_ITEM_INSET,
@@ -1262,7 +1219,7 @@ private:
                 ? QLineF(center.x(), handle.top(), center.x(), handle.bottom())
                 : QLineF(handle.left(), center.y(), handle.right(), center.y());
 
-        drawHairline(painter, line, divider(option->palette));
+        Hairline::draw(painter, line, divider(option->palette));
     }
 
     // The menu's panel inside its window, which is see-through (polish): the
@@ -1368,7 +1325,7 @@ private:
         if (hasRightDivider_(tab, widget)) {
             auto x = rect.right() - 0.5;
             auto margin = STYLE_TAB_DIVIDER_MARGIN;
-            drawHairline(
+            Hairline::draw(
                 painter,
                 QLineF(x, rect.top() + margin, x, rect.bottom() - margin),
                 divider(palette));
