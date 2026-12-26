@@ -20,7 +20,6 @@
 #include <QBrush>
 #include <QButtonGroup>
 #include <QColor>
-#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLinearGradient>
 #include <QPaintEvent>
@@ -40,6 +39,7 @@
 #include "core/vault/ThemeChoice.h"
 #include "ui/UiConstants.h"
 #include "ui/settings/Swatch.h"
+#include "ui/widgets/ComboBox.h"
 
 namespace Fernanda::Ui {
 
@@ -193,7 +193,7 @@ private:
     QString customTheme_;
 
     QButtonGroup* swatches_ = new QButtonGroup(this);
-    QComboBox* customThemes_ = new QComboBox(this);
+    ComboBox* customThemes_ = new ComboBox(this);
 
     void setup_(ThemeChoice theme)
     {
@@ -209,7 +209,7 @@ private:
         // As wide whatever themes there are, so the circles of the two rows
         // stay in line
         customThemes_->setSizeAdjustPolicy(
-            QComboBox::AdjustToMinimumContentsLengthWithIcon);
+            ComboBox::AdjustToMinimumContentsLengthWithIcon);
         customThemes_->setMinimumContentsLength(THEME_BOX_MIN_CHARS);
         layout->addWidget(customThemes_);
         fillCustomThemes_();
@@ -228,7 +228,7 @@ private:
                 }
             });
 
-        connect(customThemes_, &QComboBox::activated, this, [this](int index) {
+        connect(customThemes_, &ComboBox::activated, this, [this](int index) {
             customTheme_ = customThemes_->itemData(index).toString();
             emit customThemeChosen(customTheme_);
         });

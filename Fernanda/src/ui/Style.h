@@ -309,6 +309,14 @@ public:
             return STYLE_MENU_H_PADDING;
         case PM_MenuVMargin:
             return STYLE_MENU_V_PADDING;
+        case PM_MenuScrollerHeight:
+            // The arrows Qt puts at the ends of a drop-down list too long to
+            // show whole, which scroll it when hovered. The list has a scroll
+            // bar instead (ComboBox)
+            if (widget && isComboPopup_(widget->parentWidget())) {
+                return 0;
+            }
+            break;
         case PM_ScrollBarExtent:
             return STYLE_SCROLL_BAR_EXTENT;
         case PM_ScrollBarSliderMin:

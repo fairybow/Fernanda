@@ -17,7 +17,6 @@
 
 #include <QAbstractButton>
 #include <QAction>
-#include <QComboBox>
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -35,6 +34,7 @@
 #include "core/vault/Vault.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
+#include "ui/widgets/ComboBox.h"
 #include "ui/widgets/ToggleSwitch.h"
 
 namespace Fernanda::Ui {
@@ -82,7 +82,7 @@ private:
     SettingRow* versionRow_ = nullptr;
     QPushButton* openRelease_ = nullptr;
     ToggleSwitch* automatic_ = nullptr;
-    QComboBox* language_ = nullptr;
+    ComboBox* language_ = nullptr;
     QPushButton* relaunch_ = nullptr;
 
     void setup_()
@@ -186,8 +186,8 @@ private:
         relaunch_ = new QPushButton(tr("Relaunch"), control);
         control_layout->addWidget(relaunch_);
 
-        language_ = new QComboBox(control);
-        language_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        language_ = new ComboBox(control);
+        language_->setSizeAdjustPolicy(ComboBox::AdjustToContents);
         control_layout->addWidget(language_);
 
         language_->addItem(tr("System default"), QString{});
@@ -198,7 +198,7 @@ private:
 
         showLanguage_();
 
-        connect(language_, &QComboBox::activated, this, [this](int index) {
+        connect(language_, &ComboBox::activated, this, [this](int index) {
             translations_->setSetting(language_->itemData(index).toString());
         });
 

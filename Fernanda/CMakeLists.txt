@@ -368,6 +368,7 @@ set(APP_HEADERS
     src/ui/widgets/Accent.h
     src/ui/widgets/ButtonWash.h
     src/ui/widgets/Colors.h
+    src/ui/widgets/ComboBox.h
     src/ui/widgets/DisplaySlider.h
     src/ui/widgets/Glyph.h
     src/ui/widgets/GlyphButton.h

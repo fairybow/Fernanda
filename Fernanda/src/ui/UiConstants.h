@@ -666,6 +666,9 @@ inline constexpr qreal STYLE_CHECKBOX_DISABLED_OPACITY = 0.4;
 inline constexpr int STYLE_COMBO_ARROW_INSET = 2;
 inline constexpr int STYLE_COMBO_POPUP_OVERHANG = 9;
 
+// The most rows a drop-down list shows before it scrolls (ComboBox)
+inline constexpr int COMBO_POPUP_MAX_ROWS = 12;
+
 // Menus (Style). The panel is rounded to MENU_RADIUS inside a margin of
 // MENU_SHADOW pixels that holds its shadow, each step of which is up to
 // MENU_SHADOW_ALPHA black. Items sit MENU_H_PADDING from the panel's sides
