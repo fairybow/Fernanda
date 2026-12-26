@@ -480,6 +480,7 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 
 - The current tab is the color of the page below it
 - Menus are rounded, with a soft shadow, and so are the drop-down lists of choices in Settings
+- A drop-down list opens with the current choice under the pointer. A long one, such as the fonts, shows 12 rows at a time and scrolls. Near an edge of the screen it moves over to stay in view, and on a small screen it shows fewer rows
 - The current line highlight is the editor's accent, faint, or a custom theme's own color for it (see [Theme colors](#theme-colors))
 - The line between two panels that can be resized (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent under the pointer and while it's dragged. Nothing moves to make room for it. A line that can't move, such as the one over a closed Common Vault, stays as it is
 - Accents and selected text look the same whether or not their window is the one in front

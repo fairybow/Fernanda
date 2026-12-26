@@ -183,7 +183,8 @@ A tab's content is a page, and a page is a plain `QWidget`. `TabPaneLeaf` and `T
 
 - **The editor's parts get its events first.** `SelectionHandles` and `TypingHelpers` are plain classes the editor owns, not widgets or event filters. The editor offers them each mouse event or key press before handling it, and one they take goes no further.
 - **The editor alone sets its pointer** (`TextEditor::updatePointer_`). Its parts only report what they want. The hand over a link is the application's override pointer, since Qt can lose track of which widget the mouse is in when a click replaces the view under it.
-- **What marks the text is painted, not formatted:** Markdown's panels, search matches, spelling underlines, selection handles. Each is drawn for the visible lines at every paint, so nothing is added to the document, which would count as an edit.
+- **What marks the text is painted, not formatted:** Markdown's panels, the current line highlight, search matches, spelling underlines, selection handles. Each is drawn for the visible lines at every paint, so nothing is added to the document, which would count as an edit.
+- **Painting that needs a paragraph's rows measures the paragraph first** (`blockBoundingRect`). Qt lays a paragraph out only when something measures it, and until then it has no rows. Anything drawn before the text can come before that, as in a window's first paint.
 - **A typing helper's change is one edit block,** as Replace All is. The document reports a block as one change, so it reaches the buffer as one edit and is undone in one step.
 
 ### Tab history
@@ -641,6 +642,7 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
 - **Every number the style draws with is a knob** in `ui/UiConstants.h`, prefixed `STYLE_`. Layout values that belong to a widget sit with that widget's other constants.
 - **A widget that paints itself uses the style's drawing, not a copy of it:** `ui/widgets/ButtonWash.h` for a flat button's panel, `Style::buttonWash` or `Style::divider` for a shade, `Colors::blend` to mix one.
 - **Every one-pixel line is drawn by `Hairline::draw`** (`ui/widgets/Hairline.h`), a whole number of device pixels thick. Drawn any other way, lines meant to match come out in two thicknesses at a fractional scale.
+- **Every drop-down list is a `ComboBox`** (`ui/widgets/ComboBox.h`), which limits how long its list is and places it. `Style` alone can't: Qt scrolls the list after the style's last say in where it goes.
 - **Every splitter the user can drag is a `Splitter`,** whose dividers light up. A lit one is painted thicker over the widgets beside it, never laid out thicker.
 - **A widget that moves under a still pointer has its hover brought up to date** (`ui/widgets/HoverSync.h`). Qt works out which widget is under the mouse only when the mouse moves. For the same reason, every scrollable item view calls `HoverSync::followScrollBars` where it's set up.
 
@@ -735,6 +737,7 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **Character backgrounds behind Markdown code.** Built, then replaced by painted panels. A character's background can neither round its corners nor fill a code block's width.
 - **The link hand as the viewport's own pointer.** Built, then replaced by the override pointer (see "The text editor"). On Windows a hand stayed on screen after a link replaced the view.
 - **Search highlights as the editor's extra selections.** Qt checks every one against every paragraph and line it paints, and a single letter matches hundreds of times on a screen of prose.
+- **The current line highlight as an extra selection.** Built, then replaced by a painted band. Qt paints one that runs past the text in two pieces, which left a hairline gap between them on some lines. It also took away any background the text had of its own.
 - **`QTextDocument::find` for search.** It took a hundred times as long as searching each line's text directly, and the search runs on every keystroke.
 - **Selection handles painted on an overlay widget** (Hearth's way). The overlay had to be realigned with the editor on every update.
 - **An event filter for the typing helpers** (Hearth's `KeyFilters`). The editor already overrides its key handling, so offering the key there first is one call.
