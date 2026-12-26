@@ -29,6 +29,7 @@
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
+#include <QSignalBlocker>
 #include <QString>
 #include <QWidget>
 
@@ -167,7 +168,22 @@ public:
 
     ~ThemePicker() override { TRACER; }
 
+    // Show a choice made elsewhere, emitting nothing. customTheme is as in the
+    // constructor
+    void setTheme(ThemeChoice theme, const QString& customTheme)
+    {
+        if (customTheme != customTheme_) {
+            customTheme_ = customTheme;
+            fillCustomThemes_();
+        }
+
+        QSignalBlocker blocker(swatches_);
+        swatches_->button(static_cast<int>(theme))->setChecked(true);
+        customThemes_->setEnabled(theme == ThemeChoice::Custom);
+    }
+
 signals:
+    // Chosen here, by the user
     void themeChosen(ThemeChoice theme);
     void customThemeChosen(const QString& name);
 
@@ -195,11 +211,10 @@ private:
         customThemes_->setSizeAdjustPolicy(
             QComboBox::AdjustToMinimumContentsLengthWithIcon);
         customThemes_->setMinimumContentsLength(THEME_BOX_MIN_CHARS);
-        customThemes_->setEnabled(theme == ThemeChoice::Custom);
         layout->addWidget(customThemes_);
         fillCustomThemes_();
 
-        swatches_->button(static_cast<int>(theme))->setChecked(true);
+        setTheme(theme, customTheme_);
 
         connect(
             swatches_,

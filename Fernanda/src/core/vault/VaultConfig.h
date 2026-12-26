@@ -48,11 +48,11 @@
 // nothing and returns false, so the Vault announces and saves only real
 // changes.
 //
-// Two files: appearance.json holds the themes, the accent colors, the text,
-// Markdown, and Fountain fonts, whether tabs show their header, as Obsidian's
-// does, whether the window shows its menu bar, and whether PDFs follow dark
-// mode; settings.json (Obsidian's app.json) holds the rest. load and save
-// handle both.
+// Two files: appearance.json holds the themes, whether the two are matched, the
+// accent colors, the text, Markdown, and Fountain fonts, whether tabs show
+// their header, as Obsidian's does, whether the window shows its menu bar, and
+// whether PDFs follow dark mode; settings.json (Obsidian's app.json) holds the
+// rest. load and save handle both.
 //
 // Each status bar item (WordCounter, CursorPosition) has a switch, and one for
 // each part it shows; parts keep their values while the item is off. The focus
@@ -77,6 +77,11 @@ public:
     // The custom theme each has until one is picked, so choosing Custom shows
     // one at once. One of the shipped ones (resources/themes/)
     static constexpr auto DEFAULT_CUSTOM_THEME = "Cuttlefish";
+
+    // Whether choosing a theme for the window or the editor chooses it for the
+    // other too (Ui::SettingsAppearancePage). On, as Obsidian has one theme for
+    // both
+    static constexpr bool DEFAULT_MATCH_THEMES = true;
 
     // The accent colors have no constant: none chosen means the theme's, or
     // the system's, which only the palettes know (Ui::ThemePalettes).
@@ -289,6 +294,11 @@ public:
     {
         return customEditorTheme_.value_or(
             QString::fromLatin1(DEFAULT_CUSTOM_THEME));
+    }
+
+    [[nodiscard]] bool matchThemes() const
+    {
+        return matchThemes_.value_or(DEFAULT_MATCH_THEMES);
     }
 
     // The accent colors chosen for the window and the editor as "#rrggbb", or
@@ -573,6 +583,12 @@ public:
     [[nodiscard]] bool setEditorTheme(ThemeChoice theme)
     {
         return setTheme_(editorTheme_, editorTheme(), theme);
+    }
+
+    // Changes neither theme
+    [[nodiscard]] bool setMatchThemes(bool match)
+    {
+        return setBool_(matchThemes_, matchThemes(), match);
     }
 
     [[nodiscard]] bool setCustomWindowTheme(const QString& name)
@@ -946,6 +962,7 @@ public:
             appearance,
             CUSTOM_EDITOR_THEME_KEY_,
             customEditorTheme_);
+        readBool_(appearance, MATCH_THEMES_KEY_, matchThemes_);
 
         readAccent_(appearance, WINDOW_ACCENT_KEY_, windowAccent_);
         readAccent_(appearance, EDITOR_ACCENT_KEY_, editorAccent_);
@@ -1123,6 +1140,8 @@ public:
             appearance[CUSTOM_EDITOR_THEME_KEY_] = *customEditorTheme_;
         }
 
+        writeBool_(appearance, MATCH_THEMES_KEY_, matchThemes_);
+
         if (!windowAccent_.isEmpty()) {
             appearance[WINDOW_ACCENT_KEY_] = windowAccent_;
         }
@@ -1262,6 +1281,7 @@ private:
         u"customWindowTheme"_s;
     static inline const QString CUSTOM_EDITOR_THEME_KEY_ =
         u"customEditorTheme"_s;
+    static inline const QString MATCH_THEMES_KEY_ = u"matchThemes"_s;
     static inline const QString WINDOW_ACCENT_KEY_ = u"windowAccent"_s;
     static inline const QString EDITOR_ACCENT_KEY_ = u"editorAccent"_s;
     static inline const QString TEXT_FONT_FAMILY_KEY_ = u"textFontFamily"_s;
@@ -1342,6 +1362,7 @@ private:
     std::optional<ThemeChoice> editorTheme_{};
     std::optional<QString> customWindowTheme_{};
     std::optional<QString> customEditorTheme_{};
+    std::optional<bool> matchThemes_{};
     QString windowAccent_{};
     QString editorAccent_{};
     QString textFontFamily_{};
