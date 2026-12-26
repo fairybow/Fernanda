@@ -5,6 +5,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Switch in settings to match themes when available. Switching either would try and find the same-named theme in the other and switch that also.
+- [ ] Accept gradients for window color
 - [ ] The current line highlight can have a hairline gap where the line's text ends, at any display scale over 100%, depending on the line. Qt seems to paint the band in two pieces, behind the text and after it, that don't always meet. Painting it as one rectangle before the text, as `paintMarkdownPanels_` does, would close it
 - [x] Accent color, defaulting to the system's, on switches, important buttons, and pins. Built as one for the window and one for the editor (see "Themes and accent colors" in [Features.md](Features.md))
 - [x] Ability to set window and editor to system, dark, light, or custom, separately. **Settings → Appearance**
