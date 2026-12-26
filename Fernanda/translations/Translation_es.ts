@@ -1017,11 +1017,11 @@
     </message>
     <message>
         <source>Match themes</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Igualar temas</translation>
     </message>
     <message>
         <source>Choosing a theme for the window or editor chooses for both, if the other has one by that name.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Al elegir un tema para la ventana o el editor, se elige para ambos si la otra parte tiene uno con ese nombre.</translation>
     </message>
     <message>
         <source>Window theme</source>
