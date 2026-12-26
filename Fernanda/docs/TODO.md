@@ -5,6 +5,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Corkboards: how would that work? Perhaps a corkboard file that's placed within a folder and then acts on that folder. So, a user has a folder for their chapters and they can add a corkboard to that folder and open it to add notes to files and rearrange? Is that good enough?
+- [ ] Exporting a draft: would involve some sort of ongoing checked list that includes and orders files for the export
 - [x] Switch in settings to match themes when available. Switching either would try and find the same-named theme in the other and switch that also. **Match themes**, on by default
 - [ ] Accept gradients for window color
 - [ ] Make excessively long drop downs smaller and scrollable, and begin them (where cursor is) at selected value
