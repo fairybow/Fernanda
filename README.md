@@ -116,7 +116,8 @@ A theme is a `.json` file of colors, named for the theme. To make one called Mos
 {
     "window": {
         "background": "#20281f",
-        "text": "#d8e0cc"
+        "text": "#d8e0cc",
+        "accent": "#a3c585"
     },
     "editor": {
         "background": "#2a3428",
