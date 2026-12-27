@@ -286,6 +286,21 @@ code {
         width: auto;
     }
 
+/* As wide as the asterisk, so the badge stays centered */
+.microsoft-store::before {
+    content: "";
+    width: 1.5rem;
+}
+
+.microsoft-store-asterisk {
+    width: 1.5rem;
+    font-family: var(--sans);
+    font-size: 2.5rem;
+    line-height: 1;
+    text-align: left;
+    color: var(--heading);
+}
+
 /* Screenshot */
 
 .screenshot {
