@@ -644,7 +644,8 @@ inline constexpr int STYLE_LIST_INDICATOR_INSET = 1;
 // is inset COMBO_ARROW_INSET within its sub-rect. Its drop-down list, drawn as
 // a menu, has its window COMBO_POPUP_OVERHANG wider than the box on each side:
 // the menu's shadow margin, plus enough that the rows' text starts where the
-// box's does
+// box's does. The rows are COMBO_ROW_V_PADDING taller above and below their
+// text and keep it COMBO_ROW_TEXT_MARGIN (plus one) from their sides
 inline constexpr int STYLE_FIELD_H_PADDING = 6;
 inline constexpr int STYLE_FIELD_V_PADDING = 2;
 
@@ -665,9 +666,12 @@ inline constexpr qreal STYLE_CHECKBOX_MARK_WIDTH = 1.5;
 inline constexpr qreal STYLE_CHECKBOX_DISABLED_OPACITY = 0.4;
 inline constexpr int STYLE_COMBO_ARROW_INSET = 2;
 inline constexpr int STYLE_COMBO_POPUP_OVERHANG = 9;
+inline constexpr int STYLE_COMBO_ROW_V_PADDING = 6;
+inline constexpr int STYLE_COMBO_ROW_TEXT_MARGIN = 7;
 
-// The most rows a drop-down list shows before it scrolls (ComboBox)
-inline constexpr int COMBO_POPUP_MAX_ROWS = 12;
+// The most rows a drop-down list shows before it scrolls, for those that can
+// be long (QComboBox::setMaxVisibleItems)
+inline constexpr int COMBO_MAX_VISIBLE_ITEMS = 12;
 
 // Menus (Style). The panel is rounded to MENU_RADIUS inside a margin of
 // MENU_SHADOW pixels that holds its shadow, each step of which is up to

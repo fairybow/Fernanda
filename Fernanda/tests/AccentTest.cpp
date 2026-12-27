@@ -27,6 +27,7 @@
 #include <QObject>
 #include <QPalette>
 #include <QPixmap>
+#include <QPoint>
 #include <QPushButton>
 #include <QString>
 #include <QTest>
@@ -71,8 +72,9 @@ private slots:
     // As App does, before any widget is made
     void initTestCase() { qApp->setStyle(new Style); }
 
-    // As painted, since its rows don't take their colors straight from its
-    // palette. Opened, recolored while it's open, then closed and opened again
+    // As painted, in the list's whole window, since its rows are drawn over a
+    // panel that the window paints. Opened, recolored while it's open, then
+    // closed and opened again
     void aDropDownListIsPaintedInItsWindowsColors()
     {
         QWidget window{};
@@ -91,9 +93,11 @@ private slots:
         auto painted = [&] {
             auto* list = combo->view();
             auto row = list->visualRect(list->model()->index(1, 0));
-            return list->viewport()->grab().toImage().pixelColor(
-                list->viewport()->width() - 2,
-                row.top() + 1);
+            auto end = QPoint(list->viewport()->width() - 2, row.top() + 1);
+            auto image = list->window()->grab().toImage();
+            return image.pixelColor(
+                list->viewport()->mapTo(list->window(), end) *
+                image.devicePixelRatio());
         };
 
         QColor dark(18, 1, 1);

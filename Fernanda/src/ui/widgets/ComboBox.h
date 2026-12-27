@@ -18,8 +18,10 @@
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
 #include <QComboBox>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QMargins>
+#include <QObject>
 #include <QRect>
 #include <QScreen>
 #include <QStyle>
@@ -59,10 +61,26 @@ public:
         // that Style leaves out
         view()->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         view()->window()->setMaximumHeight(maxPopupHeight_());
+        view()->window()->installEventFilter(this);
 
         QComboBox::showPopup();
+
+        // Qt scrolls the list again once it's shown
         scrollToSelected_();
-        placePopup_();
+    }
+
+protected:
+    // The list is put in place on its window's Show event, which Qt sends
+    // after sizing the window but before the system shows it. Moved any later,
+    // it could be seen to jump
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show && watched == view()->window()) {
+            scrollToSelected_();
+            placePopup_();
+        }
+
+        return QComboBox::eventFilter(watched, event);
     }
 
 private:
@@ -94,8 +112,9 @@ private:
             QAbstractItemView::PositionAtTop);
     }
 
-    // Put the selected row over the box. Qt places the list before scrolling
-    // it, so where the row is can only be asked once it's shown
+    // Put the selected row over the box, once the list is scrolled to it. The
+    // row is measured within the list's window: until that is shown, asking
+    // for a place on the screen can answer from where it last opened
     void placePopup_()
     {
         auto row = view()->visualRect(view()->currentIndex());
@@ -105,9 +124,9 @@ private:
         }
 
         auto* popup = view()->window();
-        auto row_y = view()->viewport()->mapToGlobal(row.center()).y();
+        auto row_y = view()->viewport()->mapTo(popup, row.center()).y();
         auto box_y = mapToGlobal(rect().center()).y();
-        auto top = popup->y() + box_y - row_y;
+        auto top = box_y - row_y;
 
         // The screen Qt fitted the list to, which is the box's. The window's
         // own can be another, when it lies across two

@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <QComboBox>
 #include <QFontDatabase>
 #include <QSet>
 #include <QString>
@@ -27,7 +28,6 @@
 #include "core/app/BundledFonts.h"
 #include "core/vault/VaultConfig.h"
 #include "ui/UiConstants.h"
-#include "ui/widgets/ComboBox.h"
 
 namespace Fernanda::Ui {
 
@@ -61,13 +61,13 @@ namespace Fernanda::Ui {
 // entry's does). The owner reads family() — never currentText() — on
 // currentIndexChanged. Items are drawn in the UI font; a preview of each
 // family in its own face is a possible later addition
-class FontFamilyBox : public ComboBox
+class FontFamilyBox : public QComboBox
 {
     Q_OBJECT
 
 public:
     FontFamilyBox(const QString& currentFamily, QWidget* parent)
-        : ComboBox(parent)
+        : QComboBox(parent)
     {
         setup_(currentFamily);
     }
@@ -146,8 +146,12 @@ private:
 
         // Sized to a fixed number of characters rather than the longest family
         // installed, which can be very long and would push the row wide
-        setSizeAdjustPolicy(ComboBox::AdjustToMinimumContentsLengthWithIcon);
+        setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         setMinimumContentsLength(FONT_FAMILY_BOX_MIN_CHARS);
+
+        // Qt counts the separators as items
+        auto separators = known ? 2 : 3;
+        setMaxVisibleItems(COMBO_MAX_VISIBLE_ITEMS + separators);
     }
 
     void addFamily_(const QString& family) { addItem(family, family); }

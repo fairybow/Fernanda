@@ -16,6 +16,7 @@
 #pragma once
 
 #include <QAbstractButton>
+#include <QComboBox>
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QLocale>
@@ -30,9 +31,9 @@
 #include "core/spell/SpellCheckers.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
+#include "ui/UiConstants.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
-#include "ui/widgets/ComboBox.h"
 #include "ui/widgets/DisplaySlider.h"
 #include "ui/widgets/ToggleSwitch.h"
 
@@ -80,7 +81,7 @@ protected:
 
 private:
     SpellCheckers* spellCheckers_ = nullptr;
-    ComboBox* language_ = nullptr;
+    QComboBox* language_ = nullptr;
 
     void setup_()
     {
@@ -220,8 +221,8 @@ private:
 
         // activated is the user's choice only, so selecting the vault's
         // extension here sets nothing
-        auto* new_file_type = new ComboBox(content());
-        new_file_type->setSizeAdjustPolicy(ComboBox::AdjustToContents);
+        auto* new_file_type = new QComboBox(content());
+        new_file_type->setSizeAdjustPolicy(QComboBox::AdjustToContents);
         new_file_type->addItem(tr("Plain text (.txt)"), u".txt"_s);
         new_file_type->addItem(tr("Markdown (.md)"), u".md"_s);
         new_file_type->setCurrentIndex(
@@ -229,7 +230,7 @@ private:
 
         connect(
             new_file_type,
-            &ComboBox::activated,
+            &QComboBox::activated,
             new_file_type,
             [this, new_file_type](int index) {
                 vault()->setConfig(
@@ -348,14 +349,15 @@ private:
         auto* control_layout = new QHBoxLayout(control);
         control_layout->setContentsMargins(0, 0, 0, 0);
 
-        language_ = new ComboBox(control);
-        language_->setSizeAdjustPolicy(ComboBox::AdjustToContents);
+        language_ = new QComboBox(control);
+        language_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        language_->setMaxVisibleItems(COMBO_MAX_VISIBLE_ITEMS);
         control_layout->addWidget(language_);
 
         auto* open_folder = new QPushButton(tr("Open folder"), control);
         control_layout->addWidget(open_folder);
 
-        connect(language_, &ComboBox::activated, this, [this](int index) {
+        connect(language_, &QComboBox::activated, this, [this](int index) {
             vault()->setConfig(
                 &VaultConfig::setSpellcheckLanguage,
                 language_->itemData(index).toString());

@@ -15,6 +15,8 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QObject>
 #include <QRect>
 #include <QScreen>
@@ -22,6 +24,7 @@
 #include <QString>
 #include <QTest>
 #include <QWidget>
+#include <QWindow>
 
 #include "ui/Style.h"
 #include "ui/UiConstants.h"
@@ -97,6 +100,38 @@ private:
         }
     };
 
+    // Counts a list's moves and resizes once it's on the screen, each of which
+    // the user could see
+    class JumpCounter_ : public QObject
+    {
+    public:
+        explicit JumpCounter_(QWidget* popup)
+            : popup_(popup)
+        {
+            popup->installEventFilter(this);
+        }
+
+        int jumps() const { return jumps_; }
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            auto* window = popup_->windowHandle();
+
+            if (window && window->isVisible() &&
+                (event->type() == QEvent::Move ||
+                 event->type() == QEvent::Resize)) {
+                ++jumps_;
+            }
+
+            return QObject::eventFilter(watched, event);
+        }
+
+    private:
+        QWidget* popup_;
+        int jumps_ = 0;
+    };
+
 private slots:
     void initTestCase() { QApplication::setStyle(new Style); }
 
@@ -129,6 +164,23 @@ private slots:
 
             for (auto index : { 0, 1, count / 2, count - 1 }) {
                 fixture.openAt(index);
+                QCOMPARE(fixture.rowOffset(), 0);
+                fixture.box->hidePopup();
+            }
+        }
+    }
+
+    // The first time it opens and after, wherever it was before
+    void theListIsInPlaceBeforeItsShown()
+    {
+        for (auto count : { 3, 100 }) {
+            Fixture_ fixture(count);
+            JumpCounter_ counter(fixture.box->view()->window());
+
+            for (auto index : { count / 2, count - 1, 0, 1 }) {
+                fixture.openAt(index);
+                QCoreApplication::processEvents();
+                QCOMPARE(counter.jumps(), 0);
                 QCOMPARE(fixture.rowOffset(), 0);
                 fixture.box->hidePopup();
             }
