@@ -60,7 +60,7 @@ Fernanda is early in development, and more features are planned. I expect to kee
 - **Git, built in,** for a vault in a Git repository: see what's changed, with each changed word marked, then commit, discard, switch and make branches, and sync with the remote, as GitHub Desktop does. It uses the Git on your computer, and reaches the remote only when you click
 - **A focus timer** for writing in focus periods, with a short break after each and a longer one after several
 - **Writing history** for each vault: words written, net words, and time spent writing, today and over the vault's life, added up from every computer the vault is synced to
-- **Themes for the window and the editor, chosen separately** for each vault: your system's light or dark mode, either one always, or a custom theme. Several come with Fernanda, and you can [make your own](#making-a-theme). Each part has an accent color too
+- **Themes for the window and the editor,** matched or mixed, for each vault: your system's light or dark mode, either one always, or a custom theme. Several come with Fernanda, and you can [make your own](#making-a-theme). Each part has an accent color too
 - **PDFs and images** open read-only beside your text. PDFs are recolored to match a dark editor theme, or, if you like, to take on a custom theme's colors
 - **Typing helpers** that pair brackets and quotes, and let you step past a closing one with a second space
 - **A word counter**, bundled fonts for prose, and settings kept per vault
@@ -77,7 +77,7 @@ Fernanda works the way Obsidian does wherever it can, so vaults, tabs, splits, G
 - **`.txt` is a first-class file type,** and the default for new files. Obsidian doesn't open `.txt` at all
 - **A Common Vault shared by every project,** for templates, notes, and research you want in reach whatever you're working on. Every window shows it in a drawer under its own files, and a Common Vault file open in two windows stays in sync as you type. Obsidian vaults can't share files, short of the symlinks its help advises against
 - **Your files come back exactly as they went in.** Line endings are kept as they were (Obsidian rewrites them to LF), along with byte order marks, no-break spaces, and other special characters
-- **A save that fails stops the window from closing,** so nothing is lost silently. Obsidian shows a notice and closes
+- **A failed save doesn't lose your work.** Fernanda asks before closing the window, and can keep a copy of what wasn't saved. Obsidian shows a notice and closes
 - **Bold and italic for the text font,** since a plain-text file has no emphasis of its own, and **a margin setting** in place of "Readable line length," with a switch to turn wrapping off
 - **Markdown's marks stay in view,** faded, as in Obsidian's Source mode, and styling can be switched off. Converting a file between plain text and Markdown is built in
 - **Fountain screenplays are styled** as you write, with a font of their own. Obsidian needs a community plugin to open them

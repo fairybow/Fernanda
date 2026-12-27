@@ -1,6 +1,6 @@
 # Features
 
-Current version: 0.32.0-beta.0
+Current version: 0.33.0-beta.0
 
 What Fernanda does today. For what is planned, undecided, or deliberately left out, see [Future.md](Future.md). For how it is built, see [Architecture.md](Architecture.md).
 
@@ -145,6 +145,7 @@ Text files are read as UTF-8. A text file that isn't valid UTF-8 (an old Windows
 ### File tree
 
 - Folders first, then names in natural order (`Chapter 2` before `Chapter 10`)
+- To keep files in an order of your own, such as the parts of a draft, start their names with numbers: `00 - Prologue`, `01 - Chapter 1`, `02 - Chapter 2`
 - File names are shown without their extension. Every type but the one the vault makes new files as shows its extension at the right edge of the row (`MD`, `PDF`, `FOUNTAIN`): `.txt` goes unlabeled, or `.md` once new files are Markdown. A Common Vault tree follows the window it's in
 - Expanded folders are remembered per vault
 - Double-click a file to open it

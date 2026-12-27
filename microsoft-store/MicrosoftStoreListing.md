@@ -44,18 +44,14 @@ The pictures were taken on Linux. On Windows, Fernanda looks much the same, with
 
 Update per release. Summarize CHANGELOG entry. Up to 1,500 characters.
 
-Last uploaded version: 0.32.0-beta.0
+Last uploaded version: 0.33.0-beta.0
 
 ```
-New: Themes. The window and the editor each have one, chosen for each vault: follow your system, stay light, stay dark, or pick a custom theme.
+New: Match themes. Choose a theme for the window or the editor, and the other changes with it. To mix them freely, turn it off in Settings > Appearance.
 
-New: Ten custom themes, from ink on paper (Cuttlefish) and its dark counterpart (Kraken) to an early handheld game's screen (Pocket) and an alarm clock's display (Snooze).
+New: Two more custom themes. Hearth is cream and orange on dark brown, and Oxblood is cream and rose on dark red.
 
-New: Make your own theme. It's a short file of colors, saved in the folder that Settings > Appearance > Show folder opens. Edit it while Fernanda is open, and the new colors show each time you save.
-
-New: Accent colors for the window and the editor. Each follows its theme until you choose one.
-
-PDFs now go dark with the editor's theme, and can take on a custom theme's colors. Web addresses are no longer spellchecked in any file. The pin, close, and new tab buttons are larger.
+Long lists in Settings, such as the fonts, now scroll instead of filling the screen. The current line highlight no longer has a thin gap where the text ends.
 
 Full details: github.com/fairybow/Fernanda/releases
 ```
@@ -78,7 +74,7 @@ Git built in: see what changed, commit, branch, and sync, using the Git on your 
 A focus timer for writing in focus periods, with short and long breaks
 Writing history for each vault: words written, net words, and time spent writing, from every computer you write on
 PDFs and images open beside your text, with PDFs recolored to match a dark theme
-Themes and accent colors for the window and the editor, chosen separately, with a range of custom themes and a simple way to make your own
+Themes and accent colors for the window and the editor, matched or mixed, with a range of custom themes and a simple way to make your own
 A word counter, fonts chosen for prose, brackets and quotes that pair as you type, and settings kept per vault
 In English, with a Spanish translation in progress
 Zipped snapshots of each vault every 15 minutes, and backups whenever you ask
