@@ -7,7 +7,7 @@ They run on Linux only. Claude made them, and can run them again: ask for new sc
 | File | What it does |
 | --- | --- |
 | `MakeVaults.py` | Makes the sample vaults: *Candide* in plain text, with a revision under way in Git, and again in Markdown |
-| `Capture.py` | Opens Fernanda in each layout and each theme pictured, and captures the window |
+| `Capture.py` | Opens Fernanda in each layout and each theme pictured, and captures the window. Makes the rainbow's themes first |
 | `Compose.py` | Rounds the corners, cuts the diagonal bands, adds shadows and the gradient, and writes the files into the repository |
 | `ThemesChapter.md` | The chapter in the theme pictures, with some of everything Markdown styles |
 | `FreytagsPyramid.pdf` | The PDF beside the draft in the split picture, made for it |
@@ -45,7 +45,8 @@ With nothing changed in Fernanda, the pictures come out the same to the byte, so
 
 ## Changing them
 
-- **To picture another custom theme,** add it to `THEMES` in `Capture.py`, and in `BANDS`, `BAND_STARTS`, and `GALLERY` in `Compose.py`
+- **To put another of Fernanda's themes in the gallery,** add it to `THEMES` in `Capture.py` and `GALLERY` in `Compose.py`
+- **The bands' colors** are in `RAINBOW` in `Capture.py`. They're themes made for the picture, not ones that come with Fernanda. To add or remove one, change `BANDS` and `BAND_STARTS` in `Compose.py` too
 - **A new scene** goes in `capture_scenes` in `Capture.py`, and in `make_pictures` in `Compose.py`, which puts it in both folders. The Store takes ten pictures at most, and there are ten, so a new one replaces another
 - **Every picture is taken at twice its size,** so sizes and places are in real pixels: a window 1240 wide on screen is 2480 here
 - **Text runs unbroken from band to band** only while each capture has the same size, the same text, and the same scroll position

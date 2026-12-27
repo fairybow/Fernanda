@@ -45,7 +45,21 @@ OUT_OF_THE_WAY = (3750, 2350)
 # Windows' default accent, since the system's isn't there to follow
 ACCENT = "#0078d4"
 
-# A capture's name, and the window and editor themes it shows
+# The bands' themes, from red to violet, made for the picture. They don't come
+# with Fernanda. For each: the window's background, the editor's, its line
+# highlight, and the text and accent both share
+RAINBOW = {
+    "red": ("#b3202e", "#cb2f3c", "#d8505a", "#fff4ea", "#ffd9a0"),
+    "orange": ("#e06a1f", "#f2812f", "#f79a54", "#2e1204", "#6b1a06"),
+    "yellow": ("#eeb422", "#f9ca45", "#fcd970", "#2f2203", "#7a3e00"),
+    "green": ("#46a355", "#5dbb69", "#7dca86", "#07240f", "#0b4a24"),
+    "teal": ("#15989c", "#2bb1b3", "#55c2c3", "#04262a", "#064a52"),
+    "blue": ("#1d5fb4", "#2c72ca", "#4b88d5", "#f3f8ff", "#ffe39a"),
+    "indigo": ("#3a3a9c", "#4a4ab2", "#6262c0", "#f3f2ff", "#ffc9a8"),
+    "violet": ("#6f2c94", "#843bab", "#9857bb", "#fcf1ff", "#ffc4dc"),
+}
+
+# A gallery capture's name, and the window and editor themes it shows
 THEMES = {
     "cuttlefish": ("Cuttlefish", "Cuttlefish"),
     "kraken": ("Kraken", "Kraken"),
@@ -287,18 +301,32 @@ def capture_scenes(session: Session) -> None:
         session.capture(f"settings-{theme}")
 
 
+def make_rainbow(folder: Path) -> None:
+    """Write RAINBOW's themes to the folder Fernanda reads custom ones from."""
+    for name, colors in RAINBOW.items():
+        window, editor, line, text, accent = colors
+        write_json(folder / f"{name}.json", {
+            "window": {"background": window, "fields": editor,
+                       "text": text, "accent": accent},
+            "editor": {"background": editor, "lineHighlight": line,
+                       "text": text, "accent": accent}})
+
+
 def capture_themes(session: Session) -> None:
     vault = session.work / "markdown/Candide"
+    make_rainbow(session.work / "Documents/Fernanda/.themes")
 
-    for name, (window, editor) in THEMES.items():
+    bands = [(f"bands/{name}", name, name, VAULT_SIZE, 15)
+             for name in RAINBOW]
+    windows = [(f"gallery/{name}", window, editor, GALLERY_SIZE, 14)
+               for name, (window, editor) in THEMES.items()]
+
+    for name, window, editor, size, font_size in bands + windows:
         look = {"windowTheme": "custom", "customWindowTheme": window,
-                "editorTheme": "custom", "customEditorTheme": editor}
-
-        for folder, size, font_size in (("bands", VAULT_SIZE, 15),
-                                        ("gallery", GALLERY_SIZE, 14)):
-            session.open(vault, look | {"textFontSize": font_size},
-                         THEMES_LAYOUT, size)
-            session.capture(f"{folder}/{name}")
+                "editorTheme": "custom", "customEditorTheme": editor,
+                "textFontSize": font_size}
+        session.open(vault, look, THEMES_LAYOUT, size)
+        session.capture(name)
 
 
 def main() -> None:

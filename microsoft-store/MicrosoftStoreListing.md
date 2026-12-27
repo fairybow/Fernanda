@@ -104,7 +104,7 @@ At least one, and up to ten, each at least 1366 × 768 and at most 3840 × 2160.
 | File | Shows |
 | --- | --- |
 | `01-VaultLight.png`, `03-VaultDark.png` | A chapter open beside the file tree and the Common Vault drawer |
-| `02-ThemesComposite.png` | One window in diagonal bands, a custom theme in each |
+| `02-ThemesComposite.png` | One window in diagonal bands, from red to violet, a custom theme in each |
 | `04-SplitLight.png`, `05-SplitDark.png` | Two panes: a chapter and a PDF |
 | `06-GitLight.png`, `07-GitDark.png` | The Git page, with a chapter's changes open |
 | `08-SettingsLight.png`, `09-SettingsDark.png` | Settings, on the Appearance page |

@@ -35,9 +35,9 @@ SLANT = 291 / 902
 
 # The bands from left to right, and where each after the first starts, halfway
 # down the window
-BANDS = ("snooze-alt", "snooze", "limestone", "cuttlefish", "pocket",
-         "pocket-alt", "lapis", "kraken")
-BAND_STARTS = (800, 1045, 1285, 1520, 1755, 1980, 2205)
+BANDS = ("red", "orange", "yellow", "green", "teal", "blue", "indigo",
+         "violet")
+BAND_STARTS = (310, 620, 930, 1240, 1550, 1860, 2170)
 
 # The gallery, four to a row, each theme over its counterpart. The labels are a
 # grey that reads on the gradient, and on a light or a dark page
