@@ -17,10 +17,10 @@
 
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
+#include <QApplication>
 #include <QBrush>
 #include <QColor>
 #include <QComboBox>
-#include <QEvent>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QLineF>
@@ -174,6 +174,16 @@ public:
         softenWindow(palette);
     }
 
+    // Drop-down lists open at once, though Windows has them roll open. Qt rolls
+    // one with a picture of it, in a window that isn't see-through, where the
+    // list's shadow (drawMenuPanel_) and rounded corners come out on black. The
+    // system's choice is read once, before this
+    void polish(QApplication* application) override
+    {
+        QProxyStyle::polish(application);
+        QApplication::setEffectEnabled(Qt::UI_AnimateCombo, false);
+    }
+
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll
     // bars, but not on tab bars or item views, whose hover washes need them.
     //
@@ -183,8 +193,8 @@ public:
     // for a frameless window, so that flag goes first.
     //
     // A dialog, a menu, or a drop-down list takes its vault window's palette:
-    // Qt stops a palette at a window unless told to pass it on, and a drop-down
-    // list needs more (eventFilter). A tooltip keeps the system's
+    // Qt stops a palette at a window unless told to pass it on. A tooltip keeps
+    // the system's
     void polish(QWidget* widget) override
     {
         QProxyStyle::polish(widget);
@@ -207,49 +217,10 @@ public:
             widget->setWindowFlags(widget->windowFlags() | MENU_WINDOW_FLAGS_);
             widget->setAttribute(Qt::WA_TranslucentBackground, true);
         }
-
-        if (isComboPopup_(widget)) {
-            widget->installEventFilter(this);
-        }
-    }
-
-    // Qt gives a drop-down list the application's palette when it makes the
-    // list and at each change after (QComboBoxPrivate::
-    // updateViewContainerPaletteAndOpacity), and its rows take the
-    // application's menu colors for any the list only inherits
-    // (QComboMenuDelegate::getStyleOption). So the list and its window are
-    // given their combo box's palette, as if every color in it had been set on
-    // them. Window is Base there: Qt fills the rows with it, and they match the
-    // panel behind them (drawMenuPanel_).
-    //
-    // Setting the same palette twice does nothing, which ends the round of
-    // palette changes this starts
-    bool eventFilter(QObject* watched, QEvent* event) override
-    {
-        if (event->type() == QEvent::Show ||
-            event->type() == QEvent::PaletteChange) {
-            if (auto* popup = qobject_cast<QWidget*>(watched);
-                isComboPopup_(popup)) {
-                auto* combo = qobject_cast<QComboBox*>(popup->parentWidget());
-                auto palette = combo->palette();
-                palette.setColor(
-                    QPalette::Window,
-                    palette.color(QPalette::Base));
-                palette.setResolveMask(~QPalette::ResolveMask{ 0 });
-                popup->setPalette(palette);
-                combo->view()->setPalette(palette);
-            }
-        }
-
-        return QProxyStyle::eventFilter(watched, event);
     }
 
     void unpolish(QWidget* widget) override
     {
-        if (isComboPopup_(widget)) {
-            widget->removeEventFilter(this);
-        }
-
         if (qobject_cast<QMenu*>(widget) || isComboPopup_(widget)) {
             widget->setAttribute(Qt::WA_TranslucentBackground, false);
             widget->setWindowFlags(widget->windowFlags() & ~MENU_WINDOW_FLAGS_);
@@ -278,6 +249,9 @@ public:
             // icons already set it off
             if (qobject_cast<const QTreeView*>(widget)) {
                 return STYLE_TREE_ROW_TEXT_MARGIN;
+            }
+            if (isComboList_(widget)) {
+                return STYLE_COMBO_ROW_TEXT_MARGIN;
             }
             if (qobject_cast<const QAbstractItemView*>(widget)) {
                 return STYLE_LIST_ROW_TEXT_MARGIN;
@@ -333,6 +307,11 @@ public:
         QStyleHintReturn* returnData = nullptr) const override
     {
         switch (hint) {
+        case SH_ComboBox_Popup:
+            // A drop-down list opens below its box, or above where there's no
+            // room, and scrolls past the box's maxVisibleItems. Opened as a
+            // menu, Fusion's way, it ignores that limit and fills the screen
+            return 0;
         case SH_ItemView_ShowDecorationSelected:
             // A row's wash is drawn once, with its item (CE_ItemViewItem),
             // reaching back over a tree row's chevron itself
@@ -353,9 +332,15 @@ public:
         // Rows, fields, and menu items with room around their text: for a
         // row's or item's wash to sit in, and for a field's rounded border
         if (type == CT_ItemViewItem) {
-            result.rheight() += 2 * (qobject_cast<const QTreeView*>(widget)
-                                         ? STYLE_TREE_ROW_V_PADDING
-                                         : STYLE_LIST_ROW_V_PADDING);
+            auto padding = STYLE_LIST_ROW_V_PADDING;
+
+            if (qobject_cast<const QTreeView*>(widget)) {
+                padding = STYLE_TREE_ROW_V_PADDING;
+            } else if (isComboList_(widget)) {
+                padding = STYLE_COMBO_ROW_V_PADDING;
+            }
+
+            result.rheight() += 2 * padding;
         } else if (type == CT_ComboBox) {
             // Qt sizes a combo box so its longest text exactly fills the room
             // before the arrow. Under Fusion a few pixels are left over, from
@@ -550,8 +535,10 @@ public:
             return;
 
         case PE_Frame:
-            // A drop-down list's window is a QFrame, framed by this
+            // A drop-down list's window is a QFrame, which paints this and
+            // nothing else
             if (isComboPopup_(widget)) {
+                drawMenuPanel_(option, painter);
                 drawMenuBorder_(option, painter);
                 return;
             }
@@ -559,6 +546,25 @@ public:
             // A framed text box is drawn as a field is, its border taking the
             // accent while it has focus
             if (isTextBox_(widget) && drawLineEditPanel_(option, painter)) {
+                return;
+            }
+            break;
+
+        case PE_IndicatorToolBarSeparator:
+            // Between two rows of a drop-down list, which Qt draws with an
+            // option holding only the row's rectangle
+            if (qobject_cast<const QComboBox*>(widget)) {
+                QRectF rect(option->rect);
+                auto y = rect.center().y();
+
+                Hairline::draw(
+                    painter,
+                    QLineF(
+                        rect.left() + STYLE_ROW_INSET,
+                        y,
+                        rect.right() - STYLE_ROW_INSET,
+                        y),
+                    divider(widget->palette()));
                 return;
             }
             break;
@@ -777,9 +783,8 @@ private:
 
     // A combo box's drop-down list: the popup window Qt makes for it, as a
     // child of the combo box. Its class is private to Qt, so it's known by
-    // where it sits instead. Only a combo box that can't be typed in gets a
-    // menu-style list (Fusion's SH_ComboBox_Popup), whose window Qt fills with
-    // the menu panel; an editable one's list is left as Fusion draws it
+    // where it sits instead. An editable combo box's list is left as Fusion
+    // draws it
     [[nodiscard]] static bool isComboPopup_(const QWidget* widget)
     {
         if (!widget || widget->windowType() != Qt::Popup) {
@@ -788,6 +793,13 @@ private:
 
         auto* combo = qobject_cast<const QComboBox*>(widget->parentWidget());
         return combo && !combo->isEditable();
+    }
+
+    // The rows in that window
+    [[nodiscard]] static bool isComboList_(const QWidget* widget)
+    {
+        return qobject_cast<const QAbstractItemView*>(widget) &&
+               isComboPopup_(widget->window());
     }
 
     // A window that belongs to another widget, tooltips aside
@@ -1401,8 +1413,9 @@ private:
 
         // A list's selected row is marked at its left end in the accent, as
         // the rows of a navigation list are. A tree's selection is the wash
-        // alone, since its rows are files rather than places to go
-        if (!tree && (item->state & State_Selected)) {
+        // alone, since its rows are files rather than places to go, and so is
+        // a drop-down list's, which looks like a menu
+        if (!tree && !isComboList_(widget) && (item->state & State_Selected)) {
             auto height = qMin<qreal>(
                 STYLE_LIST_INDICATOR_HEIGHT,
                 rect.height() - 2 * STYLE_ROW_INSET);

@@ -1,6 +1,6 @@
 # Features
 
-Current version: 0.32.0-beta.0
+Current version: 0.33.0-beta.0
 
 What Fernanda does today. For what is planned, undecided, or deliberately left out, see [Future.md](Future.md). For how it is built, see [Architecture.md](Architecture.md).
 
@@ -145,6 +145,7 @@ Text files are read as UTF-8. A text file that isn't valid UTF-8 (an old Windows
 ### File tree
 
 - Folders first, then names in natural order (`Chapter 2` before `Chapter 10`)
+- To keep files in an order of your own, such as the parts of a draft, start their names with numbers: `00 - Prologue`, `01 - Chapter 1`, `02 - Chapter 2`
 - File names are shown without their extension. Every type but the one the vault makes new files as shows its extension at the right edge of the row (`MD`, `PDF`, `FOUNTAIN`): `.txt` goes unlabeled, or `.md` once new files are Markdown. A Common Vault tree follows the window it's in
 - Expanded folders are remembered per vault
 - Double-click a file to open it
@@ -480,19 +481,27 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 
 - The current tab is the color of the page below it
 - Menus are rounded, with a soft shadow, and so are the drop-down lists of choices in Settings
+- A long drop-down list, such as the fonts, shows 12 rows at a time and scrolls. A list opens below its box, or above where there's no room
 - The current line highlight is the editor's accent, faint, or a custom theme's own color for it (see [Theme colors](#theme-colors))
 - The line between two panels that can be resized (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent under the pointer and while it's dragged. Nothing moves to make room for it. A line that can't move, such as the one over a closed Common Vault, stays as it is
 - Accents and selected text look the same whether or not their window is the one in front
 
 ### Themes and accent colors
 
-A vault has two themes, in Settings → Appearance: one for the **window** (the sidebar, the tab row, the status bar, menus, and dialogs) and one for the **editor** (the page, the header over it, and the current tab). Each has an accent color. The two parts are separate: nothing set for one changes the other.
+A vault has two themes, in Settings → Appearance: one for the **window** (the sidebar, the tab row, the status bar, menus, and dialogs) and one for the **editor** (the page, the header over it, and the current tab). Each has an accent color.
 
 Each theme is one of four choices, shown as circles:
 
 - **System**: the system's light or dark mode, changing with it while Fernanda is running. A new vault starts here
 - **Light** or **Dark**, whatever the system is set to
 - **Custom**: the theme picked in the list beside the circles. The list is available while Custom is chosen, and keeps its pick when it isn't
+
+**Match themes**, on to begin with, keeps the two together: choosing either part's theme chooses it for both.
+
+- A custom theme is matched by name. If it doesn't color the other part, the other part stays as it is. So to put a shell around a screen, choose Pocket for either part, then Pocket (Shell) for the window. Choosing another editor theme later, such as Pocket (Alt), changes the window to match, so choose the shell again after it
+- Turning the switch on or off changes neither theme. It counts from the next one you choose
+- The accent colors you choose aren't matched. Each part keeps its own
+- Off, nothing set for one part changes the other
 
 An accent color marks what's on, chosen, or a link:
 
@@ -511,7 +520,7 @@ Themes and accents show everywhere at once, pop-outs and open dialogs included.
 
 ### Custom themes
 
-Fernanda comes with ten:
+Fernanda comes with these:
 
 | Theme | Colors | For |
 |---|---|---|
@@ -519,6 +528,8 @@ Fernanda comes with ten:
 | Kraken | White ink and teal on soft black, the dark counterpart to Cuttlefish | Window and editor |
 | Lapis | Beige and gold on deep blue | Window and editor |
 | Limestone | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
+| Hearth | Cream and orange on dark brown | Window and editor |
+| Oxblood | Cream and rose on dark red | Window and editor |
 | Pocket | An early handheld game's screen, grey-green | Window and editor |
 | Pocket (Alt) | The same, bright green | Window and editor |
 | Pocket (Shell) | The handheld's grey plastic, to go around either | Window |
@@ -530,7 +541,7 @@ Fernanda comes with ten:
 
 1. Click **Show folder**, in Settings → Appearance. It opens `Documents/Fernanda/.themes`, and makes it the first time. If you make the folder yourself while Fernanda is open, click **Show folder** once so Fernanda reads it
 2. Save a `.json` file there. The file's name is the theme's name, so `Moss.json` is Moss
-3. Choose **Custom** for the window or the editor, and pick the theme from the list. It's offered in every vault
+3. Choose **Custom** for the window or the editor, and pick the theme from the list. It's offered in every vault. With **Match themes** on, a theme with both sections is chosen for both
 
 ```json
 {
@@ -580,7 +591,7 @@ Ctrl+, or the gear beside the vault switcher. Settings belong to the vault and a
 
 - **General**: the version, Check for updates, whether Fernanda checks on its own, and the interface language. The Microsoft Store version has the version and the language only (see [Updates](#updates))
 - **Editor**: line numbers, wrap lines, left/right margin, highlight current line, selection handles, style Markdown (large headings, accent color), style Fountain (accent color), markup opacity, new files (plain text or Markdown), tab width, center on scroll, double-click selects whitespace, typing helpers (auto-pair brackets and quotes, step past closing punctuation), check spelling, spelling language
-- **Appearance**: window theme and accent, editor theme and accent, the themes folder (see [Themes and accent colors](#themes-and-accent-colors)), text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS), PDFs follow dark mode, use theme colors in PDFs
+- **Appearance**: match themes, window theme and accent, editor theme and accent, the themes folder (see [Themes and accent colors](#themes-and-accent-colors)), text font, Markdown font and Fountain font (or use the text font for either), bold, italic, font size, show tab title bar, show menu bar (not on macOS), PDFs follow dark mode, use theme colors in PDFs
 - **Status bar**: the word counter and the cursor position, and which parts of each to show
 - **Focus timer**: whether it shows, the lengths of focus and of each break, and how many focus periods come before a long break
 - **Git**: whether the Git page shows in the sidebar, for a vault in a repository
@@ -626,7 +637,7 @@ Fernanda's menus, settings, and messages are in English and Spanish.
 |---|---|---|
 | `.fernanda/settings.json` | Editor, spelling, status bar, focus timer, Git, and snapshot settings | Yes |
 | `.fernanda/dictionary.txt` | Words added to the vault's dictionary | Yes |
-| `.fernanda/appearance.json` | Themes and accent colors, font settings, whether tabs show their title bar, whether the menu bar shows, whether PDFs follow dark mode, and whether they use the theme's colors | Yes |
+| `.fernanda/appearance.json` | Themes and accent colors, whether the themes are matched, font settings, whether tabs show their title bar, whether the menu bar shows, whether PDFs follow dark mode, and whether they use the theme's colors | Yes |
 | `.fernanda/workspace.json` | Window, pane, and tab layout | No, it is specific to one machine |
 | `.fernanda/history/` | Writing history, one file per computer | Yes |
 | `.fernanda/.gitignore` | Ignores `workspace.json` | Yes |
@@ -705,7 +716,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **The tab title bar keeps the outermost folders.** Obsidian shortens every folder alike; where even shortened folders don't fit, Fernanda drops the innermost first
 - **Undo outlasts a change made outside Fernanda.** Obsidian keeps the undo history of the last 20 files you've moved away from, unless the file was changed outside it. Fernanda keeps that of the last 20 text files closed or replaced, and an outside change to one is one more undo step, as it is for an open file
 - **Licenses are in the app.** Obsidian lists its third-party credits on its help site
-- **The window and the editor have a theme and an accent color each.** Obsidian has one of each for everything it shows
+- **The window and the editor have a theme and an accent color each.** Obsidian has one of each for everything it shows. With **Match themes** on, as it is to begin with, choosing a theme for one chooses it for both
 - **Custom themes are a few colors in a file, shared by every vault.** An Obsidian theme is a style sheet, kept in each vault, with a light and a dark version that its light or dark setting chooses between. A Fernanda theme has one look, chosen in place of light or dark, and there's no list of other people's themes to install from
 - **Resetting an accent color goes back to the theme's,** or to the system's where the theme has none
 - **A switch for the menu bar.** On Windows and Linux, whether Obsidian shows its menu bar comes with its window frame style, a setting for every vault that takes a restart. Fernanda's shows or hides at once, with Ctrl+M or in Settings → Appearance, and each vault keeps its own

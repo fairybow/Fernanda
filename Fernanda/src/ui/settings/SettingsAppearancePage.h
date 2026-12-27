@@ -37,6 +37,7 @@
 #include "ui/ThemePalettes.h"
 #include "ui/settings/AccentColorPicker.h"
 #include "ui/settings/FontFamilyBox.h"
+#include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
 #include "ui/settings/ThemePicker.h"
 #include "ui/widgets/DisplaySlider.h"
@@ -47,9 +48,10 @@ namespace Fernanda::Ui {
 // The settings dialog's Appearance page, Obsidian's Appearance tab. The column,
 // and how a page talks to its Vault, are SettingsPage's.
 //
-// - Color: a theme and an accent color for the window, the same for the editor,
-//   and the folder of the user's own themes. The window and the editor take
-//   nothing from each other
+// - Color: whether the two themes are matched, a theme and an accent color for
+//   the window, the same for the editor, and the folder of the user's own
+//   themes. While the themes are matched, choosing one part's chooses the
+//   other's (matchOtherTheme_). The accents take nothing from each other
 // - Font: a family for text files, one each for Markdown and Fountain
 //   (addOwnFont_), then Bold, Italic, and the size, which apply to them all
 // - Interface: the tab header, the menu bar (not on macOS, where the system
@@ -89,6 +91,20 @@ protected:
 
 private:
     Themes* themes_;
+    ThemePicker* windowTheme_ = new ThemePicker(
+        themes_,
+        ThemePart::Window,
+        vault()->config().windowTheme(),
+        vault()->config().customWindowTheme(),
+        content());
+    ThemePicker* editorTheme_ = new ThemePicker(
+        themes_,
+        ThemePart::Editor,
+        vault()->config().editorTheme(),
+        vault()->config().customEditorTheme(),
+        content());
+    SettingRow* windowThemeRow_ = nullptr;
+    SettingRow* editorThemeRow_ = nullptr;
     AccentColorPicker* windowAccent_ =
         new AccentColorPicker(vault()->config().windowAccent(), content());
     AccentColorPicker* editorAccent_ =
@@ -105,17 +121,16 @@ private:
     {
         addHeading(tr("Color"));
 
-        const auto& config = vault()->config();
-
-        addTheme_(
+        addSwitch(
+            tr("Match themes"),
+            tr("Choosing a theme for the window or editor chooses for both, if "
+               "the other has one by that name."),
+            vault()->config().matchThemes(),
+            &VaultConfig::setMatchThemes);
+        windowThemeRow_ = addTheme_(
             tr("Window theme"),
-            new ThemePicker(
-                themes_,
-                ThemePart::Window,
-                config.windowTheme(),
-                config.customWindowTheme(),
-                content()),
-            config.windowTheme(),
+            ThemePart::Window,
+            windowTheme_,
             &VaultConfig::setWindowTheme,
             &VaultConfig::setCustomWindowTheme);
         addAccent_(
@@ -124,24 +139,25 @@ private:
                "until you choose one."),
             windowAccent_,
             &VaultConfig::setWindowAccent);
-        addTheme_(
+        editorThemeRow_ = addTheme_(
             tr("Editor theme"),
-            new ThemePicker(
-                themes_,
-                ThemePart::Editor,
-                config.editorTheme(),
-                config.customEditorTheme(),
-                content()),
-            config.editorTheme(),
+            ThemePart::Editor,
+            editorTheme_,
             &VaultConfig::setEditorTheme,
             &VaultConfig::setCustomEditorTheme);
-
         addAccent_(
             tr("Editor accent"),
             tr("The color of headings, links, and selected text. Follows the "
                "theme until you choose one."),
             editorAccent_,
             &VaultConfig::setEditorAccent);
+
+        updateThemes_();
+        connect(
+            vault(),
+            &Vault::configChanged,
+            this,
+            &SettingsAppearancePage::updateThemes_);
 
         updateAccents_();
         connect(
@@ -171,33 +187,86 @@ private:
             show_folder);
     }
 
-    // A theme: its circles, with the chosen one's name under the row's own,
-    // so what a circle means is written out
-    void addTheme_(
+    // A part's theme: its circles, with the chosen one's name under the row's
+    // own (updateThemes_), so what a circle means is written out
+    SettingRow* addTheme_(
         const QString& name,
+        ThemePart part,
         ThemePicker* picker,
-        ThemeChoice theme,
         bool (VaultConfig::*setter)(ThemeChoice),
         bool (VaultConfig::*customSetter)(const QString&))
     {
-        auto* row = addRow(name, themeText_(theme), picker);
-
         connect(
             picker,
             &ThemePicker::themeChosen,
-            row,
-            [this, row, setter](ThemeChoice chosen) {
-                row->setDescription(themeText_(chosen));
+            this,
+            [this, part, setter](ThemeChoice chosen) {
                 vault()->setConfig(setter, chosen);
+                matchOtherTheme_(part);
             });
 
         connect(
             picker,
             &ThemePicker::customThemeChosen,
             this,
-            [this, customSetter](const QString& chosen) {
+            [this, part, customSetter](const QString& chosen) {
                 vault()->setConfig(customSetter, chosen);
+                matchOtherTheme_(part);
             });
+
+        return addRow(name, QString{}, picker);
+    }
+
+    // While the themes are matched, give the other part the theme just chosen
+    // for this one. A custom theme that doesn't color the other part leaves it
+    // as it is, so a window-only theme can go around any editor theme
+    void matchOtherTheme_(ThemePart part)
+    {
+        const auto& config = vault()->config();
+
+        if (!config.matchThemes()) {
+            return;
+        }
+
+        auto is_window = part == ThemePart::Window;
+        auto theme = is_window ? config.windowTheme() : config.editorTheme();
+
+        if (theme == ThemeChoice::Custom) {
+            auto name = is_window ? config.customWindowTheme()
+                                  : config.customEditorTheme();
+            auto other = is_window ? ThemePart::Editor : ThemePart::Window;
+
+            if (!themes_->colors(other, name)) {
+                return;
+            }
+
+            // The name first, or choosing Custom would give the other part its
+            // last custom theme for a moment
+            vault()->setConfig(
+                is_window ? &VaultConfig::setCustomEditorTheme
+                          : &VaultConfig::setCustomWindowTheme,
+                name);
+        }
+
+        vault()->setConfig(
+            is_window ? &VaultConfig::setEditorTheme
+                      : &VaultConfig::setWindowTheme,
+            theme);
+    }
+
+    // Show each part's theme, which choosing the other's may have changed
+    void updateThemes_()
+    {
+        const auto& config = vault()->config();
+
+        windowTheme_->setTheme(
+            config.windowTheme(),
+            config.customWindowTheme());
+        windowThemeRow_->setDescription(themeText_(config.windowTheme()));
+        editorTheme_->setTheme(
+            config.editorTheme(),
+            config.customEditorTheme());
+        editorThemeRow_->setDescription(themeText_(config.editorTheme()));
     }
 
     void addAccent_(

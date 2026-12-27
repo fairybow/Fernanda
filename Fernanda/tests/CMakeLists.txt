@@ -80,8 +80,13 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/models/AbstractFileModel.h
     ${PROJECT_SOURCE_DIR}/src/models/ImageFileModel.h
     ${PROJECT_SOURCE_DIR}/src/models/PdfFileModel.h
+    ${PROJECT_SOURCE_DIR}/src/ui/settings/AccentColorPicker.h
+    ${PROJECT_SOURCE_DIR}/src/ui/settings/FontFamilyBox.h
     ${PROJECT_SOURCE_DIR}/src/ui/settings/SettingRow.h
+    ${PROJECT_SOURCE_DIR}/src/ui/settings/SettingsAppearancePage.h
     ${PROJECT_SOURCE_DIR}/src/ui/settings/SettingsPage.h
+    ${PROJECT_SOURCE_DIR}/src/ui/settings/Swatch.h
+    ${PROJECT_SOURCE_DIR}/src/ui/settings/ThemePicker.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/NewTabButton.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabBar.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabCloseButton.h
@@ -145,6 +150,7 @@ app_add_test(PathKeyTest)
 app_add_test(PdfFileViewTest)
 app_add_test(PdfRecolorTest)
 app_add_test(RecentFilesTest)
+app_add_test(SettingsAppearancePageTest)
 app_add_test(SettingsPageTest)
 app_add_test(SpellCheckerTest)
 app_add_test(SpellCheckersTest)

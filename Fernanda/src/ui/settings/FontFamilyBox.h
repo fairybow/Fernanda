@@ -148,6 +148,10 @@ private:
         // installed, which can be very long and would push the row wide
         setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         setMinimumContentsLength(FONT_FAMILY_BOX_MIN_CHARS);
+
+        // Qt counts the separators as items
+        auto separators = known ? 2 : 3;
+        setMaxVisibleItems(COMBO_MAX_VISIBLE_ITEMS + separators);
     }
 
     void addFamily_(const QString& family) { addItem(family, family); }

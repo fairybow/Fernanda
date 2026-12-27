@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <optional>
 
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QChar>
 #include <QCoreApplication>
@@ -50,8 +51,6 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
-#include <QTextEdit>
-#include <QTextFormat>
 #include <QTextLayout>
 #include <QTextLine>
 #include <QWheelEvent>
@@ -122,12 +121,13 @@ private:
 // owned by the editor's document, its syntax switched but the highlighter never
 // removed (setSyntax).
 //
-// The current-line highlight is an extra selection over the caret's visual row.
-// A double-click on whitespace selects the run under the mouse. Misspelled
-// words in view get a wavy underline (paintMisspellings_), looked up at each
-// paint, with nothing stored; which words are checked is isSpellCheckedIn_'s.
-// SelectionHandles are painted after the text and offered each mouse event
-// first; TypingHelpers get each key press first, and hear when the caret moves.
+// The current-line highlight is a band under the caret's visual row
+// (paintLineHighlight_). A double-click on whitespace selects the run under the
+// mouse. Misspelled words in view get a wavy underline (paintMisspellings_),
+// looked up at each paint, with nothing stored; which words are checked is
+// isSpellCheckedIn_'s. SelectionHandles are painted after the text and offered
+// each mouse event first; TypingHelpers get each key press first, and hear when
+// the caret moves.
 //
 // In styled Markdown, Ctrl+click on a link (Cmd+click on macOS) reports its
 // destination (linkActivated), and the pointer is a hand over a link while
@@ -280,7 +280,7 @@ public:
         }
 
         lineHighlight_ = shown;
-        updateExtraSelections_();
+        viewport()->update();
     }
 
     // What a search found, to tint (paintSearchMatches_). An empty list
@@ -483,9 +483,8 @@ protected:
     }
 
     // The base applies a new font to the document; the gutter's width and the
-    // tab width are measured in that font, so they follow. The line
-    // highlight's brush is read from the palette when it is built, so a new
-    // palette rebuilds it. The Markdown formats are built from both
+    // tab width are measured in that font, so they follow. The Markdown formats
+    // are built from the font and the palette
     void changeEvent(QEvent* event) override
     {
         QPlainTextEdit::changeEvent(event);
@@ -495,21 +494,19 @@ protected:
             updateTabStopDistance_();
             updateHighlighterLook_();
         } else if (event->type() == QEvent::PaletteChange) {
-            if (lineHighlight_) {
-                updateExtraSelections_();
-            }
-
             updateHighlighterLook_();
         }
     }
 
-    // The Markdown panels are drawn under the text, so before it, and the
-    // search tint, the spelling underlines, and the selection handles over it,
-    // so after. This is the viewport's paint event (QAbstractScrollArea hands
-    // those here). Each painter is finished before the next begins
+    // The Markdown panels and the line highlight are drawn under the text, so
+    // before it, the highlight over the panels, and the search tint, the
+    // spelling underlines, and the selection handles over it, so after. This is
+    // the viewport's paint event (QAbstractScrollArea hands those here). Each
+    // painter is finished before the next begins
     void paintEvent(QPaintEvent* event) override
     {
         paintMarkdownPanels_();
+        paintLineHighlight_();
         QPlainTextEdit::paintEvent(event);
         paintSearchMatches_(event);
         paintMisspellings_(event);
@@ -1165,32 +1162,62 @@ private:
         setTabStopDistance(tabWidth_ * metrics.horizontalAdvance(QChar(u' ')));
     }
 
-    // The band's color, from the palette. Read when the band is built, which a
-    // palette change does again (changeEvent), so a theme change recolors it
-    [[nodiscard]] QColor lineHighlightColor_() const
+    // The current-line band: one rectangle across the row the caret is on, from
+    // the document's left margin to its right. Its right end leaves room for
+    // the caret after the longest text, where Qt also stops painting
+    // (QPlainTextEdit::paintEvent).
+    //
+    // Not Qt's own full-width extra selection, which is painted in two pieces,
+    // behind the text and after it. Their edges are worked out separately, and
+    // don't always meet, which leaves a hairline gap where the text ends.
+    //
+    // Walks the visible blocks to the caret's, as updateBlocks_ does, and so
+    // never measures a block out of view
+    void paintLineHighlight_()
     {
-        return palette().color(LINE_HIGHLIGHT_ROLE);
-    }
-
-    // The editor's extra selections: the current-line band, or none. The band
-    // is a selection-less copy of the text cursor flagged full-width, which
-    // QPlainTextEdit paints across the whole row that position is on. The
-    // copy doesn't follow the text cursor, so this is rebuilt each time the
-    // cursor moves (onCursorPositionChanged_)
-    void updateExtraSelections_()
-    {
-        QList<QTextEdit::ExtraSelection> selections{};
-
-        if (lineHighlight_) {
-            QTextEdit::ExtraSelection band{};
-            band.format.setBackground(lineHighlightColor_());
-            band.format.setProperty(QTextFormat::FullWidthSelection, true);
-            band.cursor = textCursor();
-            band.cursor.clearSelection();
-            selections << band;
+        if (!lineHighlight_) {
+            return;
         }
 
-        setExtraSelections(selections);
+        auto cursor = textCursor();
+        auto block = firstVisibleBlock();
+        auto geometry =
+            blockBoundingGeometry(block).translated(contentOffset());
+        auto left = geometry.left();
+        auto top = geometry.top();
+
+        while (block.isValid() && block != cursor.block() &&
+               top <= viewport()->height()) {
+            top += blockBoundingRect(block).height();
+            block = block.next();
+        }
+
+        if (block != cursor.block() || !block.isVisible()) {
+            return;
+        }
+
+        // A block has no rows until something measures it. Before the editor
+        // has focus, nothing else may have
+        blockBoundingRect(block);
+
+        auto line =
+            block.layout()->lineForTextPosition(cursor.positionInBlock());
+
+        if (!line.isValid()) {
+            return;
+        }
+
+        auto width = qMax<qreal>(
+            viewport()->width(),
+            document()->documentLayout()->documentSize().width());
+        auto right =
+            left + width - document()->documentMargin() + cursorWidth();
+        auto line_left = left + line.x();
+
+        QPainter painter(viewport());
+        painter.fillRect(
+            QRectF(line_left, top + line.y(), right - line_left, line.height()),
+            palette().color(LINE_HIGHLIGHT_ROLE));
     }
 
     // Tint each search match in view: a translucent rectangle over its text,
@@ -1367,20 +1394,17 @@ private:
         return path;
     }
 
-    // The line highlight moves with the caret. So does the one word spared
-    // an underline (paintMisspellings_): Qt repaints only the caret's own
-    // rectangle on a move, which would leave the word the caret left unmarked
-    // and the one it arrived at marked. That word is in the block the caret
-    // left or the one it is in now, so those two are repainted and no more
+    // The line highlight (paintLineHighlight_) moves with the caret. So does
+    // the one word spared an underline (paintMisspellings_). Qt repaints only
+    // the caret's own rectangle on a move, which would leave the highlight
+    // behind, the word the caret left unmarked, and the one it arrived at
+    // marked. All are in the block the caret left or the one it is in now, so
+    // those two are repainted and no more
     void onCursorPositionChanged_()
     {
-        if (lineHighlight_) {
-            updateExtraSelections_();
-        }
-
         auto block_number = textCursor().blockNumber();
 
-        if (spellChecker_) {
+        if (lineHighlight_ || spellChecker_) {
             updateBlocks_(caretBlock_, block_number);
         }
 

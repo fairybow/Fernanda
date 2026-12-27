@@ -112,5 +112,5 @@ The set is four scenes (the vault, two panes, the Git page, and Settings), each 
 
 - **`pages/assets/screenshots/`** holds the plain windows, on transparency, for the website and the README. Both show a scene in the visitor's own scheme, light or dark
 - **`microsoft-store/`**, at the top of the repository, holds the same pictures on the brand gradient, with a soft shadow, beside the listing's logos. They're numbered in upload order, and [MicrosoftStoreListing.md](../../microsoft-store/MicrosoftStoreListing.md) says what each one shows
-- **The theme pictures** are captures of every theme with the same Markdown chapter, the same size and scrolled to the same place, so the text runs unbroken from band to band. The Pocket and Snooze themes have their Shell around them
+- **The theme pictures** are captures of some of the custom themes with the same Markdown chapter, the same size and scrolled to the same place, so the text runs unbroken from band to band. The Pocket and Snooze themes have their Shell around them
 - **`microsoft-store/GradientBackground-3840x2160.png`** is the background behind them: the icon's fill colors and stops along the canvas's diagonal, from the top-left corner to the bottom-right, mixed 80% toward white. The gradient follows the canvas's proportions, so the image can be resized to any canvas, even of another shape

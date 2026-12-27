@@ -13,8 +13,11 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QColor>
 #include <QCoreApplication>
+#include <QImage>
 #include <QObject>
+#include <QPalette>
 #include <QPoint>
 #include <QPointF>
 #include <QSignalSpy>
@@ -25,6 +28,7 @@
 #include <QWheelEvent>
 #include <QWidget>
 
+#include "views/ViewConstants.h"
 #include "views/text/TextEditor.h"
 
 using namespace Qt::StringLiterals;
@@ -34,7 +38,8 @@ using Fernanda::TextEditor;
 // (views/text/TextEditor.h): in any text, not those in a web address, and in
 // styled Markdown, not those in code or a link's destination, which are found
 // from the lines' syntax and the state the highlighter leaves on each block.
-// And how the wheel turned with Ctrl held asks for the font size to step.
+// How the wheel turned with Ctrl held asks for the font size to step. And that
+// the current line's highlight is one unbroken band, on the caret's row alone.
 //
 // Qt Test runs every private slot as a test
 class TextEditorTest : public QObject
@@ -79,6 +84,63 @@ private:
             Qt::NoScrollPhase,
             false);
         QCoreApplication::sendEvent(editor.viewport(), &event);
+    }
+
+    // An editor with its line highlight on, and its text in the highlight's
+    // color, so what's painted in that color is a whole band or has a gap
+    [[nodiscard]] static TextEditor*
+    editorWithBand_(QWidget& owner, const QString& text)
+    {
+        auto* editor = editorWith_(owner, text, Syntax_::Plain);
+
+        auto palette = editor->palette();
+        palette.setColor(QPalette::Base, Qt::white);
+        palette.setColor(QPalette::Text, Qt::blue);
+        palette.setColor(Fernanda::LINE_HIGHLIGHT_ROLE, Qt::blue);
+        editor->setPalette(palette);
+
+        editor->resize(600, 200);
+        editor->setLineHighlight(true);
+        owner.resize(600, 200);
+        owner.show();
+        return editor;
+    }
+
+    // Whether the caret's row is the band's color all the way across, within
+    // the document's margins
+    [[nodiscard]] static bool bandIsWhole_(TextEditor& editor)
+    {
+        auto image = editor.viewport()->grab().toImage();
+        auto ratio = image.devicePixelRatio();
+        auto margin = editor.document()->documentMargin() + 1;
+        auto y = qRound(editor.cursorRect().center().y() * ratio);
+        auto left = qRound(margin * ratio);
+        auto right = qRound((editor.viewport()->width() - margin) * ratio);
+
+        for (auto x = left; x < right; ++x) {
+            if (image.pixelColor(x, y) != QColor(Qt::blue)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Whether the band is on the row at a caret position: its right end is,
+    // past any text. The editor is painted first, since placing a cursor lays
+    // out the paragraph it's in, which the paint must do for itself
+    [[nodiscard]] static bool bandIsAt_(TextEditor& editor, int position)
+    {
+        auto image = editor.viewport()->grab().toImage();
+
+        QTextCursor cursor(editor.document());
+        cursor.setPosition(position);
+
+        auto ratio = image.devicePixelRatio();
+        auto inset = editor.document()->documentMargin() + 1;
+        auto x = qRound((editor.viewport()->width() - inset) * ratio);
+        auto y = qRound(editor.cursorRect(cursor).center().y() * ratio);
+        return image.pixelColor(x, y) == QColor(Qt::blue);
     }
 
     static constexpr auto MARKDOWN_ =
@@ -226,6 +288,66 @@ private slots:
 
         turnWheel_(*editor, 120, false);
         QCOMPARE(spy.count(), 3);
+    }
+
+    // Whatever fraction of a pixel the text ends on, so at many lengths and
+    // sizes
+    void theLineHighlightHasNoGapWhereTheTextEnds()
+    {
+        QWidget owner{};
+        auto* editor = editorWithBand_(owner, QString{});
+        auto text = u"The quick brown fox jumps over the lazy dog, again"_s;
+
+        for (auto size : { 10.0, 11.0, 12.0, 13.0, 14.0 }) {
+            auto font = editor->font();
+            font.setPointSizeF(size);
+            editor->setFont(font);
+
+            for (auto length = 0; length <= text.size(); ++length) {
+                editor->document()->setPlainText(text.left(length));
+                QVERIFY2(
+                    bandIsWhole_(*editor),
+                    qPrintable(
+                        u"%1 characters at %2 points"_s.arg(length).arg(size)));
+            }
+        }
+    }
+
+    // The row, not the whole paragraph where it wraps
+    void theLineHighlightIsOnTheCaretsRowAlone()
+    {
+        QWidget owner{};
+        auto wrapped = u"word "_s.repeated(60);
+        auto* editor = editorWithBand_(owner, u"one\n"_s + wrapped);
+        auto wrapped_end = editor->document()->characterCount() - 1;
+
+        editor->moveCursor(QTextCursor::Start);
+        QVERIFY(bandIsAt_(*editor, 0));
+        QVERIFY(!bandIsAt_(*editor, 4));
+
+        editor->moveCursor(QTextCursor::End);
+        QVERIFY(bandIsAt_(*editor, wrapped_end));
+        QVERIFY(!bandIsAt_(*editor, 0));
+        QVERIFY(!bandIsAt_(*editor, 4));
+
+        editor->setLineHighlight(false);
+        QVERIFY(!bandIsAt_(*editor, wrapped_end));
+    }
+
+    // As when a window opens with the caret where it was left: the paint comes
+    // before focus does, and nothing has measured the caret's paragraph yet
+    void theLineHighlightIsInTheFirstPaint()
+    {
+        QWidget owner{};
+        auto* editor = editorWithBand_(owner, u"line\n"_s.repeated(200));
+
+        QTextCursor cursor(editor->document()->findBlockByNumber(4));
+        editor->setTextCursor(cursor);
+
+        // Lays the text out again, as a new width does when a window opens
+        editor->resize(500, 200);
+
+        QVERIFY(bandIsAt_(*editor, cursor.position()));
     }
 };
 

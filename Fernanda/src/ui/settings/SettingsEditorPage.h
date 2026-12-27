@@ -31,6 +31,7 @@
 #include "core/spell/SpellCheckers.h"
 #include "core/vault/Vault.h"
 #include "core/vault/VaultConfig.h"
+#include "ui/UiConstants.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
 #include "ui/widgets/DisplaySlider.h"
@@ -350,6 +351,7 @@ private:
 
         language_ = new QComboBox(control);
         language_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        language_->setMaxVisibleItems(COMBO_MAX_VISIBLE_ITEMS);
         control_layout->addWidget(language_);
 
         auto* open_folder = new QPushButton(tr("Open folder"), control);

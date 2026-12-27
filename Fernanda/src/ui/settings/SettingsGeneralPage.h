@@ -33,6 +33,7 @@
 #include "core/dist/Updater.h"
 #include "core/dist/Version.h"
 #include "core/vault/Vault.h"
+#include "ui/UiConstants.h"
 #include "ui/settings/SettingRow.h"
 #include "ui/settings/SettingsPage.h"
 #include "ui/widgets/ToggleSwitch.h"
@@ -188,6 +189,7 @@ private:
 
         language_ = new QComboBox(control);
         language_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        language_->setMaxVisibleItems(COMBO_MAX_VISIBLE_ITEMS);
         control_layout->addWidget(language_);
 
         language_->addItem(tr("System default"), QString{});

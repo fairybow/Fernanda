@@ -128,6 +128,29 @@ git push origin v0.0.0-beta.0
 
 <a id="releases"></a>
 
+# 0.33.0-beta.0 (Matching Themes) - tag v0.33.0-beta.0
+
+## What's New?
+
+**Match themes.** Choose a theme for the window or the editor, and the other now changes with it, if it has one by that name. This is on to begin with, and changes nothing until you next choose a theme. To mix themes freely, turn off **Settings → Appearance → Match themes**.
+
+(To put **Pocket (Shell)** or **Snooze (Shell)** around their respective themes, choose the shell last. Those are only for the window, so the editor, without a name match, will stay as is.)
+
+**Two more custom themes.** **Hearth**, cream and orange on dark brown, and **Oxblood**, cream and rose on dark red.
+
+**Smaller changes.**
+
+- Long lists in Settings, such as the fonts, show 12 rows at a time and scroll, rather than filling the screen
+
+**Fixed.**
+
+- The current line highlight could have a thin gap where the text ended
+- Text marked with Markdown's highlighting (`==like this==`) lost its yellow background while the cursor was on its line
+
+See [Themes and accent colors](https://github.com/fairybow/Fernanda/blob/v0.33.0-beta.0/Fernanda/docs/Features.md#themes-and-accent-colors) for the details.
+
+---
+
 # 0.32.0-beta.0 (Themes) - tag v0.32.0-beta.0
 
 ## What's New?

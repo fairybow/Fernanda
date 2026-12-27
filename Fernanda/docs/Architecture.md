@@ -183,7 +183,8 @@ A tab's content is a page, and a page is a plain `QWidget`. `TabPaneLeaf` and `T
 
 - **The editor's parts get its events first.** `SelectionHandles` and `TypingHelpers` are plain classes the editor owns, not widgets or event filters. The editor offers them each mouse event or key press before handling it, and one they take goes no further.
 - **The editor alone sets its pointer** (`TextEditor::updatePointer_`). Its parts only report what they want. The hand over a link is the application's override pointer, since Qt can lose track of which widget the mouse is in when a click replaces the view under it.
-- **What marks the text is painted, not formatted:** Markdown's panels, search matches, spelling underlines, selection handles. Each is drawn for the visible lines at every paint, so nothing is added to the document, which would count as an edit.
+- **What marks the text is painted, not formatted:** Markdown's panels, the current line highlight, search matches, spelling underlines, selection handles. Each is drawn for the visible lines at every paint, so nothing is added to the document, which would count as an edit.
+- **Painting that needs a paragraph's rows measures the paragraph first** (`blockBoundingRect`). Qt lays a paragraph out only when something measures it, and until then it has no rows. Anything drawn before the text can come before that, as in a window's first paint.
 - **A typing helper's change is one edit block,** as Replace All is. The document reports a block as one change, so it reaches the buffer as one edit and is undone in one step.
 
 ### Tab history
@@ -584,7 +585,7 @@ Every user-facing command is a `QAction` in its window's registry, keyed by a st
 - **An action is created where it can be performed.** `App` creates Quit and Manage Vaults, connects each once, and hands every window the set. A window adopts them to show them and to bind their shortcuts. It never forwards a "triggered" signal.
 - **Where a pop-out can't perform one, its `VaultWindow` connects it.** A pop-out has Back and Forward of its own, but only `VaultWindow` can build the pages they step to.
 - **Every action is added to its window,** so its shortcut works with the menu bar hidden. A window shortcut fires only in the active window, so sharing one action between windows is safe.
-- **An action that changes a setting changes it through the `Vault`,** and the window applies it on `configChanged`. So the setting is the only record of its state. A settings page sets its controls once, so a control whose setting an action also changes follows `configChanged` itself.
+- **An action that changes a setting changes it through the `Vault`,** and the window applies it on `configChanged`. So the setting is the only record of its state. A settings page sets its controls once, so a control whose setting something else also changes, such as an action or another control on the page, follows `configChanged` itself.
 - **The editor's context menu has its own Undo and Redo,** which ask that editor's view. The window's actions mean "undo in the active pane", which would be the wrong view for an editor that isn't active.
 - **Clipboard and selection commands follow keyboard focus,** the editor or a text field. Their keys are not bound to the window: every text widget handles them itself, and a window binding would take Del from the file tree. The menu shows each key as a hint that binds nothing.
 
@@ -641,6 +642,7 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
 - **Every number the style draws with is a knob** in `ui/UiConstants.h`, prefixed `STYLE_`. Layout values that belong to a widget sit with that widget's other constants.
 - **A widget that paints itself uses the style's drawing, not a copy of it:** `ui/widgets/ButtonWash.h` for a flat button's panel, `Style::buttonWash` or `Style::divider` for a shade, `Colors::blend` to mix one.
 - **Every one-pixel line is drawn by `Hairline::draw`** (`ui/widgets/Hairline.h`), a whole number of device pixels thick. Drawn any other way, lines meant to match come out in two thicknesses at a fractional scale.
+- **A drop-down list opens as a list, not a menu** (`SH_ComboBox_Popup`), so Qt places it and limits its length. A box whose list can be long sets `COMBO_MAX_VISIBLE_ITEMS`. The style still draws the list as a menu.
 - **Every splitter the user can drag is a `Splitter`,** whose dividers light up. A lit one is painted thicker over the widgets beside it, never laid out thicker.
 - **A widget that moves under a still pointer has its hover brought up to date** (`ui/widgets/HoverSync.h`). Qt works out which widget is under the mouse only when the mouse moves. For the same reason, every scrollable item view calls `HoverSync::followScrollBars` where it's set up.
 
@@ -657,6 +659,7 @@ A dialog run with `exec()` spins a nested event loop on its caller's stack. If t
 A vault's themes and accents (`VaultConfig`) become two palettes per window, made by the free functions in `ui/ThemePalettes.h` and set by `BaseWindow::applyPalettes_`: the window's on the window itself, and the editor's on each pane's pages, header, and current tab (`TabPaneLeaf::setEditorPalette`). Nothing else in the app knows about themes; a widget reads its palette.
 
 - **One order for each part's accent** (`ThemePalettes::accent`): the vault's choice, the custom theme's, the system's. Neither part takes anything from the other.
+- **Matching the themes is done when one is chosen,** by the settings page (`SettingsAppearancePage::matchOtherTheme_`), which sets the other part's theme too. A vault still stores two themes, and the palettes are made from them the same way, matched or not. So the switch changes nothing until a theme is chosen, and a window-only theme can go around an editor theme.
 - **A palette holds only what was chosen.** Qt fills in the rest from the widget's parent, then from the application's palette, and keeps it current. An editor's palette always sets its accent, since one left unset would come from the window.
 - **Light and dark are Fernanda's own palettes,** in the colors Qt uses on Windows. Qt has one light or dark mode for the whole application, and two vaults, or one window's two parts, may differ.
 - **A palette stops at a window unless told otherwise.** `Style::polish` sets `Qt::WA_WindowPropagation` on every window with a parent, so dialogs and menus take their vault's palette and follow a change while open. Fonts pass down the same way, so a menu opened on text with a font of its own is given the window as its parent. Tooltips keep the system's.
@@ -734,6 +737,7 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **Character backgrounds behind Markdown code.** Built, then replaced by painted panels. A character's background can neither round its corners nor fill a code block's width.
 - **The link hand as the viewport's own pointer.** Built, then replaced by the override pointer (see "The text editor"). On Windows a hand stayed on screen after a link replaced the view.
 - **Search highlights as the editor's extra selections.** Qt checks every one against every paragraph and line it paints, and a single letter matches hundreds of times on a screen of prose.
+- **The current line highlight as an extra selection.** Built, then replaced by a painted band. Qt paints one that runs past the text in two pieces, which left a hairline gap between them on some lines. It also took away any background the text had of its own.
 - **`QTextDocument::find` for search.** It took a hundred times as long as searching each line's text directly, and the search runs on every keystroke.
 - **Selection handles painted on an overlay widget** (Hearth's way). The overlay had to be realigned with the editor on every update.
 - **An event filter for the typing helpers** (Hearth's `KeyFilters`). The editor already overrides its key handling, so offering the key there first is one call.
@@ -759,6 +763,7 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **Each platform's own style.** The Windows styles draw parts of themselves in colors of their own rather than the palette's, and Windows 10's has no dark mode.
 - **Setting Qt's color scheme for Light and Dark** (`QStyleHints::setColorScheme`). It's one mode for the whole application, so two vaults couldn't differ, nor a window and its editor.
 - **One accent color for the window and the editor.** Built, then replaced by one for each. One color had to read on two backgrounds. Letting the editor's fall back to the window's was built next, and had the same trouble wherever the fallback was used.
+- **Drop-down lists opened as menus, the selected row over the box** (Fusion's way). Qt then ignores any limit on rows, so the font list filled the screen. Cutting it short leaves it far from its box, since Qt places it by its full length. Built with placement of Fernanda's own, then dropped: the list could be seen to jump, and it took more code than it was worth.
 - **A process-wide pixmap cache for icons.** A global store, against the no-singletons rule.
 - **Other ways to sharpen small icons.** Shifting the drawing half a pixel does nothing for diagonals and blurs some glyphs. Drawing a glyph one pixel smaller sharpens a + and blurs a file. No one size is sharp at every scale. Glyphs are drawn four times larger and scaled down instead (`Glyph::render`).
 - **Merriweather and Merriweather Sans, bundled as variable fonts.** Built, then replaced by static Literata and Lato. A variable font's named instances came out as families of their own on Windows. Neither is hinted, and at 12 pt on a 100% display their letters came out thin and blocky. PT Serif and PT Sans came between, and were dropped for how PT Serif looked. A bundled font should be static, and should hold up at that size.

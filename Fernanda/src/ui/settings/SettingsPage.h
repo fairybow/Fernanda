@@ -79,13 +79,14 @@ public:
 // (Vault::onConfigChanged_). Nothing flows back: a page is the only editor of
 // most of its settings (one window per vault, one dialog per window, built
 // once and hidden between uses), so those controls can't go stale. A hand edit
-// of a config file is read only when the vault next opens. Four things on the
-// pages aren't settings the page alone changes, and follow their owners
+// of a config file is read only when the vault next opens. Five things on the
+// pages can change other than by their own controls, and follow their owners
 // instead: the General page's, which are App's, shared by every vault's
 // dialog; the state of the vault's snapshots and backups on their pages, which
 // a job changes as it runs; the Appearance page's accent colors, which are the
-// themes' or the system's until the user chooses; and its menu bar switch,
-// which Ctrl+M flips from the window (see each)
+// themes' or the system's until the user chooses; its themes, since choosing
+// one can choose the other; and its menu bar switch, which Ctrl+M flips from
+// the window (see each)
 class SettingsPage : public QScrollArea
 {
     Q_OBJECT
