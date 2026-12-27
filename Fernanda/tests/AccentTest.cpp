@@ -115,6 +115,25 @@ private slots:
         combo->hidePopup();
     }
 
+    // Windows asks for the animation, in which a stand-in window shows the
+    // list's shadow as black
+    void aDropDownListOpensWithoutRolling()
+    {
+        QApplication::setEffectEnabled(Qt::UI_General, true);
+        QApplication::setEffectEnabled(Qt::UI_AnimateCombo, true);
+        QApplication::setStyle(new Style);
+
+        QWidget window{};
+        auto* combo = new QComboBox(&window);
+        combo->addItems({ u"One"_s, u"Two"_s });
+        window.show();
+        combo->showPopup();
+
+        for (const auto* widget : QApplication::topLevelWidgets()) {
+            QVERIFY(!widget->inherits("QRollEffect"));
+        }
+    }
+
     // A dialog, a widget in it, and a menu, open while the window's accent
     // changes, then goes back to the application's. Their other colors stay the
     // application's throughout

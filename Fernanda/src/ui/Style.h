@@ -17,6 +17,7 @@
 
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
+#include <QApplication>
 #include <QBrush>
 #include <QColor>
 #include <QComboBox>
@@ -171,6 +172,16 @@ public:
         }
 
         softenWindow(palette);
+    }
+
+    // Drop-down lists open at once, though Windows has them roll open. Qt rolls
+    // one with a picture of it, in a window that isn't see-through, where the
+    // list's shadow (drawMenuPanel_) and rounded corners come out on black. The
+    // system's choice is read once, before this
+    void polish(QApplication* application) override
+    {
+        QProxyStyle::polish(application);
+        QApplication::setEffectEnabled(Qt::UI_AnimateCombo, false);
     }
 
     // Fusion asks for hover events on buttons, combo boxes, sliders, and scroll
