@@ -519,7 +519,7 @@ Themes and accents show everywhere at once, pop-outs and open dialogs included.
 
 ### Custom themes
 
-Fernanda comes with ten:
+Fernanda comes with these:
 
 | Theme | Colors | For |
 |---|---|---|
@@ -527,6 +527,8 @@ Fernanda comes with ten:
 | Kraken | White ink and teal on soft black, the dark counterpart to Cuttlefish | Window and editor |
 | Lapis | Beige and gold on deep blue | Window and editor |
 | Limestone | Deep blue and brown on beige, the light counterpart to Lapis | Window and editor |
+| Hearth | Cream and orange on dark brown | Window and editor |
+| Oxblood | Cream and rose on dark red | Window and editor |
 | Pocket | An early handheld game's screen, grey-green | Window and editor |
 | Pocket (Alt) | The same, bright green | Window and editor |
 | Pocket (Shell) | The handheld's grey plastic, to go around either | Window |
