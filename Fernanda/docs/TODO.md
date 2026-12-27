@@ -5,6 +5,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Can't click out of Git commit title/summary fields when clicking elsewhere in the Git panel
+- [ ] Git title doesn't prepopulate when there's only one file (should do as Desktop does, and say "Update settings.json" for example)
 - [ ] .themes folder doesn't rebuild if deleted. Probably should. The others, .backups and .snapshots have triggers to rebuild, but that one doesn't
 - [ ] Corkboards: how would that work? Perhaps a corkboard file that's placed within a folder and then acts on that folder. So, a user has a folder for their chapters and they can add a corkboard to that folder and open it to add notes to files and rearrange? Is that good enough?
 - [ ] Exporting a draft: would involve some sort of ongoing checked list that includes and orders files for the export
