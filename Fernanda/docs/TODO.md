@@ -5,6 +5,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Gloss (name?) file for mapping/planning translations
 - [ ] Can't click out of Git commit summary/description fields when clicking elsewhere in the Git panel
 - [ ] Git summary doesn't prepopulate when there's only one file (should do as Desktop does, and say "Update settings.json" for example)
 - [ ] .themes folder doesn't rebuild if deleted. Probably should. The others, .backups and .snapshots have triggers to rebuild, but that one doesn't
