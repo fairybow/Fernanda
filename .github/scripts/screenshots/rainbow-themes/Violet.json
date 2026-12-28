@@ -1,0 +1,14 @@
+{
+    "window": {
+        "background": "#6f2c94",
+        "fields": "#843bab",
+        "text": "#fcf1ff",
+        "accent": "#ffc4dc"
+    },
+    "editor": {
+        "background": "#843bab",
+        "lineHighlight": "#9857bb",
+        "text": "#fcf1ff",
+        "accent": "#ffc4dc"
+    }
+}
