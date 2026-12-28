@@ -648,6 +648,128 @@ private slots:
             f.key(u".fernanda/order.json"_s));
     }
 
+    // The first place in a folder by name gives it an order: what it showed,
+    // with the one change. The rows' nodes are the same ones
+    void placeGivesAFolderItsOwnOrder()
+    {
+        Fixture_ f{};
+        f.makeFile(u"Drafts/Part One/a.txt"_s);
+        f.makeFile(u"Drafts/Epilogue.txt"_s);
+        f.makeFile(u"Drafts/Prologue.txt"_s);
+        f.start();
+        QPersistentModelIndex prologue(f.index(u"Drafts/Prologue.txt"_s));
+        QSignalSpy changed(f.model, &VaultTreeModel::ordersChanged);
+        QVERIFY(!f.model->hasOrder(f.index(u"Drafts"_s)));
+
+        QVERIFY(f.vault->place(
+            f.key(u"Drafts/Prologue.txt"_s),
+            f.key(u"Drafts/Part One"_s)));
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Prologue"_s, u"Part One"_s, u"Epilogue"_s }));
+        QCOMPARE(prologue.row(), 0);
+        QCOMPARE(changed.size(), 1);
+        QVERIFY(f.model->hasOrder(f.index(u"Drafts"_s)));
+        QVERIFY(!f.model->hasOrder(f.index(u"Drafts/Part One"_s)));
+        QVERIFY(!f.model->hasOrder(QModelIndex{}));
+        QVERIFY(!f.model->hasOrder(prologue));
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList(
+                { u"Prologue.txt"_s, u"Part One"_s, u"Epilogue.txt"_s }));
+
+        // Before nothing is last
+        QVERIFY(f.vault->place(f.key(u"Drafts/Prologue.txt"_s), PathKey{}));
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Part One"_s, u"Epilogue"_s, u"Prologue"_s }));
+    }
+
+    void placeWorksAtTheTopLevel()
+    {
+        Fixture_ f{};
+        f.makeFile(u"a.txt"_s);
+        f.makeFile(u"b.txt"_s);
+        f.start();
+
+        QVERIFY(f.vault->place(f.key(u"b.txt"_s), f.key(u"a.txt"_s)));
+
+        QCOMPARE(f.rows(), QStringList({ u"b"_s, u"a"_s }));
+        QVERIFY(f.model->hasOrder(QModelIndex{}));
+        QCOMPARE(
+            f.writtenOrder(u"/"_s),
+            QStringList({ u"b.txt"_s, u"a.txt"_s }));
+    }
+
+    // Storm's file is gone, and its name is still listed until the folder is
+    // rearranged
+    void placeDropsTheNamesOfMissingEntries()
+    {
+        Fixture_ f{};
+        f.makeFile(u"Drafts/Prologue.txt"_s);
+        f.makeFile(u"Drafts/Epilogue.txt"_s);
+        f.writeOrders(
+            R"({ "Drafts": [ "Prologue.txt", "Storm.txt", "Epilogue.txt" ] })");
+        f.start();
+
+        QVERIFY(f.vault->place(
+            f.key(u"Drafts/Epilogue.txt"_s),
+            f.key(u"Drafts/Prologue.txt"_s)));
+
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList({ u"Epilogue.txt"_s, u"Prologue.txt"_s }));
+    }
+
+    void sortByNameDropsAFoldersOrder()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+
+        QVERIFY(f.vault->sortByName(f.key(u"Drafts"_s)));
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Epilogue"_s, u"Prologue"_s, u"Storm"_s }));
+        QVERIFY(!f.model->hasOrder(f.index(u"Drafts"_s)));
+        QVERIFY(f.writtenOrder(u"Drafts"_s).isEmpty());
+    }
+
+    void aDamagedFileRefusesANewOrder()
+    {
+        Fixture_ f{};
+        f.makeFile(u"a.txt"_s);
+        f.makeFile(u"b.txt"_s);
+        QByteArray damaged("{ not json");
+        f.writeOrders(damaged);
+        f.start();
+
+        QVERIFY(!f.vault->place(f.key(u"b.txt"_s), f.key(u"a.txt"_s)));
+
+        QCOMPARE(f.rows(), QStringList({ u"a"_s, u"b"_s }));
+        QVERIFY(!f.vault->sortByName(f.key()));
+        QCOMPARE(f.readOrders(), damaged);
+    }
+
+    // A folder in the file's place makes any write to it fail. It reads as
+    // damaged from the start, so the folder is put there only once the vault
+    // is open, with nothing left to read
+    void anOrderThatCannotBeSavedIsUndone()
+    {
+        Fixture_ f{};
+        f.makeFile(u"a.txt"_s);
+        f.makeFile(u"b.txt"_s);
+        f.start();
+        f.makeFolder(u".fernanda/order.json"_s);
+
+        QVERIFY(!f.vault->place(f.key(u"b.txt"_s), f.key(u"a.txt"_s)));
+
+        QCOMPARE(f.rows(), QStringList({ u"a"_s, u"b"_s }));
+        QVERIFY(!f.model->hasOrder(QModelIndex{}));
+    }
+
     // --- Indexes, paths, and kinds ------------------------------------------
 
     void theInvalidIndexIsTheRoot()

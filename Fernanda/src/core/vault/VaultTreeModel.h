@@ -133,6 +133,13 @@ public:
         return indexOfNode_(node);
     }
 
+    // Whether a folder shows its entries in the user's own order. The invalid
+    // index is the vault root. False for a file
+    [[nodiscard]] bool hasOrder(const QModelIndex& index) const
+    {
+        return isDir(index) && orders_.isCustom(PathKey::of(pathOf(index)));
+    }
+
     // Read the folders' orders from their file again, and show every listed
     // folder in its order. For when something outside Fernanda may have changed
     // the file: nothing watches it
@@ -149,6 +156,7 @@ public:
 
         orders_ = orders;
         arrangeSubtree_(rootNode_);
+        emit ordersChanged();
     }
 
     // --- Vault-facing: around the Vault's own disk operations ---------------
@@ -164,6 +172,43 @@ public:
         if (auto node = findNode_(absolute, Fetch_::No)) {
             unwatchSubtree_(node);
         }
+    }
+
+    // Put an entry right before another in the same folder, or last when before
+    // is empty, or is no longer there. A folder sorted by name takes the order
+    // it shows now, with this one change. The order becomes exactly what the
+    // folder shows, so a name kept there for an entry that's gone is dropped.
+    // Returns false, leaving the folder as it was, if the order couldn't be
+    // saved, as when the file is damaged
+    bool place(const Coco::Path& entry, const Coco::Path& before)
+    {
+        auto folder = entry.parent();
+
+        return arrange_(folder, [&](FolderOrders& orders) {
+            QList<PathKey> keys{};
+            auto entry_key = PathKey::of(entry);
+
+            for (const auto& shown : shownEntries_(folder)) {
+                auto key = PathKey::of(folder / shown.name);
+
+                if (key != entry_key) {
+                    keys << key;
+                }
+            }
+
+            auto at = keys.indexOf(PathKey::of(before));
+            keys.insert(at < 0 ? keys.size() : at, entry_key);
+            orders.set(PathKey::of(folder), keys);
+        });
+    }
+
+    // Sort a folder by name again, dropping its order. The folders inside it
+    // keep theirs. Returns as place does
+    bool sortByName(const Coco::Path& folder)
+    {
+        return arrange_(folder, [&](FolderOrders& orders) {
+            orders.clear(PathKey::of(folder));
+        });
     }
 
     // Undo releaseWatches after a disk operation that failed and left the
@@ -356,6 +401,10 @@ public:
     }
 
 signals:
+    // Some folder's order changed, or a folder gained or lost one (hasOrder).
+    // Any rows that moved were announced as rows are
+    void ordersChanged();
+
     // The folders' orders were written to their file, at key
     void ordersWritten(const PathKey& key);
 
@@ -410,26 +459,55 @@ private:
 
     // Make one change to the folders' orders, and write them. change is given
     // the orders, as the file has them now, and returns whether it changed
-    // anything. Does nothing while the file is damaged, or once the vault's
-    // folder is gone
-    template <typename ChangeT> void changeOrders_(const ChangeT& change)
+    // anything. Does nothing while the file is damaged. Returns whether the
+    // file has the orders as they now are
+    template <typename ChangeT> bool changeOrders_(const ChangeT& change)
     {
         reloadOrders();
 
-        if (ordersDamaged_ || !change(orders_) || !ensureVaultDotDir(root_)) {
-            return;
+        if (ordersDamaged_) {
+            return false;
         }
 
+        if (!change(orders_)) {
+            return true;
+        }
+
+        emit ordersChanged();
         auto path = orderPath_();
 
-        if (orders_.write(path, Io::CreateDirs::No)) {
-            emit ordersWritten(PathKey::of(path));
+        if (!ensureVaultDotDir(root_) ||
+            !orders_.write(path, Io::CreateDirs::No)) {
+            return false;
         }
+
+        emit ordersWritten(PathKey::of(path));
+        return true;
+    }
+
+    // Change one folder's order as the user asked, and show it. A change that
+    // can't be saved is undone, by going back to what the file has
+    template <typename ChangeT>
+    bool arrange_(const Coco::Path& folder, const ChangeT& change)
+    {
+        auto saved = changeOrders_([&](FolderOrders& orders) {
+            change(orders);
+            return true;
+        });
+
+        if (!saved) {
+            reloadOrders();
+        }
+
+        if (auto node = findNode_(folder, Fetch_::No)) {
+            arrangeSubtree_(node);
+        }
+
+        return saved;
     }
 
     // List everything a folder shows in its order, if it has one, but the
-    // entry at except, which is about to be placed (FolderOrders::listShown).
-    // A folder nothing has listed is read from disk
+    // entry at except, which is about to be placed (FolderOrders::listShown)
     bool listShown_(
         FolderOrders& orders,
         const Coco::Path& folder,
@@ -441,20 +519,28 @@ private:
             return false;
         }
 
-        auto node = findNode_(folder, Fetch_::No);
-        QList<VaultTreeEntry> shown{};
-
-        if (node && node->listed) {
-            shown = childEntries_(node);
-        } else {
-            shown = orders.arranged(folder_key, byName_(readEntries_(folder)));
-        }
+        auto shown = shownEntries_(folder);
 
         shown.removeIf([&](const VaultTreeEntry& entry) {
             return PathKey::of(folder / entry.name) == except;
         });
 
         return orders.listShown(folder_key, shown);
+    }
+
+    // What a folder shows, or would, in order. A folder nothing has listed is
+    // read from disk
+    [[nodiscard]] QList<VaultTreeEntry> shownEntries_(const Coco::Path& folder)
+    {
+        auto node = findNode_(folder, Fetch_::No);
+
+        if (node && node->listed) {
+            return childEntries_(node);
+        }
+
+        return orders_.arranged(
+            PathKey::of(folder),
+            byName_(readEntries_(folder)));
     }
 
     [[nodiscard]] static QList<VaultTreeEntry>

@@ -179,6 +179,7 @@ inline constexpr auto ACCENT_RESET_BUTTON_ICON_ROLE = QPalette::ButtonText;
 inline constexpr auto TREE_FILE_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto TREE_FOLDER_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto TREE_CHEVRON_ICON_ROLE = QPalette::PlaceholderText;
+inline constexpr auto TREE_ORDER_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto DRAWER_CHEVRON_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto DRAWER_COMMON_VAULT_ICON_ROLE = QPalette::PlaceholderText;
 inline constexpr auto DRAWER_TITLE_ROLE = QPalette::PlaceholderText;
@@ -226,6 +227,14 @@ inline constexpr auto SPLITTER_LIT_ROLE = QPalette::Accent;
 // Fed to QTreeView::setAutoExpandDelay, whose own timer does the expanding
 inline constexpr int TREE_AUTO_EXPAND_MS = 700;
 
+// The line between two rows of a vault tree where a dragged entry would land
+// (VaultTreeView). EDGE is how much of a folder's row, at its top and at its
+// bottom, means beside the folder rather than into it, as a share of the row's
+// height
+inline constexpr int TREE_DROP_LINE_THICKNESS = 2;
+inline constexpr auto TREE_DROP_LINE_ROLE = QPalette::Accent;
+inline constexpr qreal TREE_DROP_EDGE = 0.25;
+
 // The labels at the right end of an item-view row (ui/widgets/RowBadges.h): a
 // vault tree's file extensions, and Go to File's RECENT and COMMON.
 // FONT_SCALE shrinks the row's font for the letters; H_PADDING / V_PADDING
@@ -248,6 +257,12 @@ inline constexpr int ROW_BADGE_RADIUS = 3;
 // EXTENT is the glyph's square size
 inline constexpr auto TREE_ICONS_ENABLED = true;
 inline constexpr int TREE_ICON_EXTENT = 14;
+
+// The mark at the right end of a folder's row, where a file's extension goes,
+// when the folder is in an order of the user's own (VaultTreeItemDelegate).
+// ENABLED false leaves it out. EXTENT is its square size
+inline constexpr auto TREE_ORDER_ICON_ENABLED = true;
+inline constexpr int TREE_ORDER_ICON_EXTENT = 14;
 
 // The expand / collapse chevron in the vault trees' branch column
 // (VaultTreeView), centered in its row's own indentation cell. Clamped to the

@@ -576,14 +576,6 @@ private:
                         .arg(absolute.nameQString()));
             });
 
-        // A move-drop: the Vault moves on disk and re-keys any open buffer
-        // under the moved entry, then its models retitle their tabs — same
-        // machinery as rename. Two failure messages: a name clash is the
-        // common, expected one, so an advisory existence check names it
-        // specifically (matching Obsidian, which refuses rather than suffixing
-        // or overwriting); the Vault's authoritative empty return covers the
-        // rest (locked, gone, disk error). On success, nudge a workspace save —
-        // a moved buffer's key, and so what workspace.json records, changed
         connect(
             tree,
             &VaultFileTree::moveRequested,
@@ -591,33 +583,98 @@ private:
             [this, vault](
                 const Coco::Path& absoluteSource,
                 const Coco::Path& absoluteDestDir) {
-                auto target = absoluteDestDir / absoluteSource.nameQString();
-                if (target.exists()) {
-                    QMessageBox::warning(
-                        this,
-                        tr("Couldn't move"),
-                        tr("An item named \"%1\" already exists in that "
-                           "folder.")
-                            .arg(absoluteSource.nameQString()));
-                    return;
-                }
-
-                if (vault
-                        ->move(
-                            PathKey::of(absoluteSource),
-                            PathKey::of(absoluteDestDir))
-                        .isEmpty()) {
-                    QMessageBox::warning(
-                        this,
-                        tr("Move failed"),
-                        tr("Could not move \"%1\". It may be locked or open in "
-                           "another program.")
-                            .arg(absoluteSource.nameQString()));
-                    return;
-                }
-
-                emit entryRelocated();
+                move_(vault, absoluteSource, absoluteDestDir);
             });
+
+        // A drop between two rows: moved first, if it came from another folder,
+        // then placed in the order there
+        connect(
+            tree,
+            &VaultFileTree::placeRequested,
+            this,
+            [this, vault](
+                const Coco::Path& absoluteSource,
+                const Coco::Path& absoluteDestDir,
+                const Coco::Path& absoluteBefore) {
+                auto entry = PathKey::of(absoluteSource);
+
+                if (absoluteSource.parent() != absoluteDestDir) {
+                    entry = move_(vault, absoluteSource, absoluteDestDir);
+                }
+
+                if (entry.isEmpty()) {
+                    return;
+                }
+
+                if (!vault->place(entry, PathKey::of(absoluteBefore))) {
+                    warnOrderNotSaved_();
+                }
+            });
+
+        // Sort by name: the tree already confirmed
+        connect(
+            tree,
+            &VaultFileTree::sortByNameRequested,
+            this,
+            [this, vault](const Coco::Path& absoluteDir) {
+                if (!vault->sortByName(PathKey::of(absoluteDir))) {
+                    warnOrderNotSaved_();
+                }
+            });
+    }
+
+    // Move an entry of the vault into one of its folders, and return its new
+    // key, or an empty one, having told the user why, when it couldn't be. The
+    // Vault moves on disk and re-keys any open buffer under the moved entry,
+    // then its models retitle their tabs — same machinery as rename. Two
+    // failure messages: a name clash is the common, expected one, so an
+    // advisory existence check names it specifically (matching Obsidian, which
+    // refuses rather than suffixing or overwriting); the Vault's authoritative
+    // empty return covers the rest (locked, gone, disk error). On success,
+    // nudge a workspace save — a moved buffer's key, and so what
+    // workspace.json records, changed
+    PathKey move_(
+        Vault* vault,
+        const Coco::Path& absoluteSource,
+        const Coco::Path& absoluteDestDir)
+    {
+        auto target = absoluteDestDir / absoluteSource.nameQString();
+        if (target.exists()) {
+            QMessageBox::warning(
+                this,
+                tr("Couldn't move"),
+                tr("An item named \"%1\" already exists in that folder.")
+                    .arg(absoluteSource.nameQString()));
+            return {};
+        }
+
+        auto moved = vault->move(
+            PathKey::of(absoluteSource),
+            PathKey::of(absoluteDestDir));
+
+        if (moved.isEmpty()) {
+            QMessageBox::warning(
+                this,
+                tr("Move failed"),
+                tr("Could not move \"%1\". It may be locked or open in another "
+                   "program.")
+                    .arg(absoluteSource.nameQString()));
+            return {};
+        }
+
+        emit entryRelocated();
+        return moved;
+    }
+
+    void warnOrderNotSaved_()
+    {
+        QMessageBox::warning(
+            this,
+            tr("Couldn't change the order"),
+            tr("The new order couldn't be saved. The file that holds it, "
+               ".fernanda/order.json in the vault's folder, may be damaged or "
+               "locked by another program. If it's damaged, fix it or delete "
+               "it, then try again."));
     }
 };
 

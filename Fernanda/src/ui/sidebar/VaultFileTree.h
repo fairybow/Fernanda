@@ -178,6 +178,18 @@ signals:
         const Coco::Path& absoluteSource,
         const Coco::Path& absoluteDestDir);
 
+    // A committed drop between two rows of this tree: put absoluteSource in
+    // absoluteDestDir, its own folder or another, right before absoluteBefore,
+    // or last when that's empty. Relayed and mapped as a move is
+    void placeRequested(
+        const Coco::Path& absoluteSource,
+        const Coco::Path& absoluteDestDir,
+        const Coco::Path& absoluteBefore);
+
+    // The context menu asked to sort a folder by name again, or the vault
+    // root, and the user confirmed
+    void sortByNameRequested(const Coco::Path& absoluteDir);
+
     // The user expanded or collapsed a folder. Programmatic restore expansions
     // are suppressed (applyingRestore_), so this fires only for a genuine user
     // toggle — WorkspaceFile hangs a debounced workspace.json save on it
@@ -235,6 +247,12 @@ private:
             this,
             &VaultFileTree::moveRequested);
 
+        connect(
+            tree_,
+            &VaultTreeView::placeRequested,
+            this,
+            &VaultFileTree::placeRequested);
+
         // Expansion persistence. A user expand/collapse nudges a debounced
         // workspace save; the applyingRestore_ guard keeps restore's own
         // expands from counting as user action
@@ -275,6 +293,7 @@ private:
         if (!index.isValid()) {
             QMenu menu(this);
             addCreateActions_(menu, model_->root());
+            maybeAddSortByNameAction_(menu, index);
             menu.exec(global);
             return;
         }
@@ -288,11 +307,13 @@ private:
         // gets none); a file instead gets the three explicit opens — Open in
         // new tab / Open to the right / Open in new window — since a
         // double-click replaces the active tab unless it's pinned, and these
-        // are how you force a new tab, a split, or a window. Both kinds then
+        // are how you force a new tab, a split, or a window. A folder in an
+        // order of its own can be sorted by name again. Both kinds then
         // offer Rename, a plain-text or Markdown file its conversion, and
         // Delete behind its own separator so the destructive item sits apart
         if (is_dir) {
             addCreateActions_(menu, absolute);
+            maybeAddSortByNameAction_(menu, index);
             menu.addSeparator();
         } else {
             addOpenActions_(menu, absolute);
@@ -365,6 +386,59 @@ private:
             [this, absolute] {
                 emit openRequested(absolute, OpenMode::NewWindow);
             });
+    }
+
+    // Sort by name, for a folder in an order of its own, or the vault root (an
+    // invalid index) in one. Any other already is, so it gets no item
+    void maybeAddSortByNameAction_(QMenu& menu, const QModelIndex& folder)
+    {
+        if (!model_->hasOrder(folder)) {
+            return;
+        }
+
+        menu.addSeparator();
+
+        connect(
+            menu.addAction(tr("Sort by name")),
+            &QAction::triggered,
+            this,
+            [this, absolute = model_->pathOf(folder)] {
+                promptSortByName_(absolute);
+            });
+    }
+
+    // Confirm, then emit the resolved intent. Asked because the order can't be
+    // brought back. Cancel is the default, as for a delete
+    void promptSortByName_(const Coco::Path& absolute)
+    {
+        QMessageBox box(this);
+        box.setIcon(QMessageBox::Warning);
+        box.setWindowTitle(tr("Sort by name"));
+
+        if (absolute == model_->root()) {
+            box.setText(
+                tr("Are you sure you want to sort the top level of this vault "
+                   "by name?"));
+        } else {
+            box.setText(tr("Are you sure you want to sort \"%1\" by name?")
+                            .arg(absolute.nameQString()));
+        }
+
+        box.setInformativeText(
+            tr("The order you put its files and folders in will be lost."));
+
+        auto* sort_button =
+            box.addButton(tr("Sort by name"), QMessageBox::DestructiveRole);
+        auto* cancel_button = box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(cancel_button);
+        box.setEscapeButton(cancel_button);
+
+        box.exec();
+        if (box.clickedButton() != sort_button) {
+            return;
+        }
+
+        emit sortByNameRequested(absolute);
     }
 
     void addRenameAction_(QMenu& menu, const Coco::Path& absolute, bool isDir)

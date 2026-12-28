@@ -15,20 +15,27 @@
 
 #pragma once
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QColor>
+#include <QEvent>
+#include <QHelpEvent>
 #include <QIcon>
 #include <QModelIndex>
 #include <QObject>
 #include <QPainter>
 #include <QPalette>
+#include <QRect>
 #include <QSize>
 #include <QString>
 #include <QStyle>
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
+#include <QToolTip>
 #include <QTreeView>
 #include <QWidget>
+#include <QtMinMax>
+#include <QtTypes>
 
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
@@ -50,6 +57,9 @@ namespace Fernanda::Ui {
 // Every file gets one but those of the unlabeled type, the type the window's
 // vault gives new files (setUnlabeledExtension); folders never do. As the
 // view narrows, the name elides; the badge never does.
+//
+// A folder in an order of the user's own has a mark in the badge's place, with
+// a tooltip saying so. TREE_ORDER_ICON_ENABLED turns it off.
 //
 // The glyphs are a deliberate divergence: core Obsidian's explorer shows none.
 // They live here, not in the model, because the model is QtCore-only and a
@@ -98,6 +108,11 @@ public:
         QStyleOptionViewItem opt(option);
         initStyleOption(&opt, index);
 
+        if (hasOrderMark_(index)) {
+            paintOrdered_(painter, opt);
+            return;
+        }
+
         auto badge = badgeOf_(index);
         if (badge.isEmpty()) {
             QStyledItemDelegate::paint(painter, option, index);
@@ -114,9 +129,33 @@ public:
         RowBadges::paint(painter, opt, badge, badge_font, badge_rect, false);
     }
 
+    // The tooltip of the mark on a folder with an order of its own. Only over
+    // the mark: the rest of the row has none
+    bool helpEvent(
+        QHelpEvent* event,
+        QAbstractItemView* view,
+        const QStyleOptionViewItem& option,
+        const QModelIndex& index) override
+    {
+        if (event->type() == QEvent::ToolTip && hasOrderMark_(index)) {
+            auto mark = orderMarkRect_(option.rect);
+
+            if (mark.contains(event->pos())) {
+                QToolTip::showText(
+                    event->globalPos(),
+                    tr("Custom order"),
+                    view->viewport(),
+                    mark);
+                return true;
+            }
+        }
+
+        return QStyledItemDelegate::helpEvent(event, view, option, index);
+    }
+
 protected:
-    // Both paint paths come through here (the badgeless one inside
-    // QStyledItemDelegate::paint, the badged one explicitly), and so does
+    // Every paint path comes through here (the plain one inside
+    // QStyledItemDelegate::paint, the others explicitly), and so does
     // sizeHint, which is what makes the row's layout account for the glyph
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index)
         const override
@@ -140,6 +179,7 @@ private:
     static constexpr auto FILE_ICON_PATH_ = ":/lucide/File.svg";
     static constexpr auto FOLDER_ICON_PATH_ = ":/lucide/Folder.svg";
     static constexpr auto FOLDER_OPEN_ICON_PATH_ = ":/lucide/FolderOpen.svg";
+    static constexpr auto ORDER_ICON_PATH_ = ":/lucide/ListFilter.svg";
 
     // One cache per glyph, each rendered on the first row that needs it (a tree
     // with no expanded folder never renders FolderOpen) and again whenever the
@@ -150,6 +190,60 @@ private:
     Glyph::Cache fileIcon_{};
     Glyph::Cache folderIcon_{};
     Glyph::Cache folderOpenIcon_{};
+    Glyph::Cache orderIcon_{};
+
+    [[nodiscard]] bool hasOrderMark_(const QModelIndex& index) const
+    {
+        return TREE_ORDER_ICON_ENABLED && treeModel_->hasOrder(index);
+    }
+
+    // Against the row's right edge, as a file's badge is
+    [[nodiscard]] static QRect orderMarkRect_(const QRect& rowRect)
+    {
+        auto extent = qMin(TREE_ORDER_ICON_EXTENT, rowRect.height());
+
+        return QRect(
+            rowRect.right() - ROW_BADGE_RIGHT_MARGIN - extent + 1,
+            rowRect.top() + (rowRect.height() - extent) / 2,
+            extent,
+            extent);
+    }
+
+    // A folder's row with its mark. The name ends before the mark, as a file's
+    // does before its badge
+    void paintOrdered_(QPainter* painter, QStyleOptionViewItem& option) const
+    {
+        auto style =
+            option.widget ? option.widget->style() : QApplication::style();
+        auto mark = orderMarkRect_(option.rect);
+
+        option.text = RowBadges::nameElidedBefore(option, style, mark.left());
+        style->drawControl(
+            QStyle::CE_ItemViewItem,
+            &option,
+            painter,
+            option.widget);
+
+        if (mark.isEmpty()) {
+            return;
+        }
+
+        painter->drawPixmap(
+            mark.topLeft(),
+            orderIcon_.pixmap(
+                QString::fromLatin1(ORDER_ICON_PATH_),
+                mark.width(),
+                option.palette.color(
+                    RowBadges::colorGroupOf(option.state),
+                    TREE_ORDER_ICON_ROLE),
+                dprOf_(option)));
+    }
+
+    [[nodiscard]] static qreal dprOf_(const QStyleOptionViewItem& option)
+    {
+        return option.widget ? option.widget->devicePixelRatioF()
+                             : qApp->devicePixelRatio();
+    }
 
     // The extension without its dot, uppercased ("PDF", "FOUNTAIN"). Folders
     // and files of the unlabeled type get none. Every listed file has an
@@ -192,14 +286,15 @@ private:
                                   : FOLDER_ICON_PATH_;
         auto role = is_dir ? TREE_FOLDER_ICON_ROLE : TREE_FILE_ICON_ROLE;
 
-        auto dpr = option->widget ? option->widget->devicePixelRatioF()
-                                  : qApp->devicePixelRatio();
         auto color =
             option->palette.color(RowBadges::colorGroupOf(option->state), role);
 
         option->features |= QStyleOptionViewItem::HasDecoration;
-        option->icon =
-            cache.icon(QString::fromLatin1(path), TREE_ICON_EXTENT, color, dpr);
+        option->icon = cache.icon(
+            QString::fromLatin1(path),
+            TREE_ICON_EXTENT,
+            color,
+            dprOf_(*option));
         option->decorationSize = QSize(TREE_ICON_EXTENT, TREE_ICON_EXTENT);
     }
 };

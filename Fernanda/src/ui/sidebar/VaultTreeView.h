@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <limits>
+
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QColor>
@@ -37,6 +39,7 @@
 #include <QTreeView>
 #include <QWidget>
 #include <QtMinMax>
+#include <QtNumeric>
 
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
@@ -55,7 +58,8 @@ namespace Fernanda::Ui {
 using namespace Qt::StringLiterals;
 
 // The QTreeView inside a VaultFileTree. A plain tree, plus one feature:
-// dragging an entry to move it.
+// dragging an entry to move it to another folder, or to another place in the
+// order of its own.
 //
 // It does NOT use the item view's built-in model DnD. A model-driven drop would
 // move the file on disk behind the BufferStore's re-keying, watcher, and
@@ -63,8 +67,15 @@ using namespace Qt::StringLiterals;
 // it: DropOnly disables the base's model-driven drag start (we start our own
 // QDrag, TabBar-style), while leaving the view a drop target so our own
 // drag-event overrides run. The drop never touches disk here — it resolves the
-// destination and emits moveRequested; the Sidebar maps that to the owning
-// Vault's move.
+// destination and emits moveRequested or placeRequested; the Sidebar maps that
+// to the owning Vault.
+//
+// What a drop would do is worked out in one place (dropAt_), which the accept
+// state, what's drawn, and the drop itself all read. Between two rows, marked
+// by a line, places the entry there. Onto a folder, marked by a wash over it,
+// moves the entry in. Only the entry's own folder, or one that has an order,
+// takes an entry between rows: a move into a folder sorted by name leaves it
+// sorted by name.
 //
 // Scope is the vault root: a drag is accepted only if its source path lives
 // under the model's root, which forbids cross-vault drops (the common tree's
@@ -138,6 +149,14 @@ signals:
     void moveRequested(
         const Coco::Path& absoluteSource,
         const Coco::Path& absoluteDestDir);
+
+    // A committed drop between two rows: put absoluteSource in absoluteDestDir,
+    // its own folder or another, right before absoluteBefore, or last when
+    // that's empty. As with a move, only fired when it changes something
+    void placeRequested(
+        const Coco::Path& absoluteSource,
+        const Coco::Path& absoluteDestDir,
+        const Coco::Path& absoluteBefore);
 
 protected:
     // --- Branch column -------------------------------------------
@@ -281,6 +300,14 @@ protected:
 
     void dragMoveEvent(QDragMoveEvent* event) override
     {
+        auto drop = dropAt_(event->position().toPoint());
+
+        // The base restarts its auto-expand timer with this delay below. While
+        // the drop is between rows it must not fire: a pause to aim beside a
+        // folder would open it, and move the rows being aimed between
+        setAutoExpandDelay(
+            drop.between ? NO_AUTO_EXPAND_MS_ : TREE_AUTO_EXPAND_MS);
+
         // The base runs FIRST, for its side effects only: QTreeView restarts
         // its auto-expand timer here, and QAbstractItemView starts autoscroll
         // when the cursor nears an edge. Both ignore() the event by default
@@ -291,8 +318,8 @@ protected:
         // The base also sets its hover row from indexAt on every move, which
         // paints the ordinary mouse-over band on whatever row the cursor
         // happens to be over. During a drag that band is a lie: the drop lands
-        // in the destination FOLDER the overlay marks, not on the row being
-        // pointed at, and two highlights disagreeing is worse than one
+        // where the wash or the line marks, not on the row being pointed at,
+        // and two highlights disagreeing is worse than one
         HoverSync::clearView(this);
 
         // The base repaints only inside its can-decode branch, which our
@@ -300,19 +327,13 @@ protected:
         // stale instead of disappearing with the cursor
         viewport()->update();
 
-        // Resolve the hovered row ONCE: entryAt_ stats the path, and both the
-        // accept decision and the highlight need the same answer. Two lookups
-        // per move would be two stats and two chances to disagree
-        auto index = indexAt(event->position().toPoint());
-        auto entry = entryAt_(index);
-
-        if (wouldMove_(destDirOf_(entry))) {
+        if (drop.valid) {
             event->acceptProposedAction();
-            showOverlay_(index, entry);
         } else {
             event->ignore();
-            hideOverlay_();
         }
+
+        showDrop_(drop);
     }
 
     void dragLeaveEvent(QDragLeaveEvent* event) override
@@ -324,27 +345,34 @@ protected:
     void dropEvent(QDropEvent* event) override
     {
         auto src = dragged_.absolute;
-        auto dest_dir =
-            destDirOf_(entryAt_(indexAt(event->position().toPoint())));
-        auto moves = wouldMove_(dest_dir);
+        auto drop = dropAt_(event->position().toPoint());
 
         endDrag_(); // clears dragged_, so read what we need first
 
-        if (!moves) {
+        if (!drop.valid) {
             event->ignore();
             return;
         }
 
         event->setDropAction(Qt::MoveAction);
         event->accept();
-        emit moveRequested(src, dest_dir);
+
+        if (drop.between) {
+            emit placeRequested(src, drop.destDir, drop.before);
+        } else {
+            emit moveRequested(src, drop.destDir);
+        }
     }
 
 private:
     VaultTreeModel* treeModel_;
     VaultTreeItemDelegate* itemDelegate_ = nullptr;
 
-    QWidget* overlay_ = nullptr; // the target highlight
+    // Longer than any drag, which is as good as never
+    static constexpr int NO_AUTO_EXPAND_MS_ = std::numeric_limits<int>::max();
+
+    QWidget* overlay_ = nullptr; // the wash over a folder dropped onto
+    QWidget* line_ = nullptr;    // the line between rows dropped between
     QPoint dragStartPos_{};
     bool dragArmed_ = false;
 
@@ -372,6 +400,29 @@ private:
     // source can never survive into the next drag
     Entry_ dragged_{};
 
+    // What a drop at a point would do. Between two rows (between), the entry
+    // goes into destDir right before `before`, or last when that's empty.
+    // Otherwise it's moved into destDir. mark is what to draw, in viewport
+    // coordinates: the line's place, or the wash's. Not valid when the drop
+    // would change nothing, or can't be made
+    struct Drop_
+    {
+        Coco::Path destDir{};
+        Coco::Path before{};
+        QRect mark{};
+        bool between = false;
+        bool valid = false;
+    };
+
+    // A place between two rows: in folder (invalid for the vault root), before
+    // the child now at row, or after the last when row is their count
+    struct Gap_
+    {
+        QModelIndex folder{};
+        int row = 0;
+        bool valid = false;
+    };
+
     void setup_()
     {
         setModel(treeModel_);
@@ -386,6 +437,12 @@ private:
         itemDelegate_ = new VaultTreeItemDelegate(treeModel_, this);
         setItemDelegate(itemDelegate_);
 
+        // A folder that gains or loses an order gains or loses its mark, which
+        // may be the only change to its row
+        connect(treeModel_, &VaultTreeModel::ordersChanged, viewport(), [this] {
+            viewport()->update();
+        });
+
         // The hovered row follows the pointer while a scroll bar is dragged
         HoverSync::followScrollBars(this);
 
@@ -393,9 +450,12 @@ private:
         // initiate drags by hand in mouseMoveEvent
         setDragDropMode(QAbstractItemView::DropOnly);
 
-        // We paint our own destination highlight, so the base's insertion-line
-        // indicator would be a second, contradicting answer
+        // We draw our own marks, so the base's insertion-line indicator would
+        // be a second, contradicting answer. The wash has the look of the tab
+        // drop overlay (TabPaneTree): one role, two widgets
         setDropIndicatorShown(false);
+        overlay_ = buildMark_(DROP_OVERLAY_ROLE);
+        line_ = buildMark_(TREE_DROP_LINE_ROLE);
 
         // Hover a collapsed folder during a drag and it opens. QTreeView's own
         // timer does this; it just needs a non-negative delay and the
@@ -513,49 +573,167 @@ private:
         return true;
     }
 
+    // What a drop at this point would do. A gap between rows counts where its
+    // folder takes one. Elsewhere the whole row counts as the folder it's in,
+    // or is
+    [[nodiscard]] Drop_ dropAt_(const QPoint& viewportPos) const
+    {
+        if (!dragged_.valid) {
+            return {};
+        }
+
+        auto gap = gapAt_(viewportPos);
+
+        if (gap.valid && takesPlacing_(gap.folder)) {
+            return dropBetween_(gap);
+        }
+
+        auto index = indexAt(viewportPos);
+        auto entry = entryAt_(index);
+
+        Drop_ drop{};
+        drop.destDir = destDirOf_(entry);
+        drop.mark = highlightRect_(index, entry);
+        drop.valid = wouldMove_(drop.destDir);
+        return drop;
+    }
+
+    // The gap a point is nearest, if it means one. A file's row is all gap,
+    // half above it and half below. A folder's is only at its edges, since its
+    // middle means into the folder; below an expanded folder is before its
+    // first child, which is what's drawn there. Under the last row is the end
+    // of the vault root. Beside a row (indexAt) is no gap
+    [[nodiscard]] Gap_ gapAt_(const QPoint& viewportPos) const
+    {
+        auto index = indexAt(viewportPos);
+
+        if (!index.isValid()) {
+            auto count = model()->rowCount({});
+            auto under_all =
+                count > 0 &&
+                viewportPos.y() >
+                    subtreeBottom_(model()->index(count - 1, 0, {}));
+
+            return { {}, count, under_all };
+        }
+
+        auto rect = visualRect(index);
+        auto is_dir = treeModel_->isDir(index);
+        auto edge = rect.height() * (is_dir ? TREE_DROP_EDGE : 0.5);
+        auto y = viewportPos.y() - rect.top();
+
+        if (y < edge) {
+            return { index.parent(), index.row(), true };
+        }
+
+        if (y < rect.height() - edge) {
+            return {};
+        }
+
+        if (is_dir && isExpanded(index) && model()->rowCount(index) > 0) {
+            return { index, 0, true };
+        }
+
+        return { index.parent(), index.row() + 1, true };
+    }
+
+    // Can the dragged entry be placed between this folder's rows? Its own
+    // folder always takes it, and any other that has an order, though never a
+    // folder inside the entry itself
+    [[nodiscard]] bool takesPlacing_(const QModelIndex& folder) const
+    {
+        auto absolute = treeModel_->pathOf(folder);
+
+        if (absolute == dragged_.absolute.parent()) {
+            return true;
+        }
+
+        return treeModel_->hasOrder(folder) && wouldMove_(absolute);
+    }
+
+    [[nodiscard]] Drop_ dropBetween_(const Gap_& gap) const
+    {
+        auto count = model()->rowCount(gap.folder);
+        auto path_at = [&](int row) {
+            return row >= 0 && row < count
+                       ? treeModel_->pathOf(model()->index(row, 0, gap.folder))
+                       : Coco::Path{};
+        };
+
+        Drop_ drop{};
+        drop.destDir = treeModel_->pathOf(gap.folder);
+        drop.before = path_at(gap.row);
+        drop.mark = lineRect_(gap);
+        drop.between = true;
+
+        // The gaps on either side of the entry are where it already is
+        drop.valid = drop.before != dragged_.absolute &&
+                     path_at(gap.row - 1) != dragged_.absolute;
+        return drop;
+    }
+
     // One exit for every way a drag ends here — a leave, a drop, a refused
     // drop. Leaves nothing behind: no highlight, no cached source, and none of
     // the base's drag state (autoscroll runs on a timer that outlives the drag
     // if nobody stops it)
     void endDrag_()
     {
-        hideOverlay_();
+        showDrop_({});
         dragged_ = {};
         stopAutoScroll();
         setState(QAbstractItemView::NoState);
     }
 
-    // --- Highlight overlay ---------------------------------------------------
+    // --- Drop marks ----------------------------------------------------------
 
-    void ensureOverlay_()
+    // Draw what a drop would do: the line, the wash, or neither
+    void showDrop_(const Drop_& drop)
     {
-        if (overlay_) {
-            return;
-        }
-
-        // Parented to the viewport so its geometry is in viewport coords, the
-        // same space visualRect and indexAt speak. Same look as the tab drop
-        // overlay (TabPaneTree): one role, two widgets
-        overlay_ = new QWidget(viewport());
-        overlay_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        overlay_->setBackgroundRole(DROP_OVERLAY_ROLE);
-        overlay_->setAutoFillBackground(true);
-        overlay_->hide();
+        showMark_(overlay_, drop, drop.valid && !drop.between);
+        showMark_(line_, drop, drop.valid && drop.between);
     }
 
-    void showOverlay_(const QModelIndex& index, const Entry_& entry)
+    static void showMark_(QWidget* mark, const Drop_& drop, bool shown)
     {
-        ensureOverlay_();
-        overlay_->setGeometry(highlightRect_(index, entry));
-        overlay_->raise();
-        overlay_->show();
+        if (shown) {
+            mark->setGeometry(drop.mark);
+            mark->raise();
+        }
+
+        mark->setVisible(shown);
     }
 
-    void hideOverlay_()
+    // Parented to the viewport so its geometry is in viewport coords, the same
+    // space visualRect and indexAt speak
+    [[nodiscard]] QWidget* buildMark_(QPalette::ColorRole role)
     {
-        if (overlay_) {
-            overlay_->hide();
-        }
+        auto* mark = new QWidget(viewport());
+        mark->setAttribute(Qt::WA_TransparentForMouseEvents);
+        mark->setBackgroundRole(role);
+        mark->setAutoFillBackground(true);
+        mark->hide();
+        return mark;
+    }
+
+    // The line along a gap, from where its rows' content starts to the end of
+    // their wash. Below the last child it's under everything that child shows
+    [[nodiscard]] QRect lineRect_(const Gap_& gap) const
+    {
+        auto count = model()->rowCount(gap.folder);
+        auto last = gap.row >= count;
+        auto row = model()->index(last ? count - 1 : gap.row, 0, gap.folder);
+        auto rect = visualRect(row);
+
+        auto y = last ? subtreeBottom_(row) + 1 : rect.top();
+        auto left = rect.left();
+        auto right = Style::itemWashRect(rect, this).right();
+
+        // Centered on the gap, but never off the top
+        return QRect(
+            left,
+            qMax(0, qRound(y - TREE_DROP_LINE_THICKNESS / 2.0)),
+            qRound(right - left),
+            TREE_DROP_LINE_THICKNESS);
     }
 
     // The destination folder's subtree — its own row plus every visible row
@@ -580,12 +758,25 @@ private:
     }
 
     // A folder's own row plus every visible row beneath it — Obsidian washes
-    // the whole subtree, not just the header row. Visible is the operative
-    // word: rows under a collapsed descendant aren't laid out, so walking the
-    // last expanded child finds the block's true bottom
+    // the whole subtree, not just the header row
     [[nodiscard]] QRect subtreeRect_(const QModelIndex& folder) const
     {
-        auto last = folder;
+        auto top = visualRect(folder).top();
+
+        return QRect(
+                   0,
+                   top,
+                   viewport()->width(),
+                   subtreeBottom_(folder) - top + 1)
+            .intersected(viewport()->rect());
+    }
+
+    // The last pixel of an entry's row, or of the last visible row beneath it.
+    // Rows under a collapsed descendant aren't laid out, so walking the last
+    // expanded child finds the block's true bottom
+    [[nodiscard]] int subtreeBottom_(const QModelIndex& index) const
+    {
+        auto last = index;
         while (isExpanded(last)) {
             auto count = model()->rowCount(last);
             if (count < 1) {
@@ -595,15 +786,7 @@ private:
             last = model()->index(count - 1, 0, last);
         }
 
-        auto top = visualRect(folder);
-        auto bottom = visualRect(last);
-
-        return QRect(
-                   0,
-                   top.top(),
-                   viewport()->width(),
-                   bottom.bottom() - top.top() + 1)
-            .intersected(viewport()->rect());
+        return visualRect(last).bottom();
     }
 };
 

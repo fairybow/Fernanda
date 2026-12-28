@@ -390,6 +390,32 @@ public:
             PathKey::of(destDir.path() / entry.path().name()));
     }
 
+    // Put an entry of this vault right before another in the same folder, or
+    // last when before is empty, giving the folder an order of its own if it
+    // has none (VaultTreeModel::place). Nothing on disk moves. Returns false,
+    // changing nothing, if the order couldn't be saved
+    bool place(const PathKey& entry, const PathKey& before)
+    {
+        if (!entry.isUnder(rootKey_)) {
+            WARN("Can't place {}: not inside the vault!", entry.path());
+            return false;
+        }
+
+        return treeModel_->place(entry.path(), before.path());
+    }
+
+    // Sort a folder by name again, in place of its own order. Returns as place
+    // does
+    bool sortByName(const PathKey& folder)
+    {
+        if (!contains(folder)) {
+            WARN("Can't sort {}: outside the vault!", folder.path());
+            return false;
+        }
+
+        return treeModel_->sortByName(folder.path());
+    }
+
     // Move a file or folder to the system trash. entry is an existing entry in
     // this vault — never the root. Every open buffer at or under it is
     // flushed first, so the trashed copy holds the latest text, then discarded
