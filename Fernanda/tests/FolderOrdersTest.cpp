@@ -252,7 +252,7 @@ private slots:
             (QStringList{ u"Epilogue.txt"_s, u"Storm.txt"_s }));
     }
 
-    // Storm moved out, and back, is no longer listed
+    // Storm moved out and back goes last
     void aMovedEntryLeavesItsPlace()
     {
         auto orders = draftsOrder_();
@@ -261,7 +261,7 @@ private slots:
             key_(u"Drafts/Storm.txt"_s),
             key_(u"Cut/Storm.txt"_s)));
         QVERIFY(!orders.isCustom(key_(u"Cut"_s)));
-        QVERIFY(!orders.applyRelocation(
+        QVERIFY(orders.applyRelocation(
             key_(u"Cut/Storm.txt"_s),
             key_(u"Drafts/Storm.txt"_s)));
 
@@ -273,6 +273,95 @@ private slots:
             (QStringList{ u"Prologue.txt"_s,
                           u"Epilogue.txt"_s,
                           u"Storm.txt"_s }));
+    }
+
+    // Two files made one after the other, the second then given a name that
+    // sorts before the first's
+    void aNewEntryGoesLastAndStaysThereWhenRenamed()
+    {
+        auto orders = draftsOrder_();
+
+        QVERIFY(orders.applyAddition(key_(u"Drafts/Tempest.txt"_s)));
+        QVERIFY(orders.applyAddition(key_(u"Drafts/Untitled.txt"_s)));
+        QVERIFY(orders.applyRelocation(
+            key_(u"Drafts/Untitled.txt"_s),
+            key_(u"Drafts/Aftermath.txt"_s)));
+
+        QCOMPARE(
+            arranged_(
+                orders,
+                key_(u"Drafts"_s),
+                { u"Aftermath.txt"_s,
+                  u"Epilogue.txt"_s,
+                  u"Prologue.txt"_s,
+                  u"Storm.txt"_s,
+                  u"Tempest.txt"_s }),
+            (QStringList{ u"Prologue.txt"_s,
+                          u"Storm.txt"_s,
+                          u"Epilogue.txt"_s,
+                          u"Tempest.txt"_s,
+                          u"Aftermath.txt"_s }));
+    }
+
+    void aNewEntryInAFolderByNameChangesNothing()
+    {
+        auto orders = draftsOrder_();
+
+        QVERIFY(!orders.applyAddition(key_(u"Notes/a.txt"_s)));
+        QVERIFY(!orders.isCustom(key_(u"Notes"_s)));
+    }
+
+    // Prologue is gone, and its name is still listed, first
+    void aNewEntryDoesNotTakeAMissingOnesPlaceOrOrder()
+    {
+        auto orders = draftsOrder_();
+
+        QVERIFY(orders.applyAddition(key_(u"Drafts/Prologue.txt"_s)));
+        QCOMPARE(
+            arranged_(
+                orders,
+                key_(u"Drafts"_s),
+                { u"Epilogue.txt"_s, u"Prologue.txt"_s, u"Storm.txt"_s }),
+            (QStringList{ u"Storm.txt"_s,
+                          u"Epilogue.txt"_s,
+                          u"Prologue.txt"_s }));
+
+        QVERIFY(orders.applyAddition(key_(u"Drafts"_s)));
+        QVERIFY(!orders.isCustom(key_(u"Drafts"_s)));
+    }
+
+    // What's shown but not listed is listed as it's shown, and what's listed
+    // keeps its place, there or not
+    void listShownKeepsWhatIsShown()
+    {
+        auto orders = draftsOrder_();
+        auto drafts = key_(u"Drafts"_s);
+
+        QList<VaultTreeEntry> shown{
+            { u"Prologue.txt"_s, false },
+            { u"Epilogue.txt"_s, false },
+            { u"Aside.txt"_s,    false },
+        };
+
+        QVERIFY(orders.listShown(drafts, shown));
+        QVERIFY(!orders.listShown(drafts, shown));
+        QVERIFY(!orders.listShown(key_(u"Notes"_s), shown));
+        QVERIFY(orders.applyAddition(key_(u"Drafts/A new one.txt"_s)));
+
+        QCOMPARE(
+            arranged_(
+                orders,
+                drafts,
+                { u"A new one.txt"_s,
+                  u"Aside.txt"_s,
+                  u"Epilogue.txt"_s,
+                  u"Prologue.txt"_s,
+                  u"Storm.txt"_s }),
+            (QStringList{ u"Prologue.txt"_s,
+                          u"Storm.txt"_s,
+                          u"Epilogue.txt"_s,
+                          u"Aside.txt"_s,
+                          u"A new one.txt"_s }));
     }
 
     void anOrderWhoseLastEntryMovesAwayIsNoOrder()

@@ -639,9 +639,10 @@ signals:
 
     // The vault wrote a file of its own at key: its settings (key is the
     // .fernanda folder, since both settings files are written together), its
-    // dictionary, its writing history, or a new file. Buffers are written by
-    // the store, which announces them itself (BufferStore::fileWritten). A new
-    // folder isn't announced, since Git doesn't see an empty one
+    // dictionary, its writing history, its folders' orders, or a new file.
+    // Buffers are written by the store, which announces them itself
+    // (BufferStore::fileWritten). A new folder isn't announced, since Git
+    // doesn't see an empty one
     void fileWritten(const PathKey& key);
 
 private:
@@ -709,6 +710,19 @@ private:
         // So the store can let go of this tree's folder watches around any
         // vault's disk operation, where the vaults nest
         bufferStore_->addTree(treeModel_);
+
+        connect(
+            treeModel_,
+            &VaultTreeModel::ordersWritten,
+            this,
+            &Vault::fileWritten);
+
+        // A switch, pull, or discard may have rewritten the folders' orders
+        connect(
+            bufferStore_,
+            &BufferStore::holdReleased,
+            treeModel_,
+            &VaultTreeModel::reloadOrders);
     }
 
     [[nodiscard]] Coco::Path dictionaryPath_() const

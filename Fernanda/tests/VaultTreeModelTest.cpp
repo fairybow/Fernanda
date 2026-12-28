@@ -19,6 +19,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIODevice>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QModelIndex>
 #include <QObject>
@@ -28,6 +30,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QVariant>
 
 #include <Coco/Path.h>
 
@@ -167,6 +170,47 @@ private:
         {
             return model->indexOf(absolute(relative));
         }
+
+        // The vault's file of folder orders, as another program would write
+        // it
+        void writeOrders(const QByteArray& json) const
+        {
+            QDir(folder.path()).mkpath(u".fernanda"_s);
+
+            QFile file(folder.filePath(u".fernanda/order.json"_s));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(json);
+        }
+
+        [[nodiscard]] QByteArray readOrders() const
+        {
+            QFile file(folder.filePath(u".fernanda/order.json"_s));
+
+            return file.open(QIODevice::ReadOnly) ? file.readAll()
+                                                  : QByteArray{};
+        }
+
+        // The names of a folder's order as the file has them
+        [[nodiscard]] QStringList
+        writtenOrder(const QString& orderedFolder) const
+        {
+            return QJsonDocument::fromJson(readOrders())
+                .object()
+                .value(orderedFolder)
+                .toVariant()
+                .toStringList();
+        }
+
+        // Drafts, holding Storm, Prologue, and Epilogue, ordered Prologue,
+        // Storm, Epilogue. For before start()
+        void makeOrderedDrafts() const
+        {
+            makeFile(u"Drafts/Storm.txt"_s);
+            makeFile(u"Drafts/Prologue.txt"_s);
+            makeFile(u"Drafts/Epilogue.txt"_s);
+            writeOrders(
+                R"({ "Drafts": [ "Prologue.txt", "Storm.txt", "Epilogue.txt" ] })");
+        }
     };
 
     // Lists a folder of some other vault's tree, if nothing has yet
@@ -282,6 +326,326 @@ private slots:
         f.start();
 
         QCOMPARE(f.rows(), QStringList{});
+    }
+
+    // --- Folders in an order of their own ------------------------------------
+
+    void aFolderWithAnOrderShowsInIt()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.makeFile(u"Drafts/Aside.txt"_s);
+        f.makeFile(u"Notes/b.txt"_s);
+        f.makeFile(u"Notes/a.txt"_s);
+        f.start();
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList(
+                { u"Prologue"_s, u"Storm"_s, u"Epilogue"_s, u"Aside"_s }));
+        QCOMPARE(f.rows(u"Notes"_s), QStringList({ u"a"_s, u"b"_s }));
+    }
+
+    void theRootTakesAnOrderToo()
+    {
+        Fixture_ f{};
+        f.makeFile(u"Prologue.txt"_s);
+        f.makeFile(u"Epilogue.txt"_s);
+        f.makeFolder(u"Part One"_s);
+        f.writeOrders(
+            R"({ "/": [ "Prologue.txt", "Part One", "Epilogue.txt" ] })");
+        f.start();
+
+        QCOMPARE(
+            f.rows(),
+            QStringList({ u"Prologue"_s, u"Part One"_s, u"Epilogue"_s }));
+    }
+
+    // Two files made and named, as the file tree makes and names them
+    void newFilesGoLastInAFoldersOrder()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        QCOMPARE(f.rows(u"Drafts"_s).size(), 3);
+
+        for (const auto& name : { u"Tempest.txt"_s, u"Aftermath.txt"_s }) {
+            auto created =
+                f.vault->createUntitledFile(f.key(u"Drafts"_s), u".txt"_s);
+            QVERIFY(!f.vault->rename(created, name).isEmpty());
+        }
+
+        QStringList expected{ u"Prologue"_s,
+                              u"Storm"_s,
+                              u"Epilogue"_s,
+                              u"Tempest"_s,
+                              u"Aftermath"_s };
+        QCOMPARE(f.rows(u"Drafts"_s), expected);
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList(
+                { u"Prologue.txt"_s,
+                  u"Storm.txt"_s,
+                  u"Epilogue.txt"_s,
+                  u"Tempest.txt"_s,
+                  u"Aftermath.txt"_s }));
+    }
+
+    // Zebra came from outside, so it isn't listed. A file made after it is
+    // still last, with the folder open in the tree or not
+    void aNewFileGoesAfterAnUnlistedOne()
+    {
+        for (auto listed : { true, false }) {
+            Fixture_ f{};
+            f.makeOrderedDrafts();
+            f.makeFile(u"Drafts/Zebra.txt"_s);
+            f.startWithoutTester();
+
+            if (listed) {
+                QCOMPARE(f.rows(u"Drafts"_s).size(), 4);
+            }
+
+            QVERIFY(f.vault->createFileAt(f.key(u"Drafts/Aside.txt"_s)));
+
+            QCOMPARE(
+                f.rows(u"Drafts"_s),
+                QStringList(
+                    { u"Prologue"_s,
+                      u"Storm"_s,
+                      u"Epilogue"_s,
+                      u"Zebra"_s,
+                      u"Aside"_s }));
+        }
+    }
+
+    void aRenamedFileKeepsItsPlaceAndItsNode()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        QPersistentModelIndex storm(f.index(u"Drafts/Storm.txt"_s));
+
+        QVERIFY(!f.vault->rename(f.key(u"Drafts/Storm.txt"_s), u"Aside.txt"_s)
+                     .isEmpty());
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Prologue"_s, u"Aside"_s, u"Epilogue"_s }));
+        QCOMPARE(QModelIndex(storm), f.index(u"Drafts/Aside.txt"_s));
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList(
+                { u"Prologue.txt"_s, u"Aside.txt"_s, u"Epilogue.txt"_s }));
+    }
+
+    void aMovedFileLeavesItsOrderAndGoesLastInAnother()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.makeFile(u"Aside.txt"_s);
+        f.start();
+
+        QVERIFY(!f.vault->move(f.key(u"Aside.txt"_s), f.key(u"Drafts"_s))
+                     .isEmpty());
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList(
+                { u"Prologue"_s, u"Storm"_s, u"Epilogue"_s, u"Aside"_s }));
+
+        QVERIFY(
+            !f.vault->move(f.key(u"Drafts/Storm.txt"_s), f.key()).isEmpty());
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList(
+                { u"Prologue.txt"_s, u"Epilogue.txt"_s, u"Aside.txt"_s }));
+    }
+
+    // Nothing has opened Drafts, so its rows aren't there to move
+    void aFolderNotListedTakesItsOrderAlong()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.startWithoutTester();
+
+        QVERIFY(!f.vault->rename(f.key(u"Drafts"_s), u"Book"_s).isEmpty());
+
+        QCOMPARE(
+            f.rows(u"Book"_s),
+            QStringList({ u"Prologue"_s, u"Storm"_s, u"Epilogue"_s }));
+        QCOMPARE(f.writtenOrder(u"Book"_s).size(), 3);
+        QVERIFY(f.writtenOrder(u"Drafts"_s).isEmpty());
+    }
+
+    // Trashed, then put back from outside, a folder has its order. Made anew
+    // in Fernanda under the same name, it has none. The store is called as
+    // Vault::moveToTrash calls it once the disk op is done
+    void aFolderPutBackKeepsItsOrderAndANewOneHasNone()
+    {
+        for (auto put_back : { true, false }) {
+            Fixture_ f{};
+            f.makeOrderedDrafts();
+            f.startWithoutTester();
+            QCOMPARE(f.rows(), QStringList({ u"Drafts"_s }));
+
+            QVERIFY(QDir(f.folder.filePath(u"Drafts"_s)).removeRecursively());
+            f.store.applyRemoval(f.key(u"Drafts"_s));
+            QCOMPARE(f.rows(), QStringList{});
+
+            if (put_back) {
+                f.makeFile(u"Drafts/Epilogue.txt"_s);
+            } else {
+                QVERIFY(f.vault->createFileAt(f.key(u"Drafts/Epilogue.txt"_s)));
+            }
+
+            f.makeFile(u"Drafts/Prologue.txt"_s);
+            QTRY_COMPARE(f.rows(), QStringList({ u"Drafts"_s }));
+
+            QCOMPARE(
+                f.rows(u"Drafts"_s),
+                put_back ? QStringList({ u"Prologue"_s, u"Epilogue"_s })
+                         : QStringList({ u"Epilogue"_s, u"Prologue"_s }));
+        }
+    }
+
+    // Read again, a changed file moves the rows. Views keep their place in
+    // the tree, since the rows' nodes are the same ones
+    void reloadOrdersShowsTheFilesNewOrder()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        QPersistentModelIndex storm(f.index(u"Drafts/Storm.txt"_s));
+
+        f.writeOrders(
+            R"({ "Drafts": [ "Epilogue.txt", "Prologue.txt", "Storm.txt" ] })");
+        f.model->reloadOrders();
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Epilogue"_s, u"Prologue"_s, u"Storm"_s }));
+        QCOMPARE(storm.row(), 2);
+
+        QVERIFY(QFile::remove(f.folder.filePath(u".fernanda/order.json"_s)));
+        f.model->reloadOrders();
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Epilogue"_s, u"Prologue"_s, u"Storm"_s }));
+        QCOMPARE(f.model->pathOf(storm), f.absolute(u"Drafts/Storm.txt"_s));
+    }
+
+    // Another program changed the file since it was read. A rename here keeps
+    // that change
+    void aChangeIsMadeToTheFileAsItIsNow()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        f.writeOrders(
+            R"({ "Drafts": [ "Epilogue.txt", "Storm.txt", "Prologue.txt" ],
+                 "Notes": [ "b.txt", "a.txt" ] })");
+
+        QVERIFY(!f.vault->rename(f.key(u"Drafts/Storm.txt"_s), u"Aside.txt"_s)
+                     .isEmpty());
+
+        QStringList expected{ u"Epilogue"_s, u"Aside"_s, u"Prologue"_s };
+        QCOMPARE(f.rows(u"Drafts"_s), expected);
+        QCOMPARE(f.writtenOrder(u"Notes"_s).size(), 2);
+    }
+
+    void aDamagedFileSortsByNameAndIsLeftAlone()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+
+        QByteArray damaged("<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> other\n");
+        f.writeOrders(damaged);
+        QVERIFY(!f.vault->rename(f.key(u"Drafts/Storm.txt"_s), u"Aside.txt"_s)
+                     .isEmpty());
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Aside"_s, u"Epilogue"_s, u"Prologue"_s }));
+        QCOMPARE(f.readOrders(), damaged);
+    }
+
+    // A vault nobody has arranged gets no file
+    void byNameFoldersWriteNoFile()
+    {
+        Fixture_ f{};
+        f.makeFile(u"a.txt"_s);
+        f.start();
+
+        QVERIFY(!f.vault->createUntitledFile(f.key(), u".txt"_s).isEmpty());
+        QVERIFY(!f.vault->rename(f.key(u"a.txt"_s), u"b.txt"_s).isEmpty());
+
+        QVERIFY(
+            !QFileInfo::exists(f.folder.filePath(u".fernanda/order.json"_s)));
+    }
+
+    // Each vault keeps its own orders, so a rename in one is followed in both
+    void aRenameThroughAnOuterVaultFollowsInTheInnersOrders()
+    {
+        Fixture_ f{};
+        f.makeFile(u"inner/a.txt"_s);
+        f.makeFile(u"inner/b.txt"_s);
+        f.makeFile(u"inner/.fernanda/order.json"_s);
+
+        QFile orders(f.folder.filePath(u"inner/.fernanda/order.json"_s));
+        QVERIFY(orders.open(QIODevice::WriteOnly));
+        orders.write(R"({ "/": [ "b.txt", "a.txt" ] })");
+        orders.close();
+        f.start();
+
+        Vault inner(
+            f.absolute(u"inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
+            nullptr);
+        QCOMPARE(
+            rowsOf_(inner.treeModel(), {}),
+            QStringList({ u"b"_s, u"a"_s }));
+
+        QVERIFY(
+            !f.vault->rename(f.key(u"inner/b.txt"_s), u"c.txt"_s).isEmpty());
+
+        QCOMPARE(
+            rowsOf_(inner.treeModel(), {}),
+            QStringList({ u"c"_s, u"a"_s }));
+        QCOMPARE(f.rows(u"inner"_s), QStringList({ u"a"_s, u"c"_s }));
+    }
+
+    // A Git switch may bring another order.json, and ends its hold when done
+    void aReleasedHoldReadsTheOrdersAgain()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+
+        f.store.holdAtOrUnder(f.key());
+        f.writeOrders(R"({ "Drafts": [ "Storm.txt" ] })");
+        f.store.releaseAtOrUnder(f.key());
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Storm"_s, u"Epilogue"_s, u"Prologue"_s }));
+    }
+
+    void writingTheOrdersIsAnnounced()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        QSignalSpy written(f.vault, &Vault::fileWritten);
+
+        QVERIFY(!f.vault->rename(f.key(u"Drafts/Storm.txt"_s), u"Aside.txt"_s)
+                     .isEmpty());
+
+        QCOMPARE(written.size(), 1);
+        QVERIFY(
+            written.first().first().value<PathKey>() ==
+            f.key(u".fernanda/order.json"_s));
     }
 
     // --- Indexes, paths, and kinds ------------------------------------------

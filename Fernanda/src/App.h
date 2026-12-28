@@ -696,6 +696,19 @@ private:
         }
     }
 
+    void reloadFolderOrders_()
+    {
+        for (auto& entry : openVaults_) {
+            if (entry.vault) {
+                entry.vault->treeModel()->reloadOrders();
+            }
+        }
+
+        if (commonVault_) {
+            commonVault_->treeModel()->reloadOrders();
+        }
+    }
+
     // A vault's folder was deleted or moved outside Fernanda. The user contract
     // is "don't do that", so nothing follows the folder. An open vault's window
     // closes, the Common Vault's own included: its files are gone, so nothing
@@ -1339,10 +1352,13 @@ private:
     // them, and an autosave-class trigger doesn't prompt. The dirty buffers
     // stay dirty and retry.
     //
-    // Coming back, check every vault's folder is still there
+    // Coming back, read each vault's folder orders again, since a sync or
+    // another program may have changed them, and check every vault's folder is
+    // still there
     void onApplicationStateChanged_(Qt::ApplicationState state)
     {
         if (state == Qt::ApplicationActive) {
+            reloadFolderOrders_();
             checkVaultFolders_();
             return;
         }

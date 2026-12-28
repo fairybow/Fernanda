@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include <QByteArray>
 #include <QHash>
@@ -26,6 +27,7 @@
 #include <QJsonParseError>
 #include <QJsonValue>
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QtTypes>
 
@@ -130,21 +132,28 @@ public:
             positions.insert(entry, positions.size());
         }
 
-        auto position_of = [&](const VaultTreeEntry& entry) {
-            return positions.value(
-                PathKey::of(folder.path() / entry.name),
-                positions.size());
-        };
+        // Each entry's position is looked up once, not at every comparison,
+        // since making a key isn't free
+        QList<std::pair<qsizetype, VaultTreeEntry>> positioned{};
 
-        auto result = entriesByName;
+        for (const auto& entry : entriesByName) {
+            auto key = PathKey::of(folder.path() / entry.name);
+            positioned.emplaceBack(
+                positions.value(key, positions.size()),
+                entry);
+        }
 
         // Stable, so the entries not listed stay sorted by name
         std::stable_sort(
-            result.begin(),
-            result.end(),
-            [&](const VaultTreeEntry& a, const VaultTreeEntry& b) {
-                return position_of(a) < position_of(b);
-            });
+            positioned.begin(),
+            positioned.end(),
+            [](const auto& a, const auto& b) { return a.first < b.first; });
+
+        QList<VaultTreeEntry> result{};
+
+        for (const auto& [position, entry] : positioned) {
+            result << entry;
+        }
 
         return result;
     }
@@ -164,42 +173,81 @@ public:
     // Sort a folder by name again. The folders inside it keep their orders
     void clear(const PathKey& folder) { entries_.remove(folder); }
 
-    // Follow a file or folder renamed or moved inside Fernanda. Renamed, it
-    // keeps its place. Moved to another folder, it leaves its old one's order
-    // and joins the new one's unlisted entries. A folder takes its own order,
-    // and those of the folders inside it, along, or out of these when it
-    // leaves the vault. Returns whether anything changed, and so whether there
-    // is anything to save.
-    //
-    // For an entry inside the root. When the root itself moves, alone or in a
-    // folder above it, use moveRoot
-    bool applyRelocation(const PathKey& oldEntry, const PathKey& newEntry)
+    // List whatever a folder shows that isn't listed yet, after what is, as
+    // it's shown. Entries not listed are sorted by name among themselves, so
+    // one would change places when renamed, and a newly listed one would pass
+    // it. Called before any change to a folder's entries. Does nothing for a
+    // folder without an order. Returns whether anything changed, and so
+    // whether there is anything to save
+    bool listShown(const PathKey& folder, const QList<VaultTreeEntry>& shown)
     {
-        if (!oldEntry.isUnder(root_)) {
+        auto it = entries_.find(folder);
+
+        if (it == entries_.end()) {
             return false;
         }
 
-        // What's listed under the new name is left from an entry that's gone,
-        // and isn't this one's. A change of letter case alone, where case is
-        // ignored, has one key for both names, and nothing is left over
-        auto changed = oldEntry != newEntry && forget_(newEntry);
+        QSet<PathKey> listed(it->cbegin(), it->cend());
+        auto changed = false;
+
+        for (const auto& entry : shown) {
+            auto key = PathKey::of(folder.path() / entry.name);
+
+            if (!listed.contains(key)) {
+                it->append(key);
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    // A file or folder was made inside Fernanda. In a folder with an order it
+    // goes last. It's a new entry, so a place or an order left under its name
+    // by one that's gone isn't taken up. Returns whether anything changed
+    bool applyAddition(const PathKey& entry)
+    {
+        auto changed = removeOrdersAtOrUnder_(entry);
+        return append_(entry) || changed;
+    }
+
+    // Follow a file or folder renamed or moved inside Fernanda. Renamed, it
+    // keeps its place. Moved to another folder, it leaves its old one's order
+    // and goes last in the new one's, if that has one. A folder takes its own
+    // order, and those of the folders inside it, along, or out of these when
+    // it leaves the vault. As for a new entry, what's left under the new name
+    // isn't taken up. Returns whether anything changed.
+    //
+    // Either end can be outside the root, since another vault can move an
+    // entry across its edge. When the root itself moves, alone or in a folder
+    // above it, use moveRoot
+    bool applyRelocation(const PathKey& oldEntry, const PathKey& newEntry)
+    {
+        // A change of letter case alone, where case is ignored, has one key
+        // for both names, so nothing under the new one is left over
+        auto changed = oldEntry != newEntry && removeOrdersAtOrUnder_(newEntry);
 
         auto old_folder = PathKey::of(oldEntry.path().parent());
-        auto new_folder = PathKey::of(newEntry.path().parent());
+        auto same_folder = old_folder == PathKey::of(newEntry.path().parent());
 
         if (auto it = entries_.find(old_folder); it != entries_.end()) {
             if (auto i = it->indexOf(oldEntry); i >= 0) {
                 changed = true;
 
-                if (old_folder == new_folder) {
-                    it->replace(i, newEntry);
+                if (same_folder) {
+                    if (oldEntry != newEntry) {
+                        it->removeAll(newEntry);
+                    }
+
+                    it->replace(it->indexOf(oldEntry), newEntry);
                 } else {
                     removeAt_(it, i);
                 }
             }
         }
 
-        return rebase_(oldEntry, newEntry) || changed;
+        changed = rebase_(oldEntry, newEntry) || changed;
+        return (!same_folder && append_(newEntry)) || changed;
     }
 
     // The vault's folder is at root now, with everything in it. What's
@@ -210,6 +258,10 @@ public:
         root_ = root;
         rebase_(old_root, root);
     }
+
+    // Names are compared as PathKeys are, so where letter case is ignored, two
+    // spellings of one name are equal
+    bool operator==(const FolderOrders& other) const = default;
 
 private:
     using Entries_ = QHash<PathKey, QList<PathKey>>;
@@ -282,23 +334,27 @@ private:
         }
     }
 
-    // Drop an entry's place in its folder, and any orders at or under it
-    bool forget_(const PathKey& entry)
+    // List an entry last in its folder, if the folder has an order, in place
+    // of anything listed there under its name
+    bool append_(const PathKey& entry)
     {
-        auto changed = entries_.removeIf([&](Entries_::iterator it) {
-            return it.key().isAtOrUnder(entry);
-        }) > 0;
-
         auto folder = entries_.find(PathKey::of(entry.path().parent()));
 
-        if (folder != entries_.end()) {
-            if (auto i = folder->indexOf(entry); i >= 0) {
-                removeAt_(folder, i);
-                changed = true;
-            }
+        if (folder == entries_.end()) {
+            return false;
         }
 
-        return changed;
+        folder->removeAll(entry);
+        folder->append(entry);
+        return true;
+    }
+
+    // Drop the order of a folder, and those of the folders inside it
+    bool removeOrdersAtOrUnder_(const PathKey& entry)
+    {
+        return entries_.removeIf([&](Entries_::iterator it) {
+            return it.key().isAtOrUnder(entry);
+        }) > 0;
     }
 
     // Move the orders at or under oldBase to newBase, dropping any that end up
