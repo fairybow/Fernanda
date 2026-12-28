@@ -159,21 +159,6 @@ public:
         emit ordersChanged();
     }
 
-    // --- Vault-facing: around the Vault's own disk operations ---------------
-    //
-    // Each takes absolute paths. For a path the model hasn't listed, which
-    // holds no watch and shows in no view, only the folders' orders follow
-
-    // Stop watching every listed folder at or under absolute, so no directory
-    // handle of ours sits inside an entry about to be moved, renamed, or
-    // trashed. A file holds none, so it's a no-op
-    void releaseWatches(const Coco::Path& absolute)
-    {
-        if (auto node = findNode_(absolute, Fetch_::No)) {
-            unwatchSubtree_(node);
-        }
-    }
-
     // Put an entry right before another in the same folder, or last when before
     // is empty, or is no longer there. A folder sorted by name takes the order
     // it shows now, with this one change. The order becomes exactly what the
@@ -209,6 +194,21 @@ public:
         return arrange_(folder, [&](FolderOrders& orders) {
             orders.clear(PathKey::of(folder));
         });
+    }
+
+    // --- Vault-facing: around the Vault's own disk operations ---------------
+    //
+    // Each takes absolute paths. For a path the model hasn't listed, which
+    // holds no watch and shows in no view, only the folders' orders follow
+
+    // Stop watching every listed folder at or under absolute, so no directory
+    // handle of ours sits inside an entry about to be moved, renamed, or
+    // trashed. A file holds none, so it's a no-op
+    void releaseWatches(const Coco::Path& absolute)
+    {
+        if (auto node = findNode_(absolute, Fetch_::No)) {
+            unwatchSubtree_(node);
+        }
     }
 
     // Undo releaseWatches after a disk operation that failed and left the

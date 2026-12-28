@@ -42,7 +42,7 @@ Everything is under `Fernanda/src/`, in the `Fernanda` namespace. Apart from `Ma
 | `core/files/` | File keys, file types, file IO (plain, JSON, and zip), and reading Word documents |
 | `core/git/` | The repository a vault is in, and reading what `git` prints |
 | `core/spell/` | The dictionaries, the word rules, and the vault's word lists |
-| `core/vault/` | `Vault`, the buffer store, the vault tree model, and a vault's configuration, name, and archives |
+| `core/vault/` | `Vault`, the buffer store, the vault tree model and its folder orders, and a vault's configuration, name, and archives |
 | `core/writing/` | The focus timer, the writing history, and the word counts |
 | `models/` | One buffer class per file type, and the prime document |
 | `views/` | One view class per file type, and the parts only views use: the text editor, the find bar, the zoom control, the PDF pages |
@@ -234,7 +234,7 @@ A tab drag uses Qt's drag and drop for one thing: delivering drop events across 
 - The page moves only when a drop is accepted. Until then the source tab stays where it is, so the source pane is never empty mid-drag.
 - A drag is valid only within one vault's window family: the vault window and its pop-outs. A drop on another family's window is refused, and a drop no pane accepts pops the tab out into a new window.
 
-A file dragged from a file tree uses a separate private format carrying absolute paths. The tree views accept it to move an entry; the split tree accepts it, files only, to open one. Because the format is private, nothing can be dragged out of the app.
+A file dragged from a file tree uses a separate private format carrying absolute paths. The tree views accept it to move an entry or to place it in its folder's order; the split tree accepts it, files only, to open one. Because the format is private, nothing can be dragged out of the app.
 
 ## Documents
 
@@ -418,6 +418,17 @@ A trash waits a tick instead, so the window that started it has finished before 
 - **A tree whose vault folder is the entry, or inside it, has no row for it.** The whole vault went with the entry, and `App` moves its `Vault` or closes its window (see "Vault folders").
 - **Every path is built from the root,** which can move, so a view asks the model for one each time rather than keep a copy.
 
+### Folder orders
+
+A folder is sorted by name unless the user has arranged it. `FolderOrders` is a plain value holding the arranged folders, and the tree model owns it and its file, `.fernanda/order.json`.
+
+- **The model keeps the orders because it hears every rename and move,** through the store, whichever vault made it. An order has to follow a rename before the row moves, or the row would land in the wrong place.
+- **It holds names, never what's on disk.** Listed names come first, in order, and the rest follow by name. A listed name with nothing on disk is skipped, and kept, so an entry that comes back takes its old place.
+- **Before a folder's order changes, everything the folder shows is listed.** Entries not listed sort by name among themselves, so one would jump when renamed, and a newly listed one would pass it.
+- **The file is read again before each change to it,** when a `BufferStore` hold ends, and when Fernanda becomes active. Nothing watches it. Otherwise an order brought by a sync or a pull would be written over.
+- **A damaged file is never written.** The model takes it as no orders, and refuses new ones, until it's mended or deleted.
+- **What a drop would do is decided in one place** (`VaultTreeView`), which the pointer, the line or highlight, and the drop itself all read, so what's shown can't differ from what happens.
+
 Outside programs are still blocked from renaming a folder that Fernanda has listed a subfolder of. See "Watching a whole vault through one handle" in [Future.md](Future.md).
 
 ## Identity
@@ -450,7 +461,7 @@ The Common Vault is a role, not a place: one known vault whose files every windo
 
 ## Configuration and persistence
 
-All of it but a vault's dictionary is JSON, read and written by stateless free functions (`core/files/JsonIo.h` over `core/files/Io.h`, which writes atomically). A missing or unreadable file reads as an empty object, so callers fall to their defaults.
+All of it but a vault's dictionary is JSON, read and written by stateless free functions (`core/files/JsonIo.h` over `core/files/Io.h`, which writes atomically). A missing or unreadable file reads as an empty object, so callers fall to their defaults. The folder orders and the writing history tell the two apart, since neither may be written over when it can't be read.
 
 | What | File | Type | Owner |
 |---|---|---|---|
@@ -460,6 +471,7 @@ All of it but a vault's dictionary is JSON, read and written by stateless free f
 | Window and tab layout | `.fernanda/workspace.json` | `WorkspaceFile` | `VaultWindow` |
 | A vault's dictionary | `.fernanda/dictionary.txt`, one word per line | `WordList` | `Vault` |
 | A vault's writing history | `.fernanda/history/<id>.json`, one per machine | `WritingHistory` | `Vault` |
+| The folders in a custom order | `.fernanda/order.json` | `FolderOrders` | `VaultTreeModel` |
 
 - **Each config type holds its own defaults.** A missing key falls to the default. There is no chain of fallbacks between vault and app settings.
 - **Only set keys are written.** The Common Vault's is the exception: once set up, it is always written, as `null` when unset, since an absent key means the first run hasn't set one up.
@@ -706,6 +718,9 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **Closing a vault whose folder was moved from inside another vault,** and opening it again from its new place. Built, then replaced by following it. A settings change saved in the half second after the move was lost, written to the old place.
 - **A Move Vault command,** as in Obsidian's vault switcher. Built, then removed. On Windows, other programs holding a handle inside the folder stop it being moved, even right after launch.
 - **A Common Vault at a fixed place, recreated empty when its folder went.** Built, then replaced by the role. A moved or renamed one left its files behind as ordinary files, with a new, empty folder in its place. Refusing to move it from inside Fernanda would still have left outside moves to handle.
+
+- **Ordering files by renaming them,** numbered in the order they're dragged to. One drag could rename every file in a folder, each a change for Git and a sync to carry, and every link to one would break.
+- **Letting a folder's order live in a corkboard file.** Considered. The file tree would have had to follow one board among several, and closed boards would have had to be rewritten on every rename. A corkboard can read the folder's order instead.
 
 ### Saving and archives
 
