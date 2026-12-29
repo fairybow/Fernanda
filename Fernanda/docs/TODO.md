@@ -5,6 +5,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Shrink CV icon on tabs (but not the pin nor the close or add buttons)
+- [ ] Consider different CV icon?
 - [ ] Maybe: Workspaces vs Workspace, and the ability to switch between them within the same vault
 - [ ] Scroll bar menu uses editor font
 - [ ] Context menu corners are cut off
