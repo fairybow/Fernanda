@@ -12,7 +12,7 @@ A vault is a folder on your computer. Fernanda adds one hidden folder to it, `.f
 - Several vaults can be open at once, each in its own window
 - Quitting and relaunching reopens every vault that was open, with its windows, tabs, and layout
 - Vaults may be nested inside one another, and may sit inside a Git repository. A project vault may even contain the Common Vault
-- A file inside two open vaults is one document in every window. Each vault keeps its own [order](#custom-order) for the folders they share. Renaming, moving, or deleting it from either vault carries every window's tabs with it, and a folder expanded in one window stays expanded after another window renames or moves it
+- A file inside two open vaults is one document in every window. Renaming, moving, or deleting it from either vault carries every window's tabs with it, and a folder expanded in one window stays expanded after another window renames or moves it. Each vault keeps its own [order](#custom-order) for the folders they share
 - A file moved out of a vault from another vault's window has its tabs closed in that vault's windows, and keeps them wherever it is still inside the window's vault. Typing not yet saved goes with the file
 - Renaming or moving a vault's folder from the file tree of a vault that contains it keeps the vault open at its new place: its window, tabs, settings, dictionary, recent files, and entry in the vault list all follow. So does renaming or moving a folder that holds other vaults' folders
 - Deleting a folder that holds another open vault closes that vault's window, with a message, as when its folder is deleted outside Fernanda
@@ -178,16 +178,19 @@ Any folder, and the top level of the vault, can be put in an order of your own, 
 - Files and folders mix freely, so a prologue can come before Part One
 - Each folder is ordered on its own. The folders inside it, and every other folder, stay sorted by name until you rearrange them too
 - A folder in a custom order has a mark at the right edge of its row. The vault's top level has no row, so no mark
-- Something dragged in from another folder can be dropped right where you want it. A folder sorted by name takes it in and sorts it by name, so only rearranging a folder's own contents gives it a custom order
+- Something dragged into a folder already in a custom order can be dropped right where you want it. A folder sorted by name sorts it by name with the rest: only rearranging a folder's own contents gives it a custom order
 - On a folder's row, the top and bottom edges mean beside the folder, and the middle means into it. To drop something just below an open folder that's the last in its own folder, close it first
 - New files and folders go last, and so do imported files. Renaming something in Fernanda keeps its place
 - A folder renamed or moved in Fernanda keeps its order. So does one restored from the system trash. A new folder with an old one's name starts sorted by name
 - Something renamed outside Fernanda goes last, since all Fernanda can see is that one name went and another came. Several new things that came from outside are sorted by name among themselves
 - Something that goes missing and comes back, restored from the trash or by a Git switch, returns to its place, unless you've rearranged its folder in the meantime
 - **Sort by name,** in the right-click menu, goes back to sorting by name. It asks first, since the order can't be brought back
-- The order is kept in the vault, in `.fernanda/order.json`, so it travels with the vault. Fernanda reads it again after a Git switch, pull, or discard, and whenever you come back to Fernanda. If the file is damaged (by a merge conflict, say), every folder is sorted by name, and Fernanda leaves the file alone until it's fixed or deleted. If a merge leaves a name in one folder twice, its first place counts
-- If the order can't be saved when you drag something, as when another program has the file locked, a message says so and the folder stays as it was. Renaming, moving, or making something then still works, but its place isn't kept, and no message says so: once Fernanda reads the file again, it goes after everything in the order. Drag it back to where it was
-- When vaults are nested, each keeps its own orders for the folders they share. A folder moved from the outer vault into the inner one arrives there sorted by name. Something that came from outside Fernanda, renamed from the outer vault, can go last in the inner one's order, if the folder hasn't been opened in the inner vault's tree
+- The order is kept in the vault, in `.fernanda/order.json`, so it travels with the vault. Fernanda reads it again after a Git switch, pull, or discard, and whenever you come back to Fernanda
+- If the file is damaged (by a merge conflict, say), every folder is sorted by name, and Fernanda leaves the file alone until it's fixed or deleted. If a merge leaves a name in one folder twice, its first place counts
+- If the file can't be opened, as when another program has it locked, folders stay in the order they were in. If that happens as the vault opens, they're sorted by name until you next come back to Fernanda with the file free
+- If the order can't be saved when you drag something, a message says so and the folder's order stays as it was
+- Renaming, moving, or making something still works while the order can't be saved, but its place isn't kept, and no message says so. It goes after everything in the order, at once or when Fernanda next reads the file. Drag it back to where it was
+- When vaults are nested, each keeps its own orders for the folders they share. A folder moved from the outer vault into the inner one arrives there sorted by name
 - Files are never renamed or moved to order them, so other programs still list them by name. For an order that shows everywhere, start names with numbers: `00 - Prologue`, `01 - Chapter 1`, `02 - Chapter 2`
 - Go to File doesn't follow it
 

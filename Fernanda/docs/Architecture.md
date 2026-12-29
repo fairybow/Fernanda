@@ -426,7 +426,7 @@ A folder is sorted by name unless the user has arranged it. `FolderOrders` is a 
 - **It holds names, never what's on disk.** Names in the order come first, and the rest follow by name. A name in the order with nothing on disk is skipped, and kept, so an entry that comes back takes its old place.
 - **An order holds everything its folder shows,** not only what was dragged. Whatever has appeared since is added before an entry is made, moved in, or renamed. Entries outside the order go by name among themselves, so one would jump when renamed, and a new one, put last in the order, would pass them.
 - **The file is read again before each change to it,** so an order brought by a sync or a pull isn't written over. Nothing watches the file, so it's also read when a `BufferStore` hold ends and when Fernanda becomes active, to show what arrived.
-- **A damaged file is never written.** The model takes it as no orders, and refuses new ones, until it's mended or deleted.
+- **A file that can't be read is never written over,** and the model refuses new orders until it can be. A damaged one is taken as no orders. One that can't be opened, as when another program has it locked, may be fine, so the orders already read stay.
 
 ## Identity
 
