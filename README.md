@@ -133,6 +133,8 @@ Leave the file open in an editor and keep changing it. **Fernanda shows the new 
 
 Each section needs only a `background` and a `text`, and a theme can have just one of the two sections. [Features.md](Fernanda/docs/Features.md#custom-themes) lists every color you can set, and what's used for each one you leave out.
 
+The themes in the rainbow above don't come with Fernanda, but they're [here to download](.github/scripts/screenshots/rainbow-themes), to use or to start your own from.
+
 These are some of the themes that come with Fernanda. The Pocket and Snooze themes are shown with their Shell, a theme for the window around them:
 
 <p align="center">

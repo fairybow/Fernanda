@@ -370,7 +370,7 @@ Zip files of a whole vault: snapshots on a schedule, pruned, and backups on requ
 - **Not while Git rewrites files.** A job never starts while a `BufferStore` hold touches the vault, and one running stops when such a hold begins. So an archive never holds a switch or pull half done, and the save before a job never writes over Git's.
 - **Unchanged is checked against the last archive itself, by content:** the same files, sizes, and CRC-32s. Times aren't compared, since a zip doesn't keep them exactly. The check is also what keeps a relaunch or an idle vault from adding a snapshot.
 - **Flat folders, named for the vault.** A snapshot's name carries a tag made from the vault's path, so two vaults with one name prune only their own. A moved vault gets a new tag, and its older snapshots stay.
-- **The cost on Windows.** Qt opens a file for reading without letting it be replaced, so a save that lands while a job reads that file fails and is retried, and moving a folder holding it can be refused. Each file is open only while it's read.
+- **On Windows, a file being read can't be replaced.** Qt opens it without allowing that, so a save that lands while a job reads that file fails and is retried. Each file is open only while it's read.
 
 ### Byte-faithful text
 
@@ -423,13 +423,10 @@ A trash waits a tick instead, so the window that started it has finished before 
 A folder is sorted by name unless the user has arranged it. `FolderOrders` is a plain value holding the arranged folders, and the tree model owns it and its file, `.fernanda/order.json`.
 
 - **The model keeps the orders because it hears every rename and move,** through the store, whichever vault made it. An order has to follow a rename before the row moves, or the row would land in the wrong place.
-- **It holds names, never what's on disk.** Listed names come first, in order, and the rest follow by name. A listed name with nothing on disk is skipped, and kept, so an entry that comes back takes its old place.
-- **Before a folder's order changes, everything the folder shows is listed.** Entries not listed sort by name among themselves, so one would jump when renamed, and a newly listed one would pass it.
-- **The file is read again before each change to it,** when a `BufferStore` hold ends, and when Fernanda becomes active. Nothing watches it. Otherwise an order brought by a sync or a pull would be written over.
+- **It holds names, never what's on disk.** Names in the order come first, and the rest follow by name. A name in the order with nothing on disk is skipped, and kept, so an entry that comes back takes its old place.
+- **An order holds everything its folder shows,** not only what was dragged. Whatever has appeared since is added before an entry is made, moved in, or renamed. Entries outside the order go by name among themselves, so one would jump when renamed, and a new one, put last in the order, would pass them.
+- **The file is read again before each change to it,** so an order brought by a sync or a pull isn't written over. Nothing watches the file, so it's also read when a `BufferStore` hold ends and when Fernanda becomes active, to show what arrived.
 - **A damaged file is never written.** The model takes it as no orders, and refuses new ones, until it's mended or deleted.
-- **What a drop would do is decided in one place** (`VaultTreeView`), which the pointer, the line or highlight, and the drop itself all read, so what's shown can't differ from what happens.
-
-Outside programs are still blocked from renaming a folder that Fernanda has listed a subfolder of. See "Watching a whole vault through one handle" in [Future.md](Future.md).
 
 ## Identity
 
@@ -718,6 +715,8 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **Closing a vault whose folder was moved from inside another vault,** and opening it again from its new place. Built, then replaced by following it. A settings change saved in the half second after the move was lost, written to the old place.
 - **A Move Vault command,** as in Obsidian's vault switcher. Built, then removed. On Windows, other programs holding a handle inside the folder stop it being moved, even right after launch.
 - **A Common Vault at a fixed place, recreated empty when its folder went.** Built, then replaced by the role. A moved or renamed one left its files behind as ordinary files, with a new, empty folder in its place. Refusing to move it from inside Fernanda would still have left outside moves to handle.
+
+### Folder orders
 
 - **Ordering files by renaming them,** numbered in the order they're dragged to. One drag could rename every file in a folder, each a change for Git and a sync to carry, and every link to one would break.
 - **Letting a folder's order live in a corkboard file.** Considered. The file tree would have had to follow one board among several, and closed boards would have had to be rewritten on every rename. A corkboard can read the folder's order instead.

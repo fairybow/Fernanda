@@ -624,15 +624,11 @@ private:
     }
 
     // Move an entry of the vault into one of its folders, and return its new
-    // key, or an empty one, having told the user why, when it couldn't be. The
-    // Vault moves on disk and re-keys any open buffer under the moved entry,
-    // then its models retitle their tabs — same machinery as rename. Two
-    // failure messages: a name clash is the common, expected one, so an
-    // advisory existence check names it specifically (matching Obsidian, which
-    // refuses rather than suffixing or overwriting); the Vault's authoritative
-    // empty return covers the rest (locked, gone, disk error). On success,
-    // nudge a workspace save — a moved buffer's key, and so what
-    // workspace.json records, changed
+    // key, or an empty one, having told the user why, when it couldn't be. Open
+    // buffers under it follow, as for a rename. A name clash is the common
+    // failure, so it's checked first, to be named in the message. The Vault's
+    // answer is the authority, and covers the rest (locked, gone, a disk
+    // error). A move changes what workspace.json records, so it asks for a save
     PathKey move_(
         Vault* vault,
         const Coco::Path& absoluteSource,

@@ -45,7 +45,7 @@ namespace Fernanda::Ui {
 // Common Vault's one model — so this pane owns only its view and that view's
 // state (expansion, selection). It never calls the Vault: it emits absolute
 // paths (an activated file, a directory a new entry should land in, an entry to
-// rename, move, or delete), and the Sidebar maps them to the right Vault
+// rename, move, place, or delete), and the Sidebar maps them to the right Vault
 class VaultFileTree : public QWidget
 {
     Q_OBJECT
@@ -303,14 +303,12 @@ private:
 
         QMenu menu(this);
 
-        // A folder can hold new entries (you can't nest under a file, so a file
-        // gets none); a file instead gets the three explicit opens — Open in
-        // new tab / Open to the right / Open in new window — since a
-        // double-click replaces the active tab unless it's pinned, and these
-        // are how you force a new tab, a split, or a window. A folder in an
-        // order of its own can be sorted by name again. Both kinds then
-        // offer Rename, a plain-text or Markdown file its conversion, and
-        // Delete behind its own separator so the destructive item sits apart
+        // A folder can hold new entries, and may have an order to drop. A file
+        // gets the three explicit opens instead: a double-click replaces the
+        // active tab unless it's pinned, so these are how to ask for a new tab,
+        // a split, or a window. Both can be renamed, and a plain-text or
+        // Markdown file converted. Delete has its own separator, so it sits
+        // apart
         if (is_dir) {
             addCreateActions_(menu, absolute);
             maybeAddSortByNameAction_(menu, index);
@@ -388,8 +386,8 @@ private:
             });
     }
 
-    // Sort by name, for a folder in an order of its own, or the vault root (an
-    // invalid index) in one. Any other already is, so it gets no item
+    // Add Sort by name for a folder in an order of its own. An invalid index is
+    // the vault root
     void maybeAddSortByNameAction_(QMenu& menu, const QModelIndex& folder)
     {
         if (!model_->hasOrder(folder)) {

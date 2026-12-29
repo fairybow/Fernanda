@@ -58,35 +58,26 @@ namespace Fernanda::Ui {
 
 using namespace Qt::StringLiterals;
 
-// The QTreeView inside a VaultFileTree. A plain tree, plus one feature:
-// dragging an entry to move it to another folder, or to another place in the
-// order of its own.
+// The QTreeView inside a VaultFileTree. A plain tree, apart from two things:
+// entries can be dragged, to another folder or to another place in their
+// folder's order, and it paints its own expand / collapse chevrons
+// (drawBranches).
 //
-// It does NOT use the item view's built-in model DnD. A model-driven drop would
-// move the file on disk behind the BufferStore's re-keying, watcher, and
-// write-fingerprint moves, so the model carries no DnD flags and stays out of
-// it: DropOnly disables the base's model-driven drag start (we start our own
-// QDrag, TabBar-style), while leaving the view a drop target so our own
-// drag-event overrides run. The drop never touches disk here — it resolves the
-// destination and emits moveRequested or placeRequested; the Sidebar maps that
-// to the owning Vault.
+// It doesn't use the item view's model drag and drop, which would move the file
+// on disk behind the BufferStore. The model carries no drag flags, the view
+// starts its own QDrag, and DropOnly keeps it a drop target. A drop never
+// touches disk here: it emits moveRequested or placeRequested, and the Sidebar
+// takes that to the owning Vault.
 //
 // What a drop would do is worked out in one place (dropAt_), which the accept
 // state, what's drawn, and the drop itself all read. Between two rows, marked
-// by a line, places the entry there. Onto a folder, marked by a wash over it,
-// moves the entry in. Only the entry's own folder, or one that has an order,
-// takes an entry between rows: a move into a folder sorted by name leaves it
+// by a line, the entry is placed there. On a folder, marked by a wash, it's
+// moved in. Only the entry's own folder, or one with an order, takes an entry
+// between rows, so moving something into a folder sorted by name leaves it
 // sorted by name.
 //
-// Scope is the vault root: a drag is accepted only if its source path lives
-// under the model's root, which forbids cross-vault drops (the common tree's
-// root differs) and rejects any foreign/OS drag for free. The move itself is
-// same-tree; a drop onto an editor pane (opening the file) is a separate accept
-// site (TabPaneTree).
-//
-// And it paints its own expand / collapse chevrons: Lucide ChevronRight /
-// ChevronDown in one muted tint, collapsed or expanded, in place of the style's
-// twisty, which tints the two states differently. See drawBranches.
+// A drag is accepted only if its entry is under the model's root, which rules
+// out other vaults' entries and anything from another program
 class VaultTreeView : public QTreeView
 {
     Q_OBJECT
@@ -483,7 +474,7 @@ private:
     // Where a drop on this entry would move something INTO: a folder is its own
     // target; a file targets its parent folder; empty space (an invalid entry)
     // targets the vault root. Takes the resolved entry rather than a point, so
-    // the caller stats once and the highlight reads the same answer this does
+    // the highlight reads the same answer this does
     [[nodiscard]] Coco::Path destDirOf_(const Entry_& entry) const
     {
         if (!entry.valid) {
@@ -574,9 +565,10 @@ private:
         return true;
     }
 
-    // What a drop at this point would do. A gap between rows counts where its
-    // folder takes one. Elsewhere the whole row counts as the folder it's in,
-    // or is
+    // What a drop at this point would do. Near a gap between rows, in a folder
+    // that takes entries there (takesPlacing_), the entry is placed in the gap.
+    // Anywhere else it's moved into a folder: the row's own, the one holding
+    // the row's file, or, off every row, the vault root
     [[nodiscard]] Drop_ dropAt_(const QPoint& viewportPos) const
     {
         if (!dragged_.valid) {

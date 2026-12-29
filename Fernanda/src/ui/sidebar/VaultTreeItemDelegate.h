@@ -46,30 +46,23 @@
 namespace Fernanda::Ui {
 
 // Paints each row of a vault tree with a Lucide glyph left of the name (File,
-// or Folder / FolderOpen by expansion) and each file row with an extension
-// badge: the extension, uppercased, in muted letters against the view's right
-// edge (ui/widgets/RowBadges.h, without a border), the way Obsidian marks its
-// non-Markdown files. The row's text is only the file's stem
-// (VaultTreeModel::data), so the badge is the one place the extension shows.
-// Every file gets one but those of the unlabeled type, the type the window's
-// vault gives new files (setUnlabeledExtension); folders never do. As the
-// view narrows, the name elides; the badge never does.
+// or Folder / FolderOpen by expansion), and something at its right end: a
+// file's extension, as a badge (RowBadges), or the mark of a folder in an order
+// of the user's own, with a tooltip saying so. The name elides to make room;
+// what's at the right end never does.
 //
-// A folder in an order of the user's own has a mark in the badge's place, with
-// a tooltip saying so. TREE_ORDER_ICON_ENABLED turns it off.
+// The row's text is only the file's stem (VaultTreeModel::data), so the badge
+// is the one place the extension shows. Every file has one but those of the
+// unlabeled type, the type the window's vault gives new files
+// (setUnlabeledExtension).
 //
-// The glyphs are a deliberate divergence: core Obsidian's explorer shows none.
-// They live here, not in the model, because the model is QtCore-only and a
-// QIcon is QtGui. TREE_ICONS_ENABLED turns them off entirely.
+// The style still draws the row, so selection, hover, and colors are what any
+// row gets. The glyph goes in through initStyleOption as an ordinary
+// decoration, which the style lays out and sizes the row for. Glyphs live here,
+// not in the model, because the model is QtCore-only.
 //
-// The row itself is still painted by the style. The glyph goes in through
-// initStyleOption as an ordinary decoration, so the style lays it out, sizes
-// the row for it, and starts the text after it, exactly as it would for a
-// model's DecorationRole. The name is only pre-shortened to the room left of
-// the badge before the style draws the item, so selection, hover, focus, and
-// text colors are exactly what an undecorated row gets.
-//
-// Glyph and badge both come from the model's typed nameOf and isDir, not a role
+// TREE_ICONS_ENABLED and TREE_ORDER_ICON_ENABLED turn the glyphs and the mark
+// off
 class VaultTreeItemDelegate : public QStyledItemDelegate
 {
     Q_OBJECT

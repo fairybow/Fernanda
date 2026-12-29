@@ -121,4 +121,5 @@ Prefer code that explains itself: a good name over a comment that restates it.
 - Name public types and files where they help a reader. Avoid private members and helper names, which are the first things to be renamed.
 - Diagrams and tables are welcome. Keep code snippets rare; they go stale.
 - [Features.md](Features.md) is for users and names no classes. [Architecture.md](Architecture.md) is for contributors.
+- A limit that isn't expected to be fixed goes in Features.md, in the section of the feature it limits, or under "Known limits" when it belongs to none. A bug that may be fixed goes in [TODO.md](TODO.md). Architecture.md mentions a limit only where it explains a rule.
 - When behavior changes, update Features.md. When something is deferred, decided against, or resolved, update [Future.md](Future.md). Update Architecture.md when a rule that spans files changes.
