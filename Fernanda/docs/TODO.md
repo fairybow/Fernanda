@@ -5,6 +5,8 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] Scroll bar menu uses editor font.
+- [ ] I'd like a context menu on the splitter handles that provides a perfect centering
 - [ ] Gloss (name?) file for mapping/planning translations
 - [ ] Can't click out of Git commit summary/description fields when clicking elsewhere in the Git panel
 - [ ] Git summary doesn't prepopulate when there's only one file (should do as Desktop does, and say "Update settings.json" for example)
