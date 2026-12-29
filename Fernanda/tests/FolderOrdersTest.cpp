@@ -493,21 +493,21 @@ private slots:
             keys_(u"Drafts/Part One"_s, { cafe, u"a.txt"_s }));
         QVERIFY(orders.write(path, Fernanda::Io::CreateDirs::No));
 
-        auto read = FolderOrders::read(path, key_(u""_s));
-        QVERIFY(read.has_value());
+        FolderOrders read(key_(u""_s));
+        QVERIFY(read.read(path));
         QCOMPARE(
-            arranged_(*read, key_(u""_s), { u"Drafts/"_s, u"Notes/"_s }),
+            arranged_(read, key_(u""_s), { u"Drafts/"_s, u"Notes/"_s }),
             (QStringList{ u"Notes/"_s, u"Drafts/"_s }));
         QCOMPARE(
             arranged_(
-                *read,
+                read,
                 key_(u"Drafts"_s),
                 { u"Epilogue.txt"_s, u"Prologue.txt"_s, u"Storm.txt"_s }),
             (QStringList{ u"Prologue.txt"_s,
                           u"Storm.txt"_s,
                           u"Epilogue.txt"_s }));
         QCOMPARE(
-            arranged_(*read, key_(u"Drafts/Part One"_s), { u"a.txt"_s, cafe }),
+            arranged_(read, key_(u"Drafts/Part One"_s), { u"a.txt"_s, cafe }),
             (QStringList{ cafe, u"a.txt"_s }));
     }
 
@@ -516,12 +516,26 @@ private slots:
         QTemporaryDir folder{};
         Coco::Path path(folder.filePath(u"order.json"_s));
 
-        auto missing = FolderOrders::read(path, key_(u""_s));
-        QVERIFY(missing.has_value());
-        QVERIFY(!missing->isCustom(key_(u""_s)));
+        auto missing = draftsOrder_();
+        QVERIFY(missing.read(path));
+        QVERIFY(!missing.isCustom(key_(u"Drafts"_s)));
 
         writeFile_(path, "");
-        QVERIFY(FolderOrders::read(path, key_(u""_s)).has_value());
+        auto empty = draftsOrder_();
+        QVERIFY(empty.read(path));
+        QVERIFY(!empty.isCustom(key_(u"Drafts"_s)));
+    }
+
+    // A folder in the file's place is there but can't be opened, as a file
+    // another program has locked can't be
+    void aFileThatCannotBeOpenedLeavesTheOrders()
+    {
+        QTemporaryDir folder{};
+        Coco::Path path(folder.path());
+
+        auto orders = draftsOrder_();
+        QVERIFY(!orders.read(path));
+        QVERIFY(orders == draftsOrder_());
     }
 
     // As a merge can leave it. The first place counts, entries not in the
@@ -534,21 +548,21 @@ private slots:
             path,
             R"({ "Drafts": [ "Storm.txt", "Epilogue.txt", "Storm.txt" ] })");
 
-        auto orders = FolderOrders::read(path, key_(u""_s));
-        QVERIFY(orders.has_value());
+        FolderOrders orders(key_(u""_s));
+        QVERIFY(orders.read(path));
         QCOMPARE(
             arranged_(
-                *orders,
+                orders,
                 key_(u"Drafts"_s),
                 { u"Aside.txt"_s, u"Epilogue.txt"_s, u"Storm.txt"_s }),
             (QStringList{ u"Storm.txt"_s, u"Epilogue.txt"_s, u"Aside.txt"_s }));
 
-        QVERIFY(orders->applyRelocation(
+        QVERIFY(orders.applyRelocation(
             key_(u"Drafts/Storm.txt"_s),
             key_(u"Drafts/Tempest.txt"_s)));
         QCOMPARE(
             arranged_(
-                *orders,
+                orders,
                 key_(u"Drafts"_s),
                 { u"Epilogue.txt"_s, u"Storm.txt"_s, u"Tempest.txt"_s }),
             (QStringList{ u"Tempest.txt"_s,
@@ -584,7 +598,9 @@ private slots:
         Coco::Path path(folder.filePath(u"order.json"_s));
         writeFile_(path, data);
 
-        QVERIFY(!FolderOrders::read(path, key_(u""_s)).has_value());
+        auto orders = draftsOrder_();
+        QVERIFY(!orders.read(path));
+        QVERIFY(!orders.isCustom(key_(u"Drafts"_s)));
     }
 };
 

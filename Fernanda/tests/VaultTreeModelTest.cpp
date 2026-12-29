@@ -753,16 +753,51 @@ private slots:
         QCOMPARE(f.readOrders(), damaged);
     }
 
-    // A folder in the file's place makes any write to it fail. It reads as
-    // damaged from the start, so the folder is put there only once the vault
-    // is open, with nothing left to read
+    // A folder in the file's place is there but can't be opened, as a file
+    // another program has locked can't be. The orders already read still show,
+    // and none are changed until the file can be read
+    void aFileThatCannotBeOpenedKeepsTheOrders()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+
+        QStringList in_order{ u"Prologue"_s, u"Storm"_s, u"Epilogue"_s };
+        auto file = f.folder.filePath(u".fernanda/order.json"_s);
+        auto aside = f.folder.filePath(u".fernanda/aside.json"_s);
+        QVERIFY(QFile::rename(file, aside));
+        f.makeFolder(u".fernanda/order.json"_s);
+
+        f.model->reloadOrders();
+        QCOMPARE(f.rows(u"Drafts"_s), in_order);
+        QVERIFY(f.model->hasOrder(f.index(u"Drafts"_s)));
+
+        QVERIFY(!f.vault->place(
+            f.key(u"Drafts/Epilogue.txt"_s),
+            f.key(u"Drafts/Prologue.txt"_s)));
+        QVERIFY(!f.vault->sortByName(f.key(u"Drafts"_s)));
+        QCOMPARE(f.rows(u"Drafts"_s), in_order);
+
+        QVERIFY(QDir().rmdir(file));
+        QVERIFY(QFile::rename(aside, file));
+        QVERIFY(f.vault->place(
+            f.key(u"Drafts/Epilogue.txt"_s),
+            f.key(u"Drafts/Prologue.txt"_s)));
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Epilogue"_s, u"Prologue"_s, u"Storm"_s }));
+    }
+
+    // A file in the place of .fernanda makes the write fail, with no orders
+    // there to read
     void anOrderThatCannotBeSavedIsUndone()
     {
         Fixture_ f{};
         f.makeFile(u"a.txt"_s);
         f.makeFile(u"b.txt"_s);
         f.start();
-        f.makeFolder(u".fernanda/order.json"_s);
+        QVERIFY(QDir(f.folder.filePath(u".fernanda"_s)).removeRecursively());
+        f.makeFile(u".fernanda"_s);
 
         QVERIFY(!f.vault->place(f.key(u"b.txt"_s), f.key(u"a.txt"_s)));
 
@@ -983,6 +1018,29 @@ private slots:
         QCOMPARE(a.row(), 1);
         QCOMPARE(a.data().toString(), u"x"_s);
         QCOMPARE(f.model->pathOf(a), f.absolute(u"x.txt"_s));
+    }
+
+    // The name's old row is for a file deleted outside Fernanda a moment
+    // before, which the watcher hasn't reported
+    void aRenameToAJustDeletedFilesNameShowsOneRow()
+    {
+        Fixture_ f{};
+        f.makeFile(u"a.txt"_s);
+        f.makeFile(u"b.txt"_s);
+        f.makeFile(u"c.txt"_s);
+        f.start();
+
+        QPersistentModelIndex a(f.index(u"a.txt"_s));
+        QPersistentModelIndex b(f.index(u"b.txt"_s));
+        QVERIFY(QFile::remove(f.folder.filePath(u"b.txt"_s)));
+        QVERIFY(!f.vault->rename(f.key(u"a.txt"_s), u"b.txt"_s).isEmpty());
+
+        QCOMPARE(f.rows(), QStringList({ u"b"_s, u"c"_s }));
+        QVERIFY(!b.isValid());
+        QCOMPARE(f.model->pathOf(a), f.absolute(u"b.txt"_s));
+
+        QTest::qWait(SETTLE_MS_);
+        QCOMPARE(f.rows(), QStringList({ u"b"_s, u"c"_s }));
     }
 
     // A rename that leaves the row where it is moves nothing

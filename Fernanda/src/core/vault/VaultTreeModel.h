@@ -16,6 +16,7 @@
 #pragma once
 
 #include <algorithm>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -132,13 +133,12 @@ public:
 
     // Read the folders' orders from their file again, and show every listed
     // folder in its order. For when something outside Fernanda may have changed
-    // the file: nothing watches it
+    // the file: nothing watches it. A file that can't be opened just now leaves
+    // the orders as they are (FolderOrders::read)
     void reloadOrders()
     {
-        auto on_disk = FolderOrders::read(orderPath_(), PathKey::of(root_));
-        ordersDamaged_ = !on_disk.has_value();
-
-        auto orders = on_disk.value_or(FolderOrders(PathKey::of(root_)));
+        auto orders = orders_;
+        canWriteOrders_ = orders.read(orderPath_());
 
         if (orders == orders_) {
             return;
@@ -154,7 +154,7 @@ public:
     // it shows now, with this one change. The order becomes exactly what the
     // folder shows, so a name kept there for an entry that's gone is dropped.
     // Returns false, leaving the folder as it was, if the order couldn't be
-    // saved, as when the file is damaged
+    // saved, as when the file is damaged or locked
     bool place(const Coco::Path& entry, const Coco::Path& before)
     {
         auto folder = entry.parent();
@@ -274,6 +274,17 @@ public:
                 relist_(new_parent);
             }
             return;
+        }
+
+        // The disk refuses a taken name, so another row with the new name is
+        // for an entry deleted outside Fernanda that the watcher hasn't
+        // reported. A re-list matches rows by name, and would keep both
+        if (parent_listed) {
+            auto stale = childNamed_(new_parent, absoluteNew.name());
+
+            if (stale && stale != node) {
+                removeChild_(new_parent, rowOf_(stale));
+            }
         }
 
         VaultTreeEntry entry{ absoluteNew.name(), node->entry.isDir };
@@ -409,7 +420,10 @@ private:
     // The folders shown in an order of the user's own. None while their file
     // is damaged
     FolderOrders orders_;
-    bool ordersDamaged_ = false;
+
+    // Whether the file was read the last time it was asked for. Until it is,
+    // it's never written over
+    bool canWriteOrders_ = false;
 
     VaultTreeNode* rootNode_ = new VaultTreeNode({ {}, true }, nullptr);
 
@@ -451,14 +465,14 @@ private:
     // Make one change to the folders' orders, and write them. The file is read
     // first, so an order that arrived meanwhile, from a sync or from Git, isn't
     // written over. change is given the orders and returns whether it changed
-    // anything. While the file is damaged nothing is changed or written, so
-    // it's left for the user to mend. Returns whether the file has the orders
-    // as they now are
+    // anything. While the file is damaged, or can't be opened, nothing is
+    // changed or written, so what it holds isn't lost. Returns whether the file
+    // has the orders as they now are
     template <typename ChangeT> bool changeOrders_(const ChangeT& change)
     {
         reloadOrders();
 
-        if (ordersDamaged_) {
+        if (!canWriteOrders_) {
             return false;
         }
 
@@ -479,17 +493,23 @@ private:
     }
 
     // Change one folder's order as the user asked, and show it. A change that
-    // can't be saved is undone, by going back to what the file has
+    // can't be saved is undone
     template <typename ChangeT>
     bool arrange_(const Coco::Path& folder, const ChangeT& change)
     {
+        // Taken inside the change, once the file has been read again. Not set
+        // when the change was refused, which leaves nothing to undo
+        std::optional<FolderOrders> before{};
+
         auto saved = changeOrders_([&](FolderOrders& orders) {
+            before = orders;
             change(orders);
             return true;
         });
 
-        if (!saved) {
-            reloadOrders();
+        if (!saved && before) {
+            orders_ = *before;
+            emit ordersChanged();
         }
 
         if (auto node = findNode_(folder, Fetch_::No)) {

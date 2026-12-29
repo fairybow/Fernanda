@@ -16,6 +16,7 @@
 #pragma once
 
 #include <limits>
+#include <optional>
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -151,6 +152,19 @@ signals:
         const Coco::Path& absoluteBefore);
 
 protected:
+    // The marks are children of the viewport, so a scroll carries them along
+    // with the rows, away from the pointer. During a drag they're worked out
+    // again, since the drop will be (dropEvent), and a tree scrolling under a
+    // pointer that stays put gets no drag-move on Windows
+    void scrollContentsBy(int dx, int dy) override
+    {
+        QTreeView::scrollContentsBy(dx, dy);
+
+        if (acceptedDragPos_) {
+            showDrop_(dropAt_(*acceptedDragPos_));
+        }
+    }
+
     // --- Branch column -------------------------------------------
 
     // Replaces the style's branch indicators outright. drawRow has already
@@ -321,8 +335,10 @@ protected:
 
         if (drop.valid) {
             event->acceptProposedAction();
+            acceptedDragPos_ = event->position().toPoint();
         } else {
             event->ignore();
+            acceptedDragPos_.reset();
         }
 
         showDrop_(drop);
@@ -394,6 +410,11 @@ private:
     // something to do per mouse move. Cleared on leave and on drop, so a stale
     // source can never survive into the next drag
     Entry_ dragged_{};
+
+    // Where the last drag-move was, if a drop there was accepted. Not set after
+    // a refused one: Windows keeps to that answer until the pointer moves, so a
+    // mark drawn meanwhile would promise a drop that can't be made
+    std::optional<QPoint> acceptedDragPos_{};
 
     // What a drop at a point would do. Between two rows (between), the entry
     // goes into destDir right before `before`, or last when that's empty.
@@ -673,6 +694,7 @@ private:
     {
         showDrop_({});
         dragged_ = {};
+        acceptedDragPos_.reset();
         stopAutoScroll();
         setState(QAbstractItemView::NoState);
     }

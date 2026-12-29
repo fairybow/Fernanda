@@ -64,30 +64,37 @@ public:
     {
     }
 
-    // The orders in the file, or none when there's no file, or an empty one.
-    // nullopt when the file is there but can't be read, or holds anything but
-    // orders for this vault (Git's conflict marks, say). The caller must not
-    // write over such a file, since what it held may still be recovered
-    [[nodiscard]] static std::optional<FolderOrders>
-    read(const Coco::Path& path, const PathKey& root)
+    // Take the orders in the file in place of these: none when there's no file,
+    // or an empty one. Returns false when the file is there but its orders
+    // couldn't be had, and the caller must not write over it:
+    //
+    //   - It can't be opened, as when another program has it locked. What it
+    //     holds may be fine, so these orders stay as they are.
+    //   - It holds anything but orders for this vault (Git's conflict marks,
+    //     say). These become none
+    [[nodiscard]] bool read(const Coco::Path& path)
     {
         if (!path.exists()) {
-            return FolderOrders(root);
+            entries_.clear();
+            return true;
         }
 
         auto data = Io::tryRead(path);
 
         if (!data) {
-            return std::nullopt;
+            return false;
         }
 
-        auto orders = parsed_(*data, root);
+        auto orders = parsed_(*data, root_);
 
         if (!orders) {
             WARN("The folder orders in {} are damaged!", path);
+            entries_.clear();
+            return false;
         }
 
-        return orders;
+        entries_ = orders->entries_;
+        return true;
     }
 
     bool write(const Coco::Path& path, Io::CreateDirs createDirs) const

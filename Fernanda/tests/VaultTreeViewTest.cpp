@@ -15,6 +15,7 @@
 
 #include <QApplication>
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -30,6 +31,7 @@
 #include <QObject>
 #include <QPoint>
 #include <QRect>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QString>
 #include <QTemporaryDir>
@@ -190,17 +192,39 @@ private:
 
             delete mime;
 
-            Seen_ seen{ move.isAccepted(), {} };
+            return { move.isAccepted(), marks() };
+        }
+
+        // What's drawn over the rows now
+        [[nodiscard]] QList<QRect> marks() const
+        {
+            QList<QRect> drawn{};
             const auto children = view->viewport()->findChildren<QWidget*>(
                 Qt::FindDirectChildrenOnly);
 
             for (auto* child : children) {
                 if (child->isVisible()) {
-                    seen.marks << child->geometry();
+                    drawn << child->geometry();
                 }
             }
 
-            return seen;
+            return drawn;
+        }
+
+        // Shorter than its rows, and scrolled to the top. The scroll bar
+        // counts in rows
+        void makeScrollable() const
+        {
+            view->resize(300, rowRect(u"Drafts/Prologue.txt"_s).bottom());
+            QCoreApplication::processEvents();
+            QVERIFY(view->verticalScrollBar()->maximum() > 0);
+        }
+
+        // Scroll down by some rows, as the tree does when a drag nears its
+        // edge. The pointer stays where it is, so no drag event is sent
+        void scrollDown(int rows) const
+        {
+            view->verticalScrollBar()->setValue(rows);
         }
 
         void drop(const QString& source, const QPoint& to) const
@@ -396,12 +420,43 @@ private slots:
             u"Drafts/Storm.txt"_s,
             f.point(u"Drafts/Epilogue.txt"_s, At_::Top));
 
-        const auto children = f.view->viewport()->findChildren<QWidget*>(
-            Qt::FindDirectChildrenOnly);
+        QVERIFY(f.marks().isEmpty());
+    }
 
-        for (auto* child : children) {
-            QVERIFY(!child->isVisible());
-        }
+    // The line stays with the pointer, where the drop is, not with the rows
+    void theLineFollowsAScrollUnderAStillPointer()
+    {
+        Fixture_ f({});
+        f.makeScrollable();
+
+        auto to = f.point(u"Drafts/Part One"_s, At_::Bottom);
+        QCOMPARE(f.dragTo(u"Drafts/Storm.txt"_s, to).marks.size(), 1);
+
+        f.scrollDown(1);
+        auto scrolled = f.marks();
+        QCOMPARE(scrolled.size(), 1);
+        QCOMPARE(
+            scrolled.first().center().y() + 1,
+            f.rowRect(u"Drafts/Prologue.txt"_s).top());
+
+        // A drag-move at the same point agrees
+        QCOMPARE(f.dragTo(u"Drafts/Storm.txt"_s, to).marks, scrolled);
+    }
+
+    // Where the last drag-move was refused, a scroll draws nothing: the drop
+    // stays refused until the pointer moves
+    void aScrollAfterARefusedDragDrawsNothing()
+    {
+        Fixture_ f({});
+        f.makeScrollable();
+
+        auto to = f.point(u"Drafts/Part One"_s, At_::Bottom);
+        auto refused = f.dragTo(u"Drafts/Epilogue.txt"_s, to);
+        QVERIFY(!refused.accepted);
+
+        f.scrollDown(2);
+        QVERIFY(f.marks().isEmpty());
+        QCOMPARE(f.dragTo(u"Drafts/Epilogue.txt"_s, to).marks.size(), 1);
     }
 
     // A pause over a folder's middle opens it. One at its edge, to aim beside
