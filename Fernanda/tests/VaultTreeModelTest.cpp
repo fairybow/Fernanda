@@ -391,9 +391,9 @@ private slots:
                   u"Aftermath.txt"_s }));
     }
 
-    // Zebra came from outside, so it isn't listed. A file made after it is
-    // still last, with the folder open in the tree or not
-    void aNewFileGoesAfterAnUnlistedOne()
+    // Zebra came from outside, so it isn't in the order. A file made after it
+    // is still last, with the folder open in the tree or not
+    void aNewFileGoesAfterOneNotInTheOrder()
     {
         for (auto listed : { true, false }) {
             Fixture_ f{};
@@ -702,8 +702,8 @@ private slots:
             QStringList({ u"b.txt"_s, u"a.txt"_s }));
     }
 
-    // Storm's file is gone, and its name is still listed until the folder is
-    // rearranged
+    // Storm's file is gone, and its name stays in the order until the
+    // folder is rearranged
     void placeDropsTheNamesOfMissingEntries()
     {
         Fixture_ f{};

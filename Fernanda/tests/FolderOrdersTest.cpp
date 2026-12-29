@@ -145,7 +145,7 @@ private slots:
                           u"Epilogue.txt"_s }));
     }
 
-    void unlistedEntriesFollowByName()
+    void entriesNotInTheOrderFollowByName()
     {
         QCOMPARE(
             arranged_(
@@ -234,8 +234,8 @@ private slots:
                           u"Epilogue.txt"_s }));
     }
 
-    // Epilogue's file is gone, but its name is still listed, last. Prologue,
-    // given that name, keeps its own place, first
+    // Epilogue's file is gone, but its name is still in the order, last.
+    // Prologue, given that name, keeps its own place, first
     void aRenameToAMissingEntrysNameKeepsItsOwnPlace()
     {
         auto orders = draftsOrder_();
@@ -311,7 +311,7 @@ private slots:
         QVERIFY(!orders.isCustom(key_(u"Notes"_s)));
     }
 
-    // Prologue is gone, and its name is still listed, first
+    // Prologue is gone, and its name is still in the order, first
     void aNewEntryDoesNotTakeAMissingOnesPlaceOrOrder()
     {
         auto orders = draftsOrder_();
@@ -330,9 +330,9 @@ private slots:
         QVERIFY(!orders.isCustom(key_(u"Drafts"_s)));
     }
 
-    // What's shown but not listed is listed as it's shown, and what's listed
-    // keeps its place, there or not
-    void listShownKeepsWhatIsShown()
+    // What's shown but not in the order is added as it's shown, and what's in
+    // it keeps its place, there or not
+    void addShownKeepsWhatIsShown()
     {
         auto orders = draftsOrder_();
         auto drafts = key_(u"Drafts"_s);
@@ -343,9 +343,9 @@ private slots:
             { u"Aside.txt"_s,    false },
         };
 
-        QVERIFY(orders.listShown(drafts, shown));
-        QVERIFY(!orders.listShown(drafts, shown));
-        QVERIFY(!orders.listShown(key_(u"Notes"_s), shown));
+        QVERIFY(orders.addShown(drafts, shown));
+        QVERIFY(!orders.addShown(drafts, shown));
+        QVERIFY(!orders.addShown(key_(u"Notes"_s), shown));
         QVERIFY(orders.applyAddition(key_(u"Drafts/A new one.txt"_s)));
 
         QCOMPARE(
@@ -430,7 +430,7 @@ private slots:
         QVERIFY(!orders.isCustom(outside));
     }
 
-    void anUnlistedEntrysRenameChangesNothing()
+    void renamingAnEntryNotInTheOrderChangesNothing()
     {
         auto orders = draftsOrder_();
 
@@ -522,6 +522,38 @@ private slots:
 
         writeFile_(path, "");
         QVERIFY(FolderOrders::read(path, key_(u""_s)).has_value());
+    }
+
+    // As a merge can leave it. The first place counts, entries not in the
+    // order still come after, and a rename doesn't bring the second place back
+    void aNameThereTwiceKeepsItsFirstPlace()
+    {
+        QTemporaryDir folder{};
+        Coco::Path path(folder.filePath(u"order.json"_s));
+        writeFile_(
+            path,
+            R"({ "Drafts": [ "Storm.txt", "Epilogue.txt", "Storm.txt" ] })");
+
+        auto orders = FolderOrders::read(path, key_(u""_s));
+        QVERIFY(orders.has_value());
+        QCOMPARE(
+            arranged_(
+                *orders,
+                key_(u"Drafts"_s),
+                { u"Aside.txt"_s, u"Epilogue.txt"_s, u"Storm.txt"_s }),
+            (QStringList{ u"Storm.txt"_s, u"Epilogue.txt"_s, u"Aside.txt"_s }));
+
+        QVERIFY(orders->applyRelocation(
+            key_(u"Drafts/Storm.txt"_s),
+            key_(u"Drafts/Tempest.txt"_s)));
+        QCOMPARE(
+            arranged_(
+                *orders,
+                key_(u"Drafts"_s),
+                { u"Epilogue.txt"_s, u"Storm.txt"_s, u"Tempest.txt"_s }),
+            (QStringList{ u"Tempest.txt"_s,
+                          u"Epilogue.txt"_s,
+                          u"Storm.txt"_s }));
     }
 
     void aDamagedFileIsRefused_data()

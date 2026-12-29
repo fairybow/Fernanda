@@ -44,16 +44,15 @@ namespace Fernanda {
 using namespace Qt::StringLiterals;
 
 // The folders of a vault whose entries the user has put in an order of their
-// own, and that order. A plain value: it knows names, never what's on disk.
-// Any folder not here is sorted by name.
+// own, and that order. It knows names, never what's on disk.
 //
-// One rule does the work (arranged): entries listed for a folder come first,
-// in the listed order, and the rest follow, by name. So a name whose file is
-// gone does nothing, and keeps its place in case the file comes back, as when
-// Git switches branches or a sync brings the order before the files.
+// Names in a folder's order come first, and the rest follow, by name
+// (arranged). A name whose file is gone keeps its place, in case the file comes
+// back, as when Git switches branches.
 //
-// Entries are held as PathKeys, so names match as the platform's file systems
-// match them, letter case ignored where they ignore it.
+// VaultTreeModel fills an order in: it starts with everything the folder shows,
+// not only the entry dragged, and later changes add what has appeared since
+// (addShown). Until then, an entry made outside Fernanda goes by name.
 //
 // In JSON, each folder's path from the vault's root ("/" for the root itself)
 // holds the names in it, in order
@@ -120,15 +119,15 @@ public:
         const PathKey& folder,
         const QList<VaultTreeEntry>& entriesByName) const
     {
-        auto listed = entries_.constFind(folder);
+        auto order = entries_.constFind(folder);
 
-        if (listed == entries_.cend()) {
+        if (order == entries_.cend()) {
             return entriesByName;
         }
 
         QHash<PathKey, qsizetype> positions{};
 
-        for (const auto& entry : *listed) {
+        for (const auto& entry : *order) {
             positions.insert(entry, positions.size());
         }
 
@@ -143,7 +142,7 @@ public:
                 entry);
         }
 
-        // Stable, so the entries not listed stay sorted by name
+        // Stable, so the entries not in the order stay sorted by name
         std::stable_sort(
             positioned.begin(),
             positioned.end(),
@@ -173,13 +172,14 @@ public:
     // Sort a folder by name again. The folders inside it keep their orders
     void clear(const PathKey& folder) { entries_.remove(folder); }
 
-    // List whatever a folder shows that isn't listed yet, after what is, as
-    // it's shown. Entries not listed are sorted by name among themselves, so
-    // one would change places when renamed, and a newly listed one would pass
-    // it. Called before any change to a folder's entries. Does nothing for a
-    // folder without an order. Returns whether anything changed, and so
-    // whether there is anything to save
-    bool listShown(const PathKey& folder, const QList<VaultTreeEntry>& shown)
+    // Add whatever a folder shows that isn't in its order yet, after what is,
+    // as it's shown. Entries not in the order go by name among themselves, so
+    // one would change places when renamed, and an entry newly added to the
+    // order would pass it. Called before a change that adds to a folder's
+    // entries, or renames one. Does nothing for a folder without an order.
+    // Returns whether anything changed, and so whether there is anything to
+    // save
+    bool addShown(const PathKey& folder, const QList<VaultTreeEntry>& shown)
     {
         auto it = entries_.find(folder);
 
@@ -187,13 +187,13 @@ public:
             return false;
         }
 
-        QSet<PathKey> listed(it->cbegin(), it->cend());
+        QSet<PathKey> in_order(it->cbegin(), it->cend());
         auto changed = false;
 
         for (const auto& entry : shown) {
             auto key = PathKey::of(folder.path() / entry.name);
 
-            if (!listed.contains(key)) {
+            if (!in_order.contains(key)) {
                 it->append(key);
                 changed = true;
             }
@@ -213,14 +213,13 @@ public:
 
     // Follow a file or folder renamed or moved inside Fernanda. Renamed, it
     // keeps its place. Moved to another folder, it leaves its old one's order
-    // and goes last in the new one's, if that has one. A folder takes its own
-    // order, and those of the folders inside it, along, or out of these when
-    // it leaves the vault. As for a new entry, what's left under the new name
-    // isn't taken up. Returns whether anything changed.
+    // and goes last in the new one's, if that has one. A folder's own order,
+    // and those inside it, go with it, or are dropped when it leaves the vault.
+    // As for a new entry, what's left under the new name isn't taken up.
+    // Returns whether anything changed.
     //
-    // Either end can be outside the root, since another vault can move an
-    // entry across its edge. When the root itself moves, alone or in a folder
-    // above it, use moveRoot
+    // Either end can be outside the root, since vaults nest. When the root
+    // itself moves, use moveRoot
     bool applyRelocation(const PathKey& oldEntry, const PathKey& newEntry)
     {
         // A change of letter case alone, where case is ignored, has one key
@@ -271,7 +270,9 @@ private:
 
     PathKey root_;
 
-    // By folder. No list is empty, and every folder is at or under the root
+    // By folder. No list is empty or has an entry twice, and every folder is at
+    // or under the root. PathKeys, so names match as the platform's file
+    // systems match them, letter case ignored where they ignore it
     Entries_ entries_{};
 
     [[nodiscard]] static std::optional<FolderOrders>
@@ -302,6 +303,7 @@ private:
             }
 
             QList<PathKey> entries{};
+            QSet<PathKey> seen{};
             const auto names = it.value().toArray();
 
             for (const auto& name : names) {
@@ -314,7 +316,12 @@ private:
                     return std::nullopt;
                 }
 
-                entries << entry;
+                // A merge can leave a name in two places. The first counts,
+                // since everything here relies on an entry having one
+                if (!seen.contains(entry)) {
+                    seen.insert(entry);
+                    entries << entry;
+                }
             }
 
             orders.set(folder, entries);
@@ -334,8 +341,8 @@ private:
         }
     }
 
-    // List an entry last in its folder, if the folder has an order, in place
-    // of anything listed there under its name
+    // Put an entry last in its folder's order, if it has one, in place of
+    // anything there under its name
     bool append_(const PathKey& entry)
     {
         auto folder = entries_.find(PathKey::of(entry.path().parent()));

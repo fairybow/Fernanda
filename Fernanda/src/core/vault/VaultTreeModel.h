@@ -52,29 +52,19 @@ using namespace Qt::StringLiterals;
 // model".
 //
 // QtCore only, so the Vault stays GUI-free. Listing is lazy and synchronous: a
-// folder is read the first time a view (or indexOf) asks for its children. It
-// lists what the vault shows, by the predicates Vault::visibleFiles and
-// BufferStore::openModel use: nothing hidden, nothing unsupported. So nothing
-// under .git/ is ever watched.
+// folder is read the first time a view (or indexOf) asks for its children, and
+// is "listed" from then on. It lists what the vault shows, by the predicates
+// Vault::visibleFiles and BufferStore::openModel use: nothing hidden, nothing
+// unsupported. Folders come first, then names in natural, case-insensitive
+// order, unless the user has arranged the folder (FolderOrders).
 //
-// Every listed folder is watched; the listed set is the watched set. On
-// Windows a watch is an open handle, which blocks moving, renaming, or
-// trashing a folder above it, and owning the watcher here lets the Vault
-// release them. Outside changes are coalesced and re-listed as a diff against
-// disk, which is idempotent, so an echo of a known change does nothing.
+// Every listed folder is watched, and no other. The Vault's own disk operations
+// update the model directly (the Vault-facing section below), releasing the
+// watches inside an entry first. Outside changes are re-listed as a diff
+// against disk, so an echo of a known change does nothing.
 //
-// A node stores only its name, and paths are built from parents, so moving a
-// folder is one node change. The Vault's own disk operations update the model
-// directly (the Vault-facing section below), releasing the watches inside an
-// entry before touching it.
-//
-// A folder shows folders first, then names in natural, case-insensitive order,
-// unless the user has given it an order of its own (FolderOrders). The model
-// keeps those orders and their file, .fernanda/order.json, since it hears of
-// every rename and move, another open vault's included. The file is read again
-// before each change to it, so an order that arrived meanwhile, from a sync or
-// from Git, isn't written over. While it's damaged, every folder is sorted by
-// name and nothing is written, so it's left for the user to mend
+// The model keeps the folders' orders and their file, .fernanda/order.json,
+// since it hears of every rename and move, another open vault's included
 class VaultTreeModel : public QAbstractItemModel
 {
     Q_OBJECT
@@ -226,8 +216,8 @@ public:
     {
         changeOrders_([&](FolderOrders& orders) {
             auto key = PathKey::of(absolute);
-            auto listed = listShown_(orders, absolute.parent(), key);
-            return orders.applyAddition(key) || listed;
+            auto added = addShownExcept_(orders, absolute.parent(), key);
+            return orders.applyAddition(key) || added;
         });
 
         auto parent = findNode_(absolute.parent(), Fetch_::No);
@@ -269,8 +259,9 @@ public:
 
         if (old_key.isUnder(root_key) || new_key.isUnder(root_key)) {
             changeOrders_([&](FolderOrders& orders) {
-                auto listed = listShown_(orders, absoluteNew.parent(), new_key);
-                return orders.applyRelocation(old_key, new_key) || listed;
+                auto added =
+                    addShownExcept_(orders, absoluteNew.parent(), new_key);
+                return orders.applyRelocation(old_key, new_key) || added;
             });
         }
 
@@ -457,10 +448,12 @@ private:
         return vaultDotDir(root_) / ORDER_FILE_NAME_;
     }
 
-    // Make one change to the folders' orders, and write them. change is given
-    // the orders, as the file has them now, and returns whether it changed
-    // anything. Does nothing while the file is damaged. Returns whether the
-    // file has the orders as they now are
+    // Make one change to the folders' orders, and write them. The file is read
+    // first, so an order that arrived meanwhile, from a sync or from Git, isn't
+    // written over. change is given the orders and returns whether it changed
+    // anything. While the file is damaged nothing is changed or written, so
+    // it's left for the user to mend. Returns whether the file has the orders
+    // as they now are
     template <typename ChangeT> bool changeOrders_(const ChangeT& change)
     {
         reloadOrders();
@@ -506,9 +499,10 @@ private:
         return saved;
     }
 
-    // List everything a folder shows in its order, if it has one, but the
-    // entry at except, which is about to be placed (FolderOrders::listShown)
-    bool listShown_(
+    // Add everything a folder shows to its order, if it has one
+    // (FolderOrders::addShown), but the entry at except: the change being made
+    // gives that one its place
+    bool addShownExcept_(
         FolderOrders& orders,
         const Coco::Path& folder,
         const PathKey& except)
@@ -525,7 +519,7 @@ private:
             return PathKey::of(folder / entry.name) == except;
         });
 
-        return orders.listShown(folder_key, shown);
+        return orders.addShown(folder_key, shown);
     }
 
     // What a folder shows, or would, in order. A folder nothing has listed is
