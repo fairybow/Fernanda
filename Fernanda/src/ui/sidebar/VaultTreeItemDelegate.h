@@ -16,7 +16,6 @@
 #pragma once
 
 #include <QAbstractItemView>
-#include <QApplication>
 #include <QColor>
 #include <QEvent>
 #include <QHelpEvent>
@@ -28,14 +27,11 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
-#include <QStyle>
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
 #include <QToolTip>
 #include <QTreeView>
-#include <QWidget>
 #include <QtMinMax>
-#include <QtTypes>
 
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
@@ -44,6 +40,7 @@
 #include "core/vault/VaultTreeModel.h"
 #include "ui/UiConstants.h"
 #include "ui/widgets/Glyph.h"
+#include "ui/widgets/ItemRow.h"
 #include "ui/widgets/RowBadges.h"
 
 namespace Fernanda::Ui {
@@ -119,13 +116,10 @@ public:
             return;
         }
 
-        auto style = opt.widget ? opt.widget->style() : QApplication::style();
         auto badge_font = RowBadges::font(opt.font);
         auto badge_rect = RowBadges::rects(opt.rect, { badge }, badge_font)[0];
 
-        opt.text = RowBadges::nameElidedBefore(opt, style, badge_rect.left());
-        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
-
+        ItemRow::drawWithNameBefore(painter, opt, badge_rect.left());
         RowBadges::paint(painter, opt, badge, badge_font, badge_rect, false);
     }
 
@@ -211,18 +205,11 @@ private:
 
     // A folder's row with its mark. The name ends before the mark, as a file's
     // does before its badge
-    void paintOrdered_(QPainter* painter, QStyleOptionViewItem& option) const
+    void
+    paintOrdered_(QPainter* painter, const QStyleOptionViewItem& option) const
     {
-        auto style =
-            option.widget ? option.widget->style() : QApplication::style();
         auto mark = orderMarkRect_(option.rect);
-
-        option.text = RowBadges::nameElidedBefore(option, style, mark.left());
-        style->drawControl(
-            QStyle::CE_ItemViewItem,
-            &option,
-            painter,
-            option.widget);
+        ItemRow::drawWithNameBefore(painter, option, mark.left());
 
         if (mark.isEmpty()) {
             return;
@@ -234,15 +221,9 @@ private:
                 QString::fromLatin1(ORDER_ICON_PATH_),
                 mark.width(),
                 option.palette.color(
-                    RowBadges::colorGroupOf(option.state),
+                    ItemRow::colorGroupOf(option),
                     TREE_ORDER_ICON_ROLE),
-                dprOf_(option)));
-    }
-
-    [[nodiscard]] static qreal dprOf_(const QStyleOptionViewItem& option)
-    {
-        return option.widget ? option.widget->devicePixelRatioF()
-                             : qApp->devicePixelRatio();
+                ItemRow::devicePixelRatioOf(option)));
     }
 
     // The extension without its dot, uppercased ("PDF", "FOUNTAIN"). Folders
@@ -287,14 +268,14 @@ private:
         auto role = is_dir ? TREE_FOLDER_ICON_ROLE : TREE_FILE_ICON_ROLE;
 
         auto color =
-            option->palette.color(RowBadges::colorGroupOf(option->state), role);
+            option->palette.color(ItemRow::colorGroupOf(*option), role);
 
         option->features |= QStyleOptionViewItem::HasDecoration;
         option->icon = cache.icon(
             QString::fromLatin1(path),
             TREE_ICON_EXTENT,
             color,
-            dprOf_(*option));
+            ItemRow::devicePixelRatioOf(*option));
         option->decorationSize = QSize(TREE_ICON_EXTENT, TREE_ICON_EXTENT);
     }
 };

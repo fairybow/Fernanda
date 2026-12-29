@@ -50,6 +50,7 @@
 #include "ui/UiUtility.h"
 #include "ui/sidebar/VaultEntryDragMime.h"
 #include "ui/sidebar/VaultTreeItemDelegate.h"
+#include "ui/widgets/DropMark.h"
 #include "ui/widgets/Glyph.h"
 #include "ui/widgets/HoverSync.h"
 
@@ -371,8 +372,11 @@ private:
     // Longer than any drag, which is as good as never
     static constexpr int NO_AUTO_EXPAND_MS_ = std::numeric_limits<int>::max();
 
-    QWidget* overlay_ = nullptr; // the wash over a folder dropped onto
-    QWidget* line_ = nullptr;    // the line between rows dropped between
+    // The wash over a folder dropped onto, and the line between two rows
+    // dropped between
+    DropMark* overlay_ = new DropMark(DROP_OVERLAY_ROLE, viewport());
+    DropMark* line_ = new DropMark(TREE_DROP_LINE_ROLE, viewport());
+
     QPoint dragStartPos_{};
     bool dragArmed_ = false;
 
@@ -451,11 +455,8 @@ private:
         setDragDropMode(QAbstractItemView::DropOnly);
 
         // We draw our own marks, so the base's insertion-line indicator would
-        // be a second, contradicting answer. The wash has the look of the tab
-        // drop overlay (TabPaneTree): one role, two widgets
+        // be a second, contradicting answer
         setDropIndicatorShown(false);
-        overlay_ = buildMark_(DROP_OVERLAY_ROLE);
-        line_ = buildMark_(TREE_DROP_LINE_ROLE);
 
         // Hover a collapsed folder during a drag and it opens. QTreeView's own
         // timer does this; it just needs a non-negative delay and the
@@ -689,30 +690,15 @@ private:
     // Draw what a drop would do: the line, the wash, or neither
     void showDrop_(const Drop_& drop)
     {
-        showMark_(overlay_, drop, drop.valid && !drop.between);
-        showMark_(line_, drop, drop.valid && drop.between);
-    }
+        auto* mark = drop.between ? line_ : overlay_;
+        auto* other = drop.between ? overlay_ : line_;
+        other->hide();
 
-    static void showMark_(QWidget* mark, const Drop_& drop, bool shown)
-    {
-        if (shown) {
-            mark->setGeometry(drop.mark);
-            mark->raise();
+        if (drop.valid) {
+            mark->showAt(drop.mark);
+        } else {
+            mark->hide();
         }
-
-        mark->setVisible(shown);
-    }
-
-    // Parented to the viewport so its geometry is in viewport coords, the same
-    // space visualRect and indexAt speak
-    [[nodiscard]] QWidget* buildMark_(QPalette::ColorRole role)
-    {
-        auto* mark = new QWidget(viewport());
-        mark->setAttribute(Qt::WA_TransparentForMouseEvents);
-        mark->setBackgroundRole(role);
-        mark->setAutoFillBackground(true);
-        mark->hide();
-        return mark;
     }
 
     // The line along a gap, from where its rows' content starts to the end of

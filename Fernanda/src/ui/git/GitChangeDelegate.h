@@ -15,7 +15,6 @@
 
 #pragma once
 
-#include <QApplication>
 #include <QChar>
 #include <QColor>
 #include <QFont>
@@ -26,16 +25,15 @@
 #include <QRect>
 #include <QString>
 #include <QStringList>
-#include <QStyle>
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
-#include <QWidget>
 
 #include <Coco/Debug.h>
 
 #include "core/git/GitStatus.h"
 #include "ui/UiConstants.h"
 #include "ui/widgets/Glyph.h"
+#include "ui/widgets/ItemRow.h"
 #include "ui/widgets/RowBadges.h"
 
 namespace Fernanda::Ui {
@@ -82,7 +80,6 @@ public:
         QStyleOptionViewItem opt(option);
         initStyleOption(&opt, index);
 
-        auto style = opt.widget ? opt.widget->style() : QApplication::style();
         auto icon_rect = iconRect_(opt.rect);
 
         // The folder's label is placed as if the row ended at the mark
@@ -92,7 +89,7 @@ public:
         // The room the whole name leaves for the folder's label: from GAP
         // past the name's end to where RowBadges::rects puts a label's right
         // edge, RIGHT_MARGIN inside the row's
-        auto name_right = RowBadges::nameLeft(opt, style) +
+        auto name_right = ItemRow::nameLeft(opt) +
                           QFontMetrics(opt.font).horizontalAdvance(opt.text);
         auto folder_room = label_row.right() - ROW_BADGE_RIGHT_MARGIN -
                            name_right - ROW_BADGE_GAP + 1;
@@ -113,8 +110,7 @@ public:
             name_end = folder_rect.left();
         }
 
-        opt.text = RowBadges::nameElidedBefore(opt, style, name_end);
-        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
+        ItemRow::drawWithNameBefore(painter, opt, name_end);
 
         if (!folder.isEmpty()) {
             RowBadges::paint(
@@ -127,14 +123,11 @@ public:
         }
 
         auto change = index.data(CHANGE_ROLE).value<GitStatus::Change>();
-        auto dpr = opt.widget ? opt.widget->devicePixelRatioF()
-                              : qApp->devicePixelRatio();
-
         auto pixmap = cacheOf_(change).pixmap(
             QString::fromLatin1(pathOf_(change)),
             GIT_CHANGE_ICON_EXTENT,
             colorOf_(change),
-            dpr);
+            ItemRow::devicePixelRatioOf(opt));
 
         painter->drawPixmap(icon_rect.topLeft(), pixmap);
     }
