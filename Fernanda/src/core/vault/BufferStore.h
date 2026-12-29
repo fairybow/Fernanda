@@ -492,7 +492,8 @@ public:
     // closes its buffer. A file that didn't change is left alone, so typing
     // in it stays. Then autosave writes what's left modified. A file another
     // hold still covers waits for that one's release. Announced last
-    // (holdReleased), so a vault's waiting backup can start
+    // (holdReleased), so a vault's waiting backup can start, and its tree can
+    // read the folders' orders again
     void releaseAtOrUnder(const PathKey& entry)
     {
         auto it = std::find_if(

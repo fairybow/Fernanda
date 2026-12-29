@@ -64,21 +64,13 @@ using namespace Qt::StringLiterals;
 // folder's order, and it paints its own expand / collapse chevrons
 // (drawBranches).
 //
-// It doesn't use the item view's model drag and drop, which would move the file
-// on disk behind the BufferStore. The model carries no drag flags, the view
-// starts its own QDrag, and DropOnly keeps it a drop target. A drop never
-// touches disk here: it emits moveRequested or placeRequested, and the Sidebar
-// takes that to the owning Vault.
+// It starts its own QDrag, since the item view's model drag and drop would move
+// the file on disk behind the BufferStore. A drop only asks for the change
+// (moveRequested, placeRequested).
 //
-// What a drop would do is worked out in one place (dropAt_), which the accept
-// state, what's drawn, and the drop itself all read. Between two rows, marked
-// by a line, the entry is placed there. On a folder, marked by a wash, it's
-// moved in. Only the entry's own folder, or one with an order, takes an entry
-// between rows, so moving something into a folder sorted by name leaves it
-// sorted by name.
-//
-// A drag is accepted only if its entry is under the model's root, which rules
-// out other vaults' entries and anything from another program
+// Between two rows, marked by a line, a drop places the entry there. On a
+// folder, marked by a wash, it moves the entry in. What it would do is worked
+// out in one place, dropAt_
 class VaultTreeView : public QTreeView
 {
     Q_OBJECT
@@ -653,7 +645,8 @@ private:
 
     // Can the dragged entry be placed between this folder's rows? Its own
     // folder always takes it, and any other that has an order, though never a
-    // folder inside the entry itself
+    // folder inside the entry itself. Another sorted by name doesn't, so moving
+    // something into it leaves it sorted by name
     [[nodiscard]] bool takesPlacing_(const QModelIndex& folder) const
     {
         auto absolute = treeModel_->pathOf(folder);

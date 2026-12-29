@@ -48,24 +48,17 @@ namespace Fernanda {
 using namespace Qt::StringLiterals;
 
 // The vault's file tree: one per Vault, owned by it, shared by every view of
-// that vault (for the Common Vault, every window's drawer). Expansion and
-// selection live in the views. See docs/Architecture.md, "The vault tree
-// model".
+// that vault. Expansion and selection live in the views. QtCore only, so the
+// Vault stays GUI-free.
 //
-// QtCore only, so the Vault stays GUI-free. Listing is lazy and synchronous: a
-// folder is read the first time a view (or indexOf) asks for its children, and
-// is "listed" from then on. It lists what the vault shows, by the predicates
-// Vault::visibleFiles and BufferStore::openModel use: nothing hidden, nothing
-// unsupported. Folders come first, then names in natural, case-insensitive
-// order, unless the user has arranged the folder (FolderOrders).
+// A folder is read the first time its children are asked for, and is "listed",
+// and watched, from then on. Hidden and unsupported entries are left out.
+// Folders come first, then names in natural, case-insensitive order, unless the
+// user has arranged the folder (FolderOrders, which the model owns).
 //
-// Every listed folder is watched, and no other. The Vault's own disk operations
-// update the model directly (the Vault-facing section below), releasing the
-// watches inside an entry first. Outside changes are re-listed as a diff
-// against disk, so an echo of a known change does nothing.
-//
-// The model keeps the folders' orders and their file, .fernanda/order.json,
-// since it hears of every rename and move, another open vault's included
+// The Vault's own disk operations update the model directly (the Vault-facing
+// section below). Outside changes are re-listed as a diff against disk. See
+// docs/Architecture.md, "The vault tree model"
 class VaultTreeModel : public QAbstractItemModel
 {
     Q_OBJECT
@@ -159,12 +152,12 @@ public:
     {
         auto folder = entry.parent();
 
-        return arrange_(folder, [&](FolderOrders& orders) {
+        return arrange_(folder, [&] {
             QList<PathKey> keys{};
             auto entry_key = PathKey::of(entry);
 
             for (const auto& shown : shownEntries_(folder)) {
-                auto key = PathKey::of(folder / shown.name);
+                auto key = shown.keyIn(folder);
 
                 if (key != entry_key) {
                     keys << key;
@@ -173,23 +166,27 @@ public:
 
             auto at = keys.indexOf(PathKey::of(before));
             keys.insert(at < 0 ? keys.size() : at, entry_key);
-            orders.set(PathKey::of(folder), keys);
+            orders_.set(PathKey::of(folder), keys);
+            return true;
         });
     }
 
     // Sort a folder by name again, dropping its order. The folders inside it
-    // keep theirs. Returns as place does
+    // keep theirs. A folder already sorted by name writes nothing. Returns as
+    // place does
     bool sortByName(const Coco::Path& folder)
     {
-        return arrange_(folder, [&](FolderOrders& orders) {
-            orders.clear(PathKey::of(folder));
+        return arrange_(folder, [&] {
+            return orders_.clear(PathKey::of(folder));
         });
     }
 
     // --- Vault-facing: around the Vault's own disk operations ---------------
     //
-    // Each takes absolute paths. For a path the model hasn't listed, which
-    // holds no watch and shows in no view, only the folders' orders follow
+    // Each takes absolute paths. An entry the model hasn't listed has no row
+    // and no watch, so there may be nothing to do for it, except in the
+    // folders' orders, which follow every addition and relocation, listed or
+    // not
 
     // Stop watching every listed folder at or under absolute, so no directory
     // handle of ours sits inside an entry about to be moved, renamed, or
@@ -214,10 +211,10 @@ public:
     // place and applies the hide rules — one listing of one folder
     void applyAddition(const Coco::Path& absolute)
     {
-        changeOrders_([&](FolderOrders& orders) {
+        changeOrders_([&] {
             auto key = PathKey::of(absolute);
-            auto added = addShownExcept_(orders, absolute.parent(), key);
-            return orders.applyAddition(key) || added;
+            auto added = addShownExcept_(absolute.parent(), key);
+            return orders_.applyAddition(key) || added;
         });
 
         auto parent = findNode_(absolute.parent(), Fetch_::No);
@@ -258,10 +255,9 @@ public:
         auto new_key = PathKey::of(absoluteNew);
 
         if (old_key.isUnder(root_key) || new_key.isUnder(root_key)) {
-            changeOrders_([&](FolderOrders& orders) {
-                auto added =
-                    addShownExcept_(orders, absoluteNew.parent(), new_key);
-                return orders.applyRelocation(old_key, new_key) || added;
+            changeOrders_([&] {
+                auto added = addShownExcept_(absoluteNew.parent(), new_key);
+                return orders_.applyRelocation(old_key, new_key) || added;
             });
         }
 
@@ -464,7 +460,7 @@ private:
 
     // Make one change to the folders' orders, and write them. The file is read
     // first, so an order that arrived meanwhile, from a sync or from Git, isn't
-    // written over. change is given the orders and returns whether it changed
+    // written over. change makes it in orders_, and returns whether it changed
     // anything. While the file is damaged, or can't be opened, nothing is
     // changed or written, so what it holds isn't lost. Returns whether the file
     // has the orders as they now are
@@ -476,7 +472,7 @@ private:
             return false;
         }
 
-        if (!change(orders_)) {
+        if (!change()) {
             return true;
         }
 
@@ -492,8 +488,8 @@ private:
         return true;
     }
 
-    // Change one folder's order as the user asked, and show it. A change that
-    // can't be saved is undone
+    // Change one folder's order as the user asked, and show it. change is as in
+    // changeOrders_. One that can't be saved is undone
     template <typename ChangeT>
     bool arrange_(const Coco::Path& folder, const ChangeT& change)
     {
@@ -501,10 +497,9 @@ private:
         // when the change was refused, which leaves nothing to undo
         std::optional<FolderOrders> before{};
 
-        auto saved = changeOrders_([&](FolderOrders& orders) {
-            before = orders;
-            change(orders);
-            return true;
+        auto saved = changeOrders_([&] {
+            before = orders_;
+            return change();
         });
 
         if (!saved && before) {
@@ -522,24 +517,21 @@ private:
     // Add everything a folder shows to its order, if it has one
     // (FolderOrders::addShown), but the entry at except: the change being made
     // gives that one its place
-    bool addShownExcept_(
-        FolderOrders& orders,
-        const Coco::Path& folder,
-        const PathKey& except)
+    bool addShownExcept_(const Coco::Path& folder, const PathKey& except)
     {
         auto folder_key = PathKey::of(folder);
 
-        if (!orders.isCustom(folder_key)) {
+        if (!orders_.isCustom(folder_key)) {
             return false;
         }
 
         auto shown = shownEntries_(folder);
 
         shown.removeIf([&](const VaultTreeEntry& entry) {
-            return PathKey::of(folder / entry.name) == except;
+            return entry.keyIn(folder) == except;
         });
 
-        return orders.addShown(folder_key, shown);
+        return orders_.addShown(folder_key, shown);
     }
 
     // What a folder shows, or would, in order. A folder nothing has listed is
@@ -800,7 +792,8 @@ private:
         const auto entries = arranged_(node, childEntries_(node));
 
         // Each row in turn takes the child that belongs there, moved up from
-        // below. One already there, as most are, costs only the comparison
+        // below. For one already there, as most are, moveNodeTo_ does nothing
+        // but find its row
         for (qsizetype row = 0; row < entries.size(); ++row) {
             auto from = row;
 

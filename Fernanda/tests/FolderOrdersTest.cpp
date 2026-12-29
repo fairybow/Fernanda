@@ -207,7 +207,8 @@ private slots:
 
         auto cleared = draftsOrder_();
         cleared.set(part_one, keys_(u"Drafts/Part One"_s, { u"b.txt"_s }));
-        cleared.clear(drafts);
+        QVERIFY(cleared.clear(drafts));
+        QVERIFY(!cleared.clear(drafts));
         QVERIFY(!cleared.isCustom(drafts));
         QVERIFY(cleared.isCustom(part_one));
 

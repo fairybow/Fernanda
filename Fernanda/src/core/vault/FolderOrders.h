@@ -43,19 +43,15 @@ namespace Fernanda {
 
 using namespace Qt::StringLiterals;
 
-// The folders of a vault whose entries the user has put in an order of their
-// own, and that order. It knows names, never what's on disk.
+// The folders of a vault that the user has put in an order of their own, and
+// each one's order. It knows names, never what's on disk.
 //
 // Names in a folder's order come first, and the rest follow, by name
 // (arranged). A name whose file is gone keeps its place, in case the file comes
 // back, as when Git switches branches.
 //
-// VaultTreeModel fills an order in: it starts with everything the folder shows,
-// not only the entry dragged, and later changes add what has appeared since
-// (addShown). Until then, an entry made outside Fernanda goes by name.
-//
 // In JSON, each folder's path from the vault's root ("/" for the root itself)
-// holds the names in it, in order
+// holds the names in it, in order. See docs/Architecture.md, "Folder orders"
 class FolderOrders
 {
 public:
@@ -143,7 +139,7 @@ public:
         QList<std::pair<qsizetype, VaultTreeEntry>> positioned{};
 
         for (const auto& entry : entriesByName) {
-            auto key = PathKey::of(folder.path() / entry.name);
+            auto key = entry.keyIn(folder.path());
             positioned.emplaceBack(
                 positions.value(key, positions.size()),
                 entry);
@@ -169,15 +165,16 @@ public:
     void set(const PathKey& folder, const QList<PathKey>& entries)
     {
         if (entries.isEmpty()) {
-            entries_.remove(folder);
+            clear(folder);
             return;
         }
 
         entries_.insert(folder, entries);
     }
 
-    // Sort a folder by name again. The folders inside it keep their orders
-    void clear(const PathKey& folder) { entries_.remove(folder); }
+    // Sort a folder by name again. The folders inside it keep their orders.
+    // Returns whether it had an order to drop
+    bool clear(const PathKey& folder) { return entries_.remove(folder); }
 
     // Add whatever a folder shows that isn't in its order yet, after what is,
     // as it's shown. Entries not in the order go by name among themselves, so
@@ -198,7 +195,7 @@ public:
         auto changed = false;
 
         for (const auto& entry : shown) {
-            auto key = PathKey::of(folder.path() / entry.name);
+            auto key = entry.keyIn(folder.path());
 
             if (!in_order.contains(key)) {
                 it->append(key);

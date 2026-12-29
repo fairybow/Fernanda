@@ -737,6 +737,20 @@ private slots:
         QVERIFY(f.writtenOrder(u"Drafts"_s).isEmpty());
     }
 
+    // Nothing to drop, so nothing to save
+    void sortByNameOfAFolderByNameWritesNoFile()
+    {
+        Fixture_ f{};
+        f.makeFile(u"a.txt"_s);
+        f.start();
+        QSignalSpy written(f.model, &VaultTreeModel::ordersWritten);
+
+        QVERIFY(f.vault->sortByName(f.key()));
+
+        QCOMPARE(written.count(), 0);
+        QVERIFY(!QFile::exists(f.folder.filePath(u".fernanda/order.json"_s)));
+    }
+
     void aDamagedFileRefusesANewOrder()
     {
         Fixture_ f{};

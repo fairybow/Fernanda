@@ -241,7 +241,9 @@ inline constexpr qreal TREE_DROP_EDGE = 0.25;
 // are the room between the letters and a label's edge; RIGHT_MARGIN insets the
 // last label from the view's right edge, SPACING separates two labels, and GAP
 // is the least room kept between an elided name and the first. A label drawn
-// with a border has one BORDER_WIDTH wide, rounded by RADIUS
+// with a border has one BORDER_WIDTH wide, rounded by RADIUS. RIGHT_MARGIN and
+// GAP also place whatever else is at a row's right end: a folder's order mark
+// (TREE_ORDER_ICON_*), and a Git change's mark
 inline constexpr qreal ROW_BADGE_FONT_SCALE = 0.8;
 inline constexpr int ROW_BADGE_H_PADDING = 4;
 inline constexpr int ROW_BADGE_V_PADDING = 1;

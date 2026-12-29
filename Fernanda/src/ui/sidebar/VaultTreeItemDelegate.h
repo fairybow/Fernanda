@@ -48,21 +48,14 @@ namespace Fernanda::Ui {
 // Paints each row of a vault tree with a Lucide glyph left of the name (File,
 // or Folder / FolderOpen by expansion), and something at its right end: a
 // file's extension, as a badge (RowBadges), or the mark of a folder in an order
-// of the user's own, with a tooltip saying so. The name elides to make room;
-// what's at the right end never does.
+// of the user's own. The name elides to make room for it.
 //
-// The row's text is only the file's stem (VaultTreeModel::data), so the badge
-// is the one place the extension shows. Every file has one but those of the
-// unlabeled type, the type the window's vault gives new files
+// The badge is the one place an extension shows, since the row's text is only
+// the file's stem. Files of the unlabeled type have none
 // (setUnlabeledExtension).
 //
-// The style still draws the row, so selection, hover, and colors are what any
-// row gets. The glyph goes in through initStyleOption as an ordinary
-// decoration, which the style lays out and sizes the row for. Glyphs live here,
-// not in the model, because the model is QtCore-only.
-//
-// TREE_ICONS_ENABLED and TREE_ORDER_ICON_ENABLED turn the glyphs and the mark
-// off
+// The style still draws the row. The glyph goes in through initStyleOption as
+// an ordinary decoration, which the style lays out and sizes the row for
 class VaultTreeItemDelegate : public QStyledItemDelegate
 {
     Q_OBJECT
