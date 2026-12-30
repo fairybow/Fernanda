@@ -388,11 +388,11 @@ Two kinds of watcher track different things with different lifetimes.
 Change events are collected and handled together a moment later, so a Git checkout that rewrites many files is one pass. For each changed path:
 
 - **Gone:** the buffer is discarded and its views close themselves, in every window.
-- **Bytes equal to what Fernanda last wrote:** ignored. The store compares disk against a hash of its last write, not against the live buffer, which typing may have moved on.
+- **Bytes equal to what Fernanda last read or wrote:** ignored. The store compares disk against a hash of those bytes, not against the live buffer, which typing may have moved on.
 - **Bytes equal to the buffer:** ignored.
 - **Anything else:** reloaded into the buffer as one undoable edit.
 
-In the first and last cases, unsaved text is copied first (see "Rescue copies"). While Git rewrites files, the store holds them, and what the watcher reports waits (see "Holding files").
+In the first and last cases, unsaved text is copied first (see "Rescue copies"). Files whose watches were released for a rename, move, or delete are checked the same way once they're watched again, since a change made just before is never reported. While Git rewrites files, the store holds them, and what the watcher reports waits (see "Holding files").
 
 ### Vault folders
 
