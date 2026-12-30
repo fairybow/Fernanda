@@ -50,6 +50,7 @@
 #include "ui/sidebar/VaultEntryDragMime.h"
 #include "ui/tabs/TabHistory.h"
 #include "ui/tabs/TabPaneLeaf.h"
+#include "ui/widgets/DropMark.h"
 #include "ui/widgets/Splitter.h"
 
 namespace Fernanda::Ui {
@@ -331,7 +332,7 @@ signals:
     // window resolves which vault owns absolute and opens it replace-active
     // (Obsidian: takes the active tab unless pinned, else a new tab). Files
     // only — a folder drag is a move the file tree handles, and never reaches
-    // an editor (acceptsEntryOpen_ rejects directories)
+    // an editor (entryOpenOf_ rejects directories)
     void fileDropped(const Coco::Path& absolute);
 
     // The page being worked in changed: the active leaf's current page, which
@@ -398,7 +399,7 @@ protected:
         // release falls through to the source's pop-out path
         if (!accepts_(event) || zone == Zone_::Invalid) {
             event->ignore();
-            hideOverlay_();
+            overlay_->hide();
             return;
         }
 
@@ -408,14 +409,14 @@ protected:
 
     void dragLeaveEvent(QDragLeaveEvent* event) override
     {
-        hideOverlay_();
+        overlay_->hide();
         entryDragged_ = {};
         QWidget::dragLeaveEvent(event);
     }
 
     void dropEvent(QDropEvent* event) override
     {
-        hideOverlay_();
+        overlay_->hide();
 
         // A file dropped to open here: open it in the leaf it landed on. Make
         // that leaf active first (the hovered leaf, not whatever was active),
@@ -514,7 +515,7 @@ private:
     TabPaneLeaf* activeLeaf_ = nullptr;
 
     QObject* familyId_ = nullptr;
-    QWidget* overlay_ = nullptr;
+    DropMark* overlay_ = new DropMark(DROP_OVERLAY_ROLE, this);
     DragState_ drag_;
     bool centerAddsTab_ = false;
 
@@ -1177,7 +1178,7 @@ private:
             showOverlay_(leaf, Zone_::Center);
         } else {
             event->ignore();
-            hideOverlay_();
+            overlay_->hide();
         }
     }
 
@@ -1248,50 +1249,27 @@ private:
 
     // --- Drop indicator ----------------------------------------------------
 
-    void ensureOverlay_()
-    {
-        if (overlay_) {
-            return;
-        }
-
-        overlay_ = new QWidget(this);
-        overlay_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        overlay_->setBackgroundRole(DROP_OVERLAY_ROLE);
-        overlay_->setAutoFillBackground(true);
-        overlay_->hide();
-    }
-
     void showOverlay_(TabPaneLeaf* leaf, Zone_ zone)
     {
         if (!leaf) {
-            hideOverlay_();
+            overlay_->hide();
             return;
         }
 
-        ensureOverlay_();
-        overlay_->setGeometry(highlightRect_(leaf, zone));
-        overlay_->raise();
-        overlay_->show();
-    }
-
-    void hideOverlay_()
-    {
-        if (overlay_) {
-            overlay_->hide();
-        }
+        overlay_->showAt(highlightRect_(leaf, zone));
     }
 
     void updateOverlay_(QPoint treePos)
     {
         auto* leaf = leafAt_(treePos);
         if (!leaf) {
-            hideOverlay_();
+            overlay_->hide();
             return;
         }
 
         auto zone = zoneFor_(leaf, leaf->mapFrom(this, treePos));
         if (zone == Zone_::Center && !centerAddsTab_) {
-            hideOverlay_();
+            overlay_->hide();
             return;
         }
 

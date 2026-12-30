@@ -42,7 +42,7 @@ Everything is under `Fernanda/src/`, in the `Fernanda` namespace. Apart from `Ma
 | `core/files/` | File keys, file types, file IO (plain, JSON, and zip), and reading Word documents |
 | `core/git/` | The repository a vault is in, and reading what `git` prints |
 | `core/spell/` | The dictionaries, the word rules, and the vault's word lists |
-| `core/vault/` | `Vault`, the buffer store, the vault tree model, and a vault's configuration, name, and archives |
+| `core/vault/` | `Vault`, the buffer store, the vault tree model and its folder orders, and a vault's configuration, name, and archives |
 | `core/writing/` | The focus timer, the writing history, and the word counts |
 | `models/` | One buffer class per file type, and the prime document |
 | `views/` | One view class per file type, and the parts only views use: the text editor, the find bar, the zoom control, the PDF pages |
@@ -234,7 +234,7 @@ A tab drag uses Qt's drag and drop for one thing: delivering drop events across 
 - The page moves only when a drop is accepted. Until then the source tab stays where it is, so the source pane is never empty mid-drag.
 - A drag is valid only within one vault's window family: the vault window and its pop-outs. A drop on another family's window is refused, and a drop no pane accepts pops the tab out into a new window.
 
-A file dragged from a file tree uses a separate private format carrying absolute paths. The tree views accept it to move an entry; the split tree accepts it, files only, to open one. Because the format is private, nothing can be dragged out of the app.
+A file dragged from a file tree uses a separate private format carrying absolute paths. The tree views accept it to move an entry or to place it in its folder's order; the split tree accepts it, files only, to open one. Because the format is private, nothing can be dragged out of the app.
 
 ## Documents
 
@@ -327,7 +327,7 @@ Nothing here is user-facing. There is no modified marker and no save command. A 
 
 ### One write site
 
-Every save, whatever triggered it, goes through one private function in `BufferStore`. That is where the write is fingerprinted for the watcher, where a failure is logged, and where a missing file is detected. A failed write leaves the buffer modified, so the next trigger retries it.
+Every save, whatever triggered it, goes through one private function in `BufferStore`. That is where a hash of the write is kept, so the watcher's report of it is recognized, where a failure is logged, and where a missing file is detected. A failed write leaves the buffer modified, so the next trigger retries it.
 
 | Trigger | Where |
 |---|---|
@@ -370,7 +370,7 @@ Zip files of a whole vault: snapshots on a schedule, pruned, and backups on requ
 - **Not while Git rewrites files.** A job never starts while a `BufferStore` hold touches the vault, and one running stops when such a hold begins. So an archive never holds a switch or pull half done, and the save before a job never writes over Git's.
 - **Unchanged is checked against the last archive itself, by content:** the same files, sizes, and CRC-32s. Times aren't compared, since a zip doesn't keep them exactly. The check is also what keeps a relaunch or an idle vault from adding a snapshot.
 - **Flat folders, named for the vault.** A snapshot's name carries a tag made from the vault's path, so two vaults with one name prune only their own. A moved vault gets a new tag, and its older snapshots stay.
-- **The cost on Windows.** Qt opens a file for reading without letting it be replaced, so a save that lands while a job reads that file fails and is retried, and moving a folder holding it can be refused. Each file is open only while it's read.
+- **On Windows, a file being read can't be replaced.** Qt opens it without allowing that, so a save that lands while a job reads that file fails and is retried. Each file is open only while it's read.
 
 ### Byte-faithful text
 
@@ -388,11 +388,11 @@ Two kinds of watcher track different things with different lifetimes.
 Change events are collected and handled together a moment later, so a Git checkout that rewrites many files is one pass. For each changed path:
 
 - **Gone:** the buffer is discarded and its views close themselves, in every window.
-- **Bytes equal to what Fernanda last wrote:** ignored. The store compares disk against a hash of its last write, not against the live buffer, which typing may have moved on.
+- **Bytes equal to what Fernanda last read or wrote:** ignored. The store compares disk against a hash of those bytes, not against the live buffer, which typing may have moved on.
 - **Bytes equal to the buffer:** ignored.
 - **Anything else:** reloaded into the buffer as one undoable edit.
 
-In the first and last cases, unsaved text is copied first (see "Rescue copies"). While Git rewrites files, the store holds them, and what the watcher reports waits (see "Holding files").
+In the first and last cases, unsaved text is copied first (see "Rescue copies"). Files whose watches were released for a rename, move, or delete are checked the same way once they're watched again, since a change made just before is never reported. While Git rewrites files, the store holds them, and what the watcher reports waits (see "Holding files").
 
 ### Vault folders
 
@@ -413,12 +413,20 @@ A trash waits a tick instead, so the window that started it has finished before 
 **Why the vault owns it.** On Windows, a watched folder is an open handle, and a handle on a folder blocks renaming, moving, or deleting any folder above it. Qt's own file system model keeps a private watcher with no way to release a folder, so Fernanda's own folder operations failed whenever any tree had listed a subfolder.
 
 - **The watched set is the listed set.** A folder is read, and watched, the first time a view asks for its children. Hidden entries are never listed, so nothing under `.git/` holds a handle.
-- **Fernanda's own operations release first, then update.** Before a rename, move, or delete, the store releases the watches at or under the entry in every vault's tree, not only the acting vault's, since vaults nest. Afterward it moves or removes the node in every tree. A tree left to its own watcher would re-list the folder and see a new, collapsed entry.
+- **Fernanda's own operations release first, then update.** Before a rename, move, or delete, the store releases the watches at or under the entry in every vault's tree, not only the acting vault's, since vaults nest. Afterward it moves or removes the node in every tree. A tree left to its own watcher would re-list the folder and see a new, collapsed entry. Folders watched again are re-listed, since a change made around the release is never reported.
 - **Outside changes re-list the folder as a diff.** Unchanged entries keep their nodes, so views keep their expansion and selection. A re-list that finds nothing to do is harmless, so the model needs no suppression of its own writes.
 - **A tree whose vault folder is the entry, or inside it, has no row for it.** The whole vault went with the entry, and `App` moves its `Vault` or closes its window (see "Vault folders").
 - **Every path is built from the root,** which can move, so a view asks the model for one each time rather than keep a copy.
 
-Outside programs are still blocked from renaming a folder that Fernanda has listed a subfolder of. See "Watching a whole vault through one handle" in [Future.md](Future.md).
+### Folder orders
+
+A folder is sorted by name unless the user has arranged it. `FolderOrders` is a plain value holding the arranged folders, and the tree model owns it and its file, `.fernanda/order.json`.
+
+- **The model keeps the orders because it hears every rename and move,** through the store, whichever vault made it. An order has to follow a rename before the row moves, or the row would land in the wrong place.
+- **It holds names, never what's on disk.** Names in the order come first, and the rest follow by name. A name in the order with nothing on disk is skipped, and kept, so an entry that comes back takes its old place.
+- **An order holds everything its folder shows,** not only what was dragged. Whatever has appeared since is added before an entry is made, moved in, or renamed. Entries outside the order go by name among themselves, so one would jump when renamed, and a new one, put last in the order, would pass them.
+- **The file is read again before each change to it,** so an order brought by a sync or a pull isn't written over. Nothing watches the file, so it's also read when a `BufferStore` hold ends and when Fernanda becomes active, to show what arrived.
+- **A file that can't be read is never written over,** and the model refuses new orders until it can be. A damaged one is taken as no orders. One that can't be opened, as when another program has it locked, may be fine, so the orders already read stay.
 
 ## Identity
 
@@ -450,7 +458,7 @@ The Common Vault is a role, not a place: one known vault whose files every windo
 
 ## Configuration and persistence
 
-All of it but a vault's dictionary is JSON, read and written by stateless free functions (`core/files/JsonIo.h` over `core/files/Io.h`, which writes atomically). A missing or unreadable file reads as an empty object, so callers fall to their defaults.
+All of it but a vault's dictionary is JSON, read and written by stateless free functions (`core/files/JsonIo.h` over `core/files/Io.h`, which writes atomically). A missing or unreadable file reads as an empty object, so callers fall to their defaults. The folder orders and the writing history tell the two apart, since neither may be written over when it can't be read.
 
 | What | File | Type | Owner |
 |---|---|---|---|
@@ -460,6 +468,7 @@ All of it but a vault's dictionary is JSON, read and written by stateless free f
 | Window and tab layout | `.fernanda/workspace.json` | `WorkspaceFile` | `VaultWindow` |
 | A vault's dictionary | `.fernanda/dictionary.txt`, one word per line | `WordList` | `Vault` |
 | A vault's writing history | `.fernanda/history/<id>.json`, one per machine | `WritingHistory` | `Vault` |
+| The folders in a custom order | `.fernanda/order.json` | `FolderOrders` | `VaultTreeModel` |
 
 - **Each config type holds its own defaults.** A missing key falls to the default. There is no chain of fallbacks between vault and app settings.
 - **Only set keys are written.** The Common Vault's is the exception: once set up, it is always written, as `null` when unset, since an absent key means the first run hasn't set one up.
@@ -706,6 +715,11 @@ Each of these was built or seriously considered. They are recorded so they aren'
 - **Closing a vault whose folder was moved from inside another vault,** and opening it again from its new place. Built, then replaced by following it. A settings change saved in the half second after the move was lost, written to the old place.
 - **A Move Vault command,** as in Obsidian's vault switcher. Built, then removed. On Windows, other programs holding a handle inside the folder stop it being moved, even right after launch.
 - **A Common Vault at a fixed place, recreated empty when its folder went.** Built, then replaced by the role. A moved or renamed one left its files behind as ordinary files, with a new, empty folder in its place. Refusing to move it from inside Fernanda would still have left outside moves to handle.
+
+### Folder orders
+
+- **Ordering files by renaming them,** numbered in the order they're dragged to. One drag could rename every file in a folder, each a change for Git and a sync to carry, and every link to one would break.
+- **Letting a folder's order live in a corkboard file.** Considered. The file tree would have had to follow one board among several, and closed boards would have had to be rewritten on every rename. A corkboard can read the folder's order instead.
 
 ### Saving and archives
 

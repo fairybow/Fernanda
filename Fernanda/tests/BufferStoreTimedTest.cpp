@@ -117,6 +117,23 @@ private:
             return file.readAll();
         }
 
+        // Rename a file or folder as a Vault does. A rename the disk refuses
+        // gives the watches back
+        bool rename(const QString& from, const QString& to)
+        {
+            auto old_key = PathKey::of(root / Coco::Path(from));
+            auto new_key = PathKey::of(root / Coco::Path(to));
+            store.unwatchAtOrUnder(old_key);
+
+            if (!QFile::rename(folder.filePath(from), folder.filePath(to))) {
+                store.rewatchAtOrUnder(old_key);
+                return false;
+            }
+
+            store.applyRelocation(old_key, new_key);
+            return true;
+        }
+
         [[nodiscard]] bool exists(const QString& relative) const
         {
             return QFileInfo::exists(folder.filePath(relative));
@@ -461,6 +478,83 @@ private slots:
         QVERIFY(!model->isUndoAvailable());
     }
 
+    // Another program writes the file again with the bytes it had when it was
+    // opened. Nothing in it changed, so typing made since stays
+    void theBytesOpenedAreNeverTakenIn()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one\n");
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"unsaved"_s);
+
+        f.replace(u"a.txt"_s, "one\n");
+        QTest::qWait(SETTLE_MS_);
+
+        QCOMPARE(model->data(), QByteArray("one\nunsaved"));
+        QVERIFY(model->isModified());
+    }
+
+    // The watcher's report comes too late to find the file at its old path.
+    // The file's own rename, its folder's, and one the disk refuses
+    void anOutsideChangeJustBeforeARenameIsTakenIn_data()
+    {
+        QTest::addColumn<QString>("from");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<bool>("succeeds");
+
+        QTest::newRow("file") << u"box/a.txt"_s << u"box/b.txt"_s << true;
+        QTest::newRow("folder") << u"box"_s << u"crate"_s << true;
+        QTest::newRow("refused") << u"box"_s << u"taken"_s << false;
+    }
+
+    void anOutsideChangeJustBeforeARenameIsTakenIn()
+    {
+        QFETCH(QString, from);
+        QFETCH(QString, to);
+        QFETCH(bool, succeeds);
+
+        Fixture_ f{};
+        f.replace(u"box/a.txt"_s, "one\n");
+        f.replace(u"taken/c.txt"_s, "");
+        auto* model = f.open(u"box/a.txt"_s);
+        QVERIFY(model);
+
+        f.replace(u"box/a.txt"_s, "two\n");
+        QCOMPARE(f.rename(from, to), succeeds);
+
+        QTRY_COMPARE(model->data(), QByteArray("two\n"));
+        QVERIFY(!model->isModified());
+
+        // The buffer is watched where the file is now
+        f.replace(
+            QDir(f.folder.path())
+                .relativeFilePath(model->key().path().toQString()),
+            "three\n");
+        QTRY_COMPARE(model->data(), QByteArray("three\n"));
+    }
+
+    // A rename checks the file against disk. With nothing changed there, it
+    // leaves typing not yet saved as it is
+    void aRenameLeavesUnsavedTypingAlone()
+    {
+        Fixture_ f{};
+        f.replace(u"box/a.txt"_s, "one\n");
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"box/a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"unsaved"_s);
+
+        QVERIFY(f.rename(u"box"_s, u"crate"_s));
+        QTest::qWait(SETTLE_MS_);
+
+        QCOMPARE(model->data(), QByteArray("one\nunsaved"));
+        QVERIFY(model->isModified());
+    }
+
     void anOutsideChangeToAnImageIsTakenIn()
     {
         Fixture_ f{};
@@ -573,6 +667,23 @@ private slots:
 
         QVERIFY(!f.open(u"a.txt"_s));
         QVERIFY(!f.exists(u"a.txt"_s));
+    }
+
+    // The watcher's report comes too late here too
+    void anOutsideDeleteJustBeforeAFolderRenameClosesTheBuffer()
+    {
+        Fixture_ f{};
+        f.replace(u"box/a.txt"_s, "one\n");
+        auto* model = f.open(u"box/a.txt"_s);
+        QVERIFY(model);
+
+        QSignalSpy removed(model, &AbstractFileModel::removedFromDisk);
+
+        QVERIFY(QFile::remove(f.folder.filePath(u"box/a.txt"_s)));
+        QVERIFY(f.rename(u"box"_s, u"crate"_s));
+
+        QTRY_COMPARE(removed.count(), 1);
+        QVERIFY(!f.exists(u"crate/a.txt"_s));
     }
 
     // Unsaved typing doesn't bring the file back

@@ -390,6 +390,32 @@ public:
             PathKey::of(destDir.path() / entry.path().name()));
     }
 
+    // Put an entry of this vault right before another in the same folder, or
+    // last when before is empty, giving the folder an order of its own if it
+    // has none (VaultTreeModel::place). Nothing on disk moves. Returns false,
+    // changing nothing, if the order couldn't be saved
+    bool place(const PathKey& entry, const PathKey& before)
+    {
+        if (!entry.isUnder(rootKey_)) {
+            WARN("Can't place {}: not inside the vault!", entry.path());
+            return false;
+        }
+
+        return treeModel_->place(entry.path(), before.path());
+    }
+
+    // Sort a folder by name again, in place of its own order. Returns as place
+    // does
+    bool sortByName(const PathKey& folder)
+    {
+        if (!contains(folder)) {
+            WARN("Can't sort {}: outside the vault!", folder.path());
+            return false;
+        }
+
+        return treeModel_->sortByName(folder.path());
+    }
+
     // Move a file or folder to the system trash. entry is an existing entry in
     // this vault — never the root. Every open buffer at or under it is
     // flushed first, so the trashed copy holds the latest text, then discarded
@@ -639,9 +665,10 @@ signals:
 
     // The vault wrote a file of its own at key: its settings (key is the
     // .fernanda folder, since both settings files are written together), its
-    // dictionary, its writing history, or a new file. Buffers are written by
-    // the store, which announces them itself (BufferStore::fileWritten). A new
-    // folder isn't announced, since Git doesn't see an empty one
+    // dictionary, its writing history, its folders' orders, or a new file.
+    // Buffers are written by the store, which announces them itself
+    // (BufferStore::fileWritten). A new folder isn't announced, since Git
+    // doesn't see an empty one
     void fileWritten(const PathKey& key);
 
 private:
@@ -709,6 +736,19 @@ private:
         // So the store can let go of this tree's folder watches around any
         // vault's disk operation, where the vaults nest
         bufferStore_->addTree(treeModel_);
+
+        connect(
+            treeModel_,
+            &VaultTreeModel::ordersWritten,
+            this,
+            &Vault::fileWritten);
+
+        // A switch, pull, or discard may have rewritten the folders' orders
+        connect(
+            bufferStore_,
+            &BufferStore::holdReleased,
+            treeModel_,
+            &VaultTreeModel::reloadOrders);
     }
 
     [[nodiscard]] Coco::Path dictionaryPath_() const

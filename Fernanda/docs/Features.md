@@ -12,11 +12,12 @@ A vault is a folder on your computer. Fernanda adds one hidden folder to it, `.f
 - Several vaults can be open at once, each in its own window
 - Quitting and relaunching reopens every vault that was open, with its windows, tabs, and layout
 - Vaults may be nested inside one another, and may sit inside a Git repository. A project vault may even contain the Common Vault
-- A file inside two open vaults is one document in every window. Renaming, moving, or deleting it from either vault carries every window's tabs with it, and a folder expanded in one window stays expanded after another window renames or moves it
+- A file inside two open vaults is one document in every window. Renaming, moving, or deleting it from either vault carries every window's tabs with it, and a folder expanded in one window stays expanded after another window renames or moves it. Each vault keeps its own [order](#custom-order) for the folders they share
 - A file moved out of a vault from another vault's window has its tabs closed in that vault's windows, and keeps them wherever it is still inside the window's vault. Typing not yet saved goes with the file
 - Renaming or moving a vault's folder from the file tree of a vault that contains it keeps the vault open at its new place: its window, tabs, settings, dictionary, recent files, and entry in the vault list all follow. So does renaming or moving a folder that holds other vaults' folders
 - Deleting a folder that holds another open vault closes that vault's window, with a message, as when its folder is deleted outside Fernanda
 - One Fernanda process holds every open vault
+- A folder linked into a vault (a symlink or junction) works as part of the vault. A file that can be reached two ways, through a link and directly, is two documents, which can save over each other. Keep a linked folder's target outside every vault, as Obsidian also asks
 
 ### The Common Vault
 
@@ -32,6 +33,7 @@ One vault can be shared by every project: the Common Vault, for templates, notes
 - Setting another Common Vault, or none, takes effect at once in every window: drawers appear or go, and a tab on a file that no longer belongs to either of its window's vaults closes
 - Renaming it in Manage Vaults, or renaming or moving its folder from a vault that contains it, keeps it the Common Vault at the new place. Its own window, if open, stays open
 - If its folder is deleted or moved outside Fernanda, or deleted from a vault that contains it, there is no Common Vault until you set one
+- A Common Vault whose folder can't be found at launch, such as one on a drive that isn't connected, is unset as if the folder were gone. Set it again from Manage Vaults
 
 ### Manage Vaults
 
@@ -45,6 +47,7 @@ The vault picker. It opens on first launch, whenever there is no vault to reopen
 - Renaming a vault renames its folder. A vault that is open, and the Common Vault, stay open under the new name
 - A vault that is open can't be removed from the list until its window is closed. The Common Vault is removed by unsetting it, then removing it
 - A new name is checked as you type, by the same rules as a new vault's
+- A vault opened on a drive's root goes by the drive's label, or its letter if it has none, and can't be renamed from Manage Vaults. A drive that comes back under another letter is a new vault to Fernanda: open it again from its new letter. Its old entry is listed as missing, by its letter
 - **Licenses**, under the version, lists Fernanda and everything it is built on or bundles (Qt, Hunspell, miniz, the dictionary, the fonts, and the icons), each with its license text
 
 ### Vault switcher
@@ -115,6 +118,7 @@ While a vault is open, Fernanda saves a zipped copy of the whole vault every 15 
 - Nothing is written when it would leave less than 1 GB free on the disk, so a copy never takes the room your saves need. The pages say so
 - While Git is switching branches, pulling, or discarding changes in the vault, neither is made, so a copy never holds a switch half done. A snapshot that comes due then is skipped, and one already running stops and leaves nothing; the next comes at its usual time. A backup waits, and is made once Git finishes, with what it brought in
 - A backup asked for while a snapshot runs waits for it
+- On Windows, while either is being made, Fernanda can refuse to rename, move, or delete a folder, if a file in it is being read just then. Try again once it's done
 - The folders sit beside your vaults, not in Fernanda's app data, so uninstalling Fernanda leaves them. Like `.rescue-copies`, their names start with a dot: on macOS and Linux the file manager hides them, so use **Show folder**, or show hidden files
 - Snapshots and backups are made on this computer and kept on its disk. They don't replace backing up your computer, or keeping a copy somewhere else
 
@@ -124,9 +128,11 @@ Files are expected to be edited elsewhere too: in another editor, by Git, by a s
 
 - A file changed outside Fernanda reloads in place. The reload is one undo step, so Ctrl+Z brings back what you had. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
 - A file deleted, moved, or renamed outside Fernanda has its tabs closed, in every window. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
-- Files and folders created, renamed, or removed outside Fernanda appear in the file trees on their own
+- Files and folders created, renamed, or removed outside Fernanda appear in the file trees on their own. In a folder with a [custom order](#custom-order), new ones go last
 - If an open vault's folder is deleted or moved, Fernanda tells you and closes that vault's window when you return to it. It never recreates the folder. If it was the Common Vault's, there is no Common Vault until you set one
+- A vault folder moved or renamed outside Fernanda is a new vault to Fernanda: open it again from its new place. Its settings and layout travel with it
 - Many files changing at once (a Git checkout, a sync) are handled as one pass
+- On Windows, while Fernanda is open, other programs can't rename or delete a folder if one of its subfolders has been expanded in a file tree, or holds an open file or one of the last 20 text files closed. Fernanda's own rename, move, and delete are unaffected
 
 ## Files
 
@@ -140,25 +146,53 @@ Files are expected to be edited elsewhere too: in another editor, by Git, by a s
 
 Other files are hidden from the file trees and from Go to File, and can't be opened. So are files and folders whose names begin with a dot.
 
+A file name with a period and no real extension (`Chapter 1. The Start`) is read as having an unsupported extension, so the file is hidden.
+
 Text files are read as UTF-8. A text file that isn't valid UTF-8 (an old Windows-1252 manuscript, say) brings up a warning before anything changes, with a preview of the affected lines. Open Anyway converts it to UTF-8 on the spot, with the unreadable characters replaced by �; Cancel leaves the file untouched.
 
 ### File tree
 
-- Folders first, then names in natural order (`Chapter 2` before `Chapter 10`)
-- To keep files in an order of your own, such as the parts of a draft, start their names with numbers: `00 - Prologue`, `01 - Chapter 1`, `02 - Chapter 2`
+- Folders first, then names in natural order (`Chapter 2` before `Chapter 10`), unless you put a folder in an order of your own (see [Custom order](#custom-order))
 - File names are shown without their extension. Every type but the one the vault makes new files as shows its extension at the right edge of the row (`MD`, `PDF`, `FOUNTAIN`): `.txt` goes unlabeled, or `.md` once new files are Markdown. A Common Vault tree follows the window it's in
 - Expanded folders are remembered per vault
 - Double-click a file to open it
 - Right-click a file: Open in new tab, Open to the right, Open in new window, Rename, Delete. A `.txt` file also has Convert to Markdown, and a Markdown file Convert to plain text (see [Markdown](#markdown))
-- Right-click a folder: New file, New folder, Import, Rename, Delete
-- Right-click empty space: New file, New folder, Import (at the vault root)
+- Right-click a folder: New file, New folder, Import, Rename, Delete. One in a custom order also has Sort by name
+- Right-click empty space: New file, New folder, Import (at the vault root), and Sort by name when the vault's top level is in a custom order
 - New file and New folder open the folder they're made in, and select the new entry. A new file opens in the editor too
 - New files are plain text (`.txt`), or Markdown (`.md`) if **Settings → Editor → New files** says so. The setting is the window's vault's, so a new file in the Common Vault's tree takes it too. An imported Word document is always `.txt`
 - Click anywhere off the rows to clear the selection
 - Drag a file or folder onto a folder to move it there, or onto empty space to move it to the vault root. Folders expand when hovered and the tree scrolls while dragging
+- Drag a file or folder between two others in its folder to rearrange them
 - Drag a file onto an editor pane to open it there
 - Delete always asks first, and moves the entry to the system trash. If the trash refuses it (a network share, for instance), nothing is deleted. On macOS, Finder offers no Put Back for anything an app moves to the trash: drag it back instead
 - Names are checked as you type for characters and names the operating system forbids
+
+### Custom order
+
+Any folder, and the top level of the vault, can be put in an order of your own, such as the order of a draft's chapters.
+
+- Drag a file or folder between two others in the same folder. A line shows where it will land. That first drag is all it takes: there's nothing to turn on
+- The first drag sets the place of everything the folder shows, not only of what you dragged
+- Drag something at the vault's top level onto the empty space under the files to put it last. That puts the top level in a custom order too
+- Files and folders mix freely, so a prologue can come before Part One
+- Each folder is ordered on its own. The folders inside it, and every other folder, stay sorted by name until you rearrange them too
+- A folder in a custom order has a mark at the right edge of its row. The vault's top level has no row, so no mark
+- Something dragged into a folder already in a custom order can be dropped right where you want it. A folder sorted by name sorts it by name with the rest: only rearranging a folder's own contents gives it a custom order
+- On a folder's row, the top and bottom edges mean beside the folder, and the middle means into it. To drop something just below an open folder that's the last in its own folder, close it first
+- New files and folders go last, and so do imported files. Renaming something in Fernanda keeps its place
+- A folder renamed or moved in Fernanda keeps its order. So does one restored from the system trash. A new folder with an old one's name starts sorted by name
+- Something renamed outside Fernanda goes last, since all Fernanda can see is that one name went and another came. Several new things that came from outside are sorted by name among themselves
+- Something that goes missing and comes back, restored from the trash or by a Git switch, returns to its place, unless you've rearranged its folder in the meantime
+- **Sort by name,** in the right-click menu, goes back to sorting by name. It asks first, since the order can't be brought back
+- The order is kept in the vault, in `.fernanda/order.json`, so it travels with the vault. Fernanda reads it again after a Git switch, pull, or discard, and whenever you come back to Fernanda
+- If the file is damaged (by a merge conflict, say), every folder is sorted by name, and Fernanda leaves the file alone until it's fixed or deleted. If a merge leaves a name in one folder twice, its first place counts
+- If the file can't be opened, as when another program has it locked, folders stay in the order they were in. If that happens as the vault opens, they're sorted by name until you next come back to Fernanda with the file free
+- If the order can't be saved when you drag something, a message says so and the folder's order stays as it was. Something dragged in from another folder is still moved, and goes after everything in the order
+- Renaming, moving, or making something still works while the order can't be saved, but its place isn't kept, and no message says so. It goes after everything in the order, at once or when Fernanda next reads the file. Drag it back to where it was. A folder renamed or moved then also loses its own custom order, and those of the folders inside it, and is sorted by name
+- When vaults are nested, each keeps its own orders for the folders they share. A folder moved from the outer vault into the inner one arrives there sorted by name. Something made from the outer vault's window counts as coming from outside in the inner one: if its name is one the inner vault's order still holds a place for, it takes that place, and a folder takes the order kept under its name
+- Files are never renamed or moved to order them, so other programs still list them by name. For an order that shows everywhere, start names with numbers: `00 - Prologue`, `01 - Chapter 1`, `02 - Chapter 2`
+- Go to File doesn't follow it
 
 ### Importing
 
@@ -315,6 +349,7 @@ Misspelled words are underlined with a red wave as you write. Spelling is checke
 
 - The word you are typing isn't marked until the cursor leaves it
 - Right-click a marked word for up to five suggestions. Choosing one replaces the word, and one undo puts it back. A suggestion takes the word's apostrophe, straight or curly. If the file is changed by another program while the menu is open, choosing one does nothing
+- Spelling suggestions can take a moment to appear for a long or badly garbled word
 - **Add to dictionary** adds the word to the vault's own dictionary. Words in the Common Vault's dictionary are accepted in every vault
 - **Ignore** accepts the word in this vault until the vault is closed
 - A possessive is added or ignored without its 's: choosing either on "Pangloss's" takes "Pangloss"
@@ -352,6 +387,7 @@ Shown in vault windows and pop-outs, for the active text tab. Empty over a PDF, 
 - Word counter: words and characters, and optionally lines. With text selected it reads "12 of 1,234 words". Click it for the vault's [writing history](#writing-history)
 - Cursor position: line and column (off by default)
 - Words: "don't", "well-known", "e.g.", and "1,000" each count as one. Dashes, slashes, and markup symbols are not words. Chinese and Japanese text counts one word per character
+- Word counts run low for Thai, Lao, Khmer, and Myanmar text
 - Characters count what you see: an emoji or an accented letter is one. Spaces are included, line breaks are not
 - Lines are paragraphs, not wrapped rows
 - An arrow at its left appears when a newer version of Fernanda is out (see [Updates](#updates)). The status bar shows while it does, even with both items switched off
@@ -485,6 +521,9 @@ Fernanda draws its own interface, the same on every operating system: flat and q
 - The current line highlight is the editor's accent, faint, or a custom theme's own color for it (see [Theme colors](#theme-colors))
 - The line between two panels that can be resized (the sidebar and the editor, the files and the Common Vault, two panes) thickens and takes the window's accent under the pointer and while it's dragged. Nothing moves to make room for it. A line that can't move, such as the one over a closed Common Vault, stays as it is
 - Accents and selected text look the same whether or not their window is the one in front
+- Tooltips are in the system's colors, whatever the window's theme
+- On macOS and Linux, a window's title bar isn't matched to its theme. On Windows, it's light or dark as the theme is
+- On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
 
 ### Themes and accent colors
 
@@ -505,7 +544,7 @@ Each theme is one of four choices, shown as circles:
 
 An accent color marks what's on, chosen, or a link:
 
-- The **window's**: a dialog's default button, switches, checked boxes, sliders, a focused text field, the bar beside a selected row, pins, the focus timer's ring, the update notice, the line between two panels while it's resized, and the highlight where a dragged tab or file will land
+- The **window's**: a dialog's default button, switches, checked boxes, sliders, a focused text field, the bar beside a selected row, pins, the focus timer's ring, the update notice, the line between two panels while it's resized, and the highlight or line where a dragged tab or file will land
 - The **editor's**: headings, links, and the other styling of Markdown and Fountain, selected text, search matches, selection handles, the current line highlight, and the current tab's pin. A custom theme can set its own colors for selected text and the current line
 
 Each accent is the first of these there is:
@@ -557,6 +596,8 @@ Fernanda comes with these:
     }
 }
 ```
+
+For more to start from, there's a set of [rainbow themes](../../.github/scripts/screenshots/rainbow-themes), from red to violet. They don't come with Fernanda: save any of the files in the themes folder to use it, or change its colors to make your own.
 
 A theme can have a `window` section, an `editor` section, or both, and is offered for the parts it has. A section needs a `background` and a `text`, and the rest is optional.
 
@@ -637,12 +678,13 @@ Fernanda's menus, settings, and messages are in English and Spanish.
 |---|---|---|
 | `.fernanda/settings.json` | Editor, spelling, status bar, focus timer, Git, and snapshot settings | Yes |
 | `.fernanda/dictionary.txt` | Words added to the vault's dictionary | Yes |
+| `.fernanda/order.json` | The folders you've put in a custom order, and the order of each. Only there once you've arranged one | Yes |
 | `.fernanda/appearance.json` | Themes and accent colors, whether the themes are matched, font settings, whether tabs show their title bar, whether the menu bar shows, whether PDFs follow dark mode, and whether they use the theme's colors | Yes |
 | `.fernanda/workspace.json` | Window, pane, and tab layout | No, it is specific to one machine |
 | `.fernanda/history/` | Writing history, one file per computer | Yes |
 | `.fernanda/.gitignore` | Ignores `workspace.json` | Yes |
 
-Deleting `.fernanda/` while the vault is closed resets its settings, layout, dictionary, and writing history, and nothing else.
+Deleting `.fernanda/` while the vault is closed resets its settings, layout, dictionary, custom orders, and writing history, and nothing else.
 
 The list of known vaults, and which of them is the Common Vault, is kept outside any vault, in Fernanda's application data folder. So are the spelling dictionaries, in its `dictionaries` folder. The bundled ones are copied there on launch if they're missing, and never overwritten.
 
@@ -705,6 +747,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 - **Images zoom**, like PDFs
 - **PDFs follow dark mode** unless the vault turns it off. Obsidian's PDF view has "Adapt to theme" in its display options, off until turned on, which makes them plain dark whatever the theme. Fernanda can use a custom theme's own colors instead, light or dark. Fernanda flips pictures' lightness with the rest of the page; Obsidian leaves pictures as they are
 - **File and folder icons** in the file tree
+- **Folders can be put in a custom order.** Obsidian's file explorer sorts by name or date, the whole vault at once; community plugins such as Manual Sorting add dragging files into an order
 - **Clicking off the file tree's rows clears its selection.** Obsidian keeps a selection until another entry is clicked
 - **Manage Vaults can list vaults by name.** Obsidian's vault list is always most recently used first
 - **No fallback trash.** If the system trash refuses an entry, Fernanda declines; Obsidian moves it to a `.trash` folder in the vault
@@ -732,6 +775,7 @@ Fernanda follows Obsidian's behavior wherever it has no reason not to. Where it 
 
 Obsidian has nothing made for long writing projects, so for those features Scrivener is the comparison. Where Fernanda has one:
 
+- **A folder is sorted by name until you arrange it.** Scrivener's Binder is always in the order you put it in, with no names to fall back on. In Fernanda the files are ordinary files in ordinary folders, so the order is kept beside them, and other programs don't see it
 - **Writing history keeps words written as well as net words.** Scrivener's Writing History keeps net words alone, worked out from the change in the project's total, so a day spent rewriting can show little or nothing. Fernanda also keeps the words each edit added, which deleting doesn't take away
 - **Writing time is recorded.** Scrivener's Writing History records words and characters
 - **Each computer keeps its own record, and the records are added up.** A vault synced between computers, or committed with Git, shows the writing done on all of them, and no two computers write the same file. Scrivener keeps one history inside the project, and people syncing a project between devices report days that come out as zero or a handful of words
@@ -739,17 +783,8 @@ Obsidian has nothing made for long writing projects, so for those features Scriv
 
 ## Known limits
 
+Limits of one feature are in its section. These belong to none.
+
 - Starting Fernanda while it's already open doesn't bring its window forward
-- A file name with a period and no real extension (`Chapter 1. The Start`) is read as having an unsupported extension, so the file is hidden
-- On Windows, while Fernanda is open, other programs can't rename or delete a folder if one of its subfolders has been expanded in a file tree, or holds an open file or one of the last 20 text files closed. Fernanda's own rename, move, and delete are unaffected
-- A vault folder moved or renamed outside Fernanda is a new vault to Fernanda: open it again from its new place. Its settings and layout travel with it
-- A vault opened on a drive's root goes by the drive's label, or its letter if it has none, and can't be renamed from Manage Vaults. A drive that comes back under another letter is a new vault to Fernanda: open it again from its new letter. Its old entry is listed as missing, by its letter
-- A Common Vault whose folder can't be found at launch, such as one on a drive that isn't connected, is unset as if the folder were gone. Set it again from Manage Vaults
-- A folder linked into a vault (a symlink or junction) works as part of the vault. A file that can be reached two ways, through a link and directly, is two documents, which can save over each other. Keep a linked folder's target outside every vault, as Obsidian also asks
-- Word counts run low for Thai, Lao, Khmer, and Myanmar text
-- Spelling suggestions can take a moment to appear for a long or badly garbled word
 - Right-to-left layouts are not supported
-- Tooltips are in the system's colors, whatever the window's theme
-- On macOS and Linux, a window's title bar isn't matched to its theme. On Windows, it's light or dark as the theme is
-- On Linux without a compositing window manager, menus and drop-down lists may show dark corners outside their rounded edges
 - macOS and Linux builds exist but are not well tested

@@ -19,6 +19,8 @@
 
 #include <Coco/Path.h>
 
+#include "core/files/PathKey.h"
+
 namespace Fernanda {
 
 // What a listing reports for one entry, and what a node is keyed by: a
@@ -27,6 +29,13 @@ struct VaultTreeEntry
 {
     Coco::Path name{};
     bool isDir = false;
+
+    // The key of this entry in folder, the absolute path of the one that lists
+    // it
+    [[nodiscard]] PathKey keyIn(const Coco::Path& folder) const
+    {
+        return PathKey::of(folder / name);
+    }
 
     bool operator==(const VaultTreeEntry& other) const = default;
 };

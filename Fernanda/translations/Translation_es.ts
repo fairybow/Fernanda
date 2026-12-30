@@ -1797,6 +1797,14 @@
         <source>Could not move &quot;%1&quot;. It may be locked or open in another program.</source>
         <translation type="unfinished">No se pudo mover &quot;%1&quot;. Puede que esté bloqueado o abierto en otro programa.</translation>
     </message>
+    <message>
+        <source>Couldn&apos;t change the order</source>
+        <translation type="unfinished">No se pudo cambiar el orden</translation>
+    </message>
+    <message>
+        <source>The new order couldn&apos;t be saved. The file that holds it, .fernanda/order.json in the vault&apos;s folder, may be damaged or locked by another program. If it&apos;s damaged, fix it or delete it, then try again.</source>
+        <translation type="unfinished">No se pudo guardar el nuevo orden. Es posible que el archivo que lo contiene, .fernanda/order.json en la carpeta de la bóveda, esté dañado o bloqueado por otro programa. Si está dañado, corrígelo o elimínalo y vuelve a intentarlo.</translation>
+    </message>
 </context>
 <context>
     <name>Fernanda::Ui::TabHeader</name>
@@ -1881,6 +1889,22 @@
         <translation type="unfinished">Abrir en una ventana nueva</translation>
     </message>
     <message>
+        <source>Sort by name</source>
+        <translation type="unfinished">Ordenar por nombre</translation>
+    </message>
+    <message>
+        <source>Are you sure you want to sort the top level of this vault by name?</source>
+        <translation type="unfinished">¿Seguro que quieres ordenar por nombre el nivel superior de esta bóveda?</translation>
+    </message>
+    <message>
+        <source>Are you sure you want to sort &quot;%1&quot; by name?</source>
+        <translation type="unfinished">¿Seguro que quieres ordenar &quot;%1&quot; por nombre?</translation>
+    </message>
+    <message>
+        <source>The order you put its files and folders in will be lost.</source>
+        <translation type="unfinished">Se perderá el orden en que pusiste sus archivos y carpetas.</translation>
+    </message>
+    <message>
         <source>Rename…</source>
         <translation type="unfinished">Cambiar nombre…</translation>
     </message>
@@ -1961,6 +1985,13 @@
     <message>
         <source>Open Common Vault</source>
         <translation type="unfinished">Abrir la Bóveda común</translation>
+    </message>
+</context>
+<context>
+    <name>Fernanda::Ui::VaultTreeItemDelegate</name>
+    <message>
+        <source>Custom order</source>
+        <translation type="unfinished">Orden personalizado</translation>
     </message>
 </context>
 <context>

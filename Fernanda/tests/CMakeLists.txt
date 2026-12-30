@@ -87,6 +87,8 @@ add_library(AppTestMocs OBJECT
     ${PROJECT_SOURCE_DIR}/src/ui/settings/SettingsPage.h
     ${PROJECT_SOURCE_DIR}/src/ui/settings/Swatch.h
     ${PROJECT_SOURCE_DIR}/src/ui/settings/ThemePicker.h
+    ${PROJECT_SOURCE_DIR}/src/ui/sidebar/VaultTreeItemDelegate.h
+    ${PROJECT_SOURCE_DIR}/src/ui/sidebar/VaultTreeView.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/NewTabButton.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabBar.h
     ${PROJECT_SOURCE_DIR}/src/ui/tabs/TabCloseButton.h
@@ -133,6 +135,7 @@ app_add_test(BufferStoreTimedTest)
 app_add_test(DocxTest)
 app_add_test(FileTypesTest)
 app_add_test(FocusCycleTest)
+app_add_test(FolderOrdersTest)
 app_add_test(FountainSyntaxTest)
 app_add_test(GitDiffTest)
 app_add_test(GitRefNameTest)
@@ -177,6 +180,7 @@ app_add_test(VaultConfigTest)
 app_add_test(VaultNameTest)
 app_add_test(VaultTest)
 app_add_test(VaultTreeModelTest)
+app_add_test(VaultTreeViewTest)
 app_add_test(ViewTeardownTest)
 app_add_test(WebAddressTest)
 app_add_test(WordListTest)

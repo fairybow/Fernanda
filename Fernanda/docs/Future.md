@@ -25,6 +25,7 @@ Nothing here is a promise or a schedule.
 
 - Delete key in the file tree
 - Selecting and dragging several entries at once
+- Moving an entry up or down in its folder's order from the keyboard
 - A command or menu route to move a file ("Move file to..."), so dragging isn't the only way
 - Delete or rename the current file from its tab
 - A "Don't ask again" option on the delete confirmation
@@ -150,7 +151,9 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 - **Drop zones that move.** While a tab is dragged over a pane's edge, the pane would shrink aside to show where the new pane will land
 - **Highlights and bookmarks** kept beside a file, not in it
 - **Grouping or nesting files** under one another in the tree
-- **A corkboard**
+- **A corkboard,** as Scrivener has: a folder's files and subfolders as cards, each with its name and a synopsis, in a tab. Being considered next. The direction so far: a file in the folder, holding the synopses and any cards with no file yet, while the order is the folder's own ([Custom order](Features.md#custom-order)), so dragging a card and dragging in the file tree do the same thing. Undecided: how a card with no file keeps its place among those that have one
+- **Numbering files in their custom order.** A command that writes a folder's order into its files' names (`01 - `, `02 - `), so it shows in other programs too. Worth building if the order being Fernanda's alone proves a problem
+- **Dropping just below an open folder that ends its parent.** The gap under its last child means inside it, so the folder has to be closed first. The pointer's distance from the left could choose the level, as some outliners do. Worth building if closing the folder proves a nuisance
 - **A theme's own dark and light looks in one file,** switching with the system, as an Obsidian theme's do. A custom theme has one look and is chosen in place of light or dark. Worth building if people make themes in pairs and want them to follow the system
 - **More of the window in a theme's hands:** the sidebar apart from the tab row, say, or the menus' text. Two colors and an accent cover most of a window, and every color added is one more a theme's maker has to think about. Worth adding one at a time, when a theme can't be made without it
 - **Settings for every vault at once,** either writing over each vault's or standing in where a vault hasn't chosen. Themes are the first settings most people would want the same everywhere. It would add a second place for every setting to come from, which "Configuration and persistence" in [Architecture.md](Architecture.md) avoids on purpose. Worth building if setting up each vault proves a chore
@@ -225,6 +228,6 @@ What GitHub Desktop does that the Git page doesn't yet, in the order it's planne
 
 - **The word "vault".** The per-project container might become a Project or a Notebook, and the shared one simply the Vault
 - **Autosave timing.** One second after typing stops and three seconds at most are working defaults, not settled numbers
-- **Sort order with hidden extensions.** Files sort by full name, so `a b.md` comes before `a.md` and the tree reads "a b", then "a". Whether to sort by the name shown is undecided
+- **Sort order with hidden extensions.** Files sort by full name, so `a b.md` comes before `a.md` and the tree reads "a b", then "a". Whether to sort by the name shown is undecided. It matters only in folders without a custom order
 - **Folder links in the file tree.** The tree shows and expands symlinked folders; Go to File skips them. One of the two should change
 - **Markdown's and Fountain's own size, bold, and italic.** Markdown and Fountain files have a font family of their own and take the text font's size, bold, and italic. Whether they should have their own of those too, or whether Bold and Italic should reach them at all, is undecided

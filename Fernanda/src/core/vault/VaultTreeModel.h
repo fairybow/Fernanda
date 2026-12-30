@@ -16,6 +16,7 @@
 #pragma once
 
 #include <algorithm>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -36,32 +37,28 @@
 #include <Coco/Time.h>
 
 #include "core/files/FileTypes.h"
+#include "core/files/Io.h"
+#include "core/files/PathKey.h"
+#include "core/vault/FolderOrders.h"
+#include "core/vault/VaultDotDir.h"
 #include "core/vault/VaultTreeNode.h"
 
 namespace Fernanda {
 
+using namespace Qt::StringLiterals;
+
 // The vault's file tree: one per Vault, owned by it, shared by every view of
-// that vault (for the Common Vault, every window's drawer). Expansion and
-// selection live in the views. See docs/Architecture.md, "The vault tree
-// model".
+// that vault. Expansion and selection live in the views. QtCore only, so the
+// Vault stays GUI-free.
 //
-// QtCore only, so the Vault stays GUI-free. Listing is lazy and synchronous: a
-// folder is read the first time a view (or indexOf) asks for its children. It
-// lists what the vault shows, by the predicates Vault::visibleFiles and
-// BufferStore::openModel use: nothing hidden, nothing unsupported. So nothing
-// under .git/ is ever watched.
+// A folder is read the first time its children are asked for, and is "listed",
+// and watched, from then on. Hidden and unsupported entries are left out.
+// Folders come first, then names in natural, case-insensitive order, unless the
+// user has arranged the folder (FolderOrders, which the model owns).
 //
-// Every listed folder is watched; the listed set is the watched set. On
-// Windows a watch is an open handle, which blocks moving, renaming, or
-// trashing a folder above it, and owning the watcher here lets the Vault
-// release them. Outside changes are coalesced and re-listed as a diff against
-// disk, which is idempotent, so an echo of a known change does nothing.
-//
-// A node stores only its name, and paths are built from parents, so moving a
-// folder is one node change. Folders come first, then names in natural,
-// case-insensitive order. The Vault's own disk operations update the model
-// directly (the Vault-facing section below), releasing the watches inside an
-// entry before touching it
+// The Vault's own disk operations update the model directly (the Vault-facing
+// section below). Outside changes are re-listed as a diff against disk. See
+// docs/Architecture.md, "The vault tree model"
 class VaultTreeModel : public QAbstractItemModel
 {
     Q_OBJECT
@@ -70,6 +67,7 @@ public:
     VaultTreeModel(const Coco::Path& root, QObject* parentVault)
         : QAbstractItemModel(parentVault)
         , root_(root)
+        , orders_(PathKey::of(root))
     {
         setup_();
     }
@@ -119,10 +117,76 @@ public:
         return indexOfNode_(node);
     }
 
+    // Whether a folder shows its entries in the user's own order. The invalid
+    // index is the vault root. False for a file
+    [[nodiscard]] bool hasOrder(const QModelIndex& index) const
+    {
+        return isDir(index) && orders_.isCustom(PathKey::of(pathOf(index)));
+    }
+
+    // Read the folders' orders from their file again, and show every listed
+    // folder in its order. For when something outside Fernanda may have changed
+    // the file: nothing watches it. A file that can't be opened just now leaves
+    // the orders as they are (FolderOrders::read)
+    void reloadOrders()
+    {
+        auto orders = orders_;
+        canWriteOrders_ = orders.read(orderPath_());
+
+        if (orders == orders_) {
+            return;
+        }
+
+        orders_ = orders;
+        arrangeSubtree_(rootNode_);
+        emit ordersChanged();
+    }
+
+    // Put an entry right before another in the same folder, or last when before
+    // is empty, or is no longer there. A folder sorted by name takes the order
+    // it shows now, with this one change. The order becomes exactly what the
+    // folder shows, so a name kept there for an entry that's gone is dropped.
+    // Returns false, leaving the folder as it was, if the order couldn't be
+    // saved, as when the file is damaged or locked
+    bool place(const Coco::Path& entry, const Coco::Path& before)
+    {
+        auto folder = entry.parent();
+
+        return changeOrderOf_(folder, [&] {
+            QList<PathKey> keys{};
+            auto entry_key = PathKey::of(entry);
+
+            for (const auto& shown : shownEntries_(folder)) {
+                auto key = shown.keyIn(folder);
+
+                if (key != entry_key) {
+                    keys << key;
+                }
+            }
+
+            auto at = keys.indexOf(PathKey::of(before));
+            keys.insert(at < 0 ? keys.size() : at, entry_key);
+            orders_.set(PathKey::of(folder), keys);
+            return true;
+        });
+    }
+
+    // Sort a folder by name again, dropping its order. The folders inside it
+    // keep theirs. A folder already sorted by name writes nothing. Returns as
+    // place does
+    bool sortByName(const Coco::Path& folder)
+    {
+        return changeOrderOf_(folder, [&] {
+            return orders_.clear(PathKey::of(folder));
+        });
+    }
+
     // --- Vault-facing: around the Vault's own disk operations ---------------
     //
-    // Each takes absolute paths and quietly does nothing for a path the model
-    // hasn't listed — an unlisted entry holds no watch and shows in no view
+    // Each takes absolute paths. An entry the model hasn't listed has no row
+    // and no watch, so there may be nothing to do for it, except in the
+    // folders' orders, which follow every addition and relocation, listed or
+    // not
 
     // Stop watching every listed folder at or under absolute, so no directory
     // handle of ours sits inside an entry about to be moved, renamed, or
@@ -135,18 +199,25 @@ public:
     }
 
     // Undo releaseWatches after a disk operation that failed and left the
-    // entry where it was
+    // entry where it was. What changed there meanwhile shows too
+    // (rewatchAndRelistSubtree_)
     void restoreWatches(const Coco::Path& absolute)
     {
         if (auto node = findNode_(absolute, Fetch_::No)) {
-            watchSubtree_(node);
+            rewatchAndRelistSubtree_(node);
         }
     }
 
-    // An entry was created on disk. Re-listing its folder inserts it in sorted
-    // position and applies the hide rules — one listing of one folder
+    // An entry was created on disk. Re-listing its folder inserts it in its
+    // place and applies the hide rules — one listing of one folder
     void applyAddition(const Coco::Path& absolute)
     {
+        changeOrders_([&] {
+            auto key = PathKey::of(absolute);
+            auto added = addShownExcept_(absolute.parent(), key);
+            return orders_.applyAddition(key) || added;
+        });
+
         auto parent = findNode_(absolute.parent(), Fetch_::No);
         if (parent && parent->listed) {
             relist_(parent);
@@ -154,7 +225,8 @@ public:
     }
 
     // An entry left disk (trashed). Its node and every listed folder beneath
-    // it go; releaseWatches has already dropped their watches
+    // it go; releaseWatches has already dropped their watches. Its place, and a
+    // folder's order, are kept, for when it's put back
     void applyRemoval(const Coco::Path& absolute)
     {
         auto node = findNode_(absolute, Fetch_::No);
@@ -169,7 +241,8 @@ public:
     // itself moves — same object, new name and parent — so every view keeps it
     // and its descendants expanded and selected: QTreeView holds both as
     // persistent indices, which follow a moved row. Then its listed folders
-    // are watched again at their new paths.
+    // are watched again at their new paths, and re-listed
+    // (rewatchAndRelistSubtree_).
     //
     // If the destination folder isn't listed, a partial listing can't take a
     // new row, so the node is removed instead; the destination lists fresh
@@ -179,6 +252,21 @@ public:
         const Coco::Path& absoluteOld,
         const Coco::Path& absoluteNew)
     {
+        auto root_key = PathKey::of(root_);
+        auto old_key = PathKey::of(absoluteOld);
+        auto new_key = PathKey::of(absoluteNew);
+
+        if (old_key.isUnder(root_key) || new_key.isUnder(root_key)) {
+            // A rename by letter case alone, where case is ignored, is to the
+            // same key, so the entry's place is under it already
+            auto except = old_key == new_key ? PathKey{} : new_key;
+
+            changeOrders_([&] {
+                auto added = addShownExcept_(absoluteNew.parent(), except);
+                return orders_.applyRelocation(old_key, new_key) || added;
+            });
+        }
+
         auto node = findNode_(absoluteOld, Fetch_::No);
         auto new_parent = findNode_(absoluteNew.parent(), Fetch_::No);
         auto parent_listed = new_parent && new_parent->listed;
@@ -190,6 +278,17 @@ public:
             return;
         }
 
+        // The disk refuses a taken name, so another row with the new name is
+        // for an entry deleted outside Fernanda that the watcher hasn't
+        // reported. A re-list matches rows by name, and would keep both
+        if (parent_listed) {
+            auto stale = childNamed_(new_parent, absoluteNew.name());
+
+            if (stale && stale != node) {
+                removeChild_(new_parent, rowOf_(stale));
+            }
+        }
+
         VaultTreeEntry entry{ absoluteNew.name(), node->entry.isDir };
 
         if (!parent_listed || !isShown_(entry)) {
@@ -198,20 +297,21 @@ public:
         }
 
         moveNode_(node, new_parent, entry);
-        watchSubtree_(node);
+        rewatchAndRelistSubtree_(node);
     }
 
     // The vault's folder is at root now, moved or spelled anew with everything
-    // in it (Vault::moveRoot). Nothing is re-listed, and no node changes, so
-    // every view keeps its expansion and selection. Every path the model hands
-    // out is built from the root, so they all take the new one. A watch is
-    // compared in the exact string it was added with, so each listed folder is
-    // watched again under the new root
+    // in it (Vault::moveRoot). The nodes stay, so every view keeps its
+    // expansion and selection. Every path the model hands out is built from the
+    // root, so they all take the new one. A watch is compared in the exact
+    // string it was added with, so each listed folder is watched again under
+    // the new root, and re-listed (rewatchAndRelistSubtree_)
     void moveRoot(const Coco::Path& root)
     {
         unwatchSubtree_(rootNode_);
         root_ = root;
-        watchSubtree_(rootNode_);
+        orders_.moveRoot(PathKey::of(root));
+        rewatchAndRelistSubtree_(rootNode_);
     }
 
     // --- QAbstractItemModel ------------------------------------------------
@@ -304,10 +404,29 @@ public:
         }
     }
 
+signals:
+    // Some folder's order changed, or a folder gained or lost one (hasOrder).
+    // Any rows that moved were announced as rows are
+    void ordersChanged();
+
+    // The folders' orders were written to their file, at key
+    void ordersWritten(const PathKey& key);
+
 private:
     COCO_BOOL(Fetch_)
 
+    static inline const QString ORDER_FILE_NAME_ = u"order.json"_s;
+
     Coco::Path root_;
+
+    // The folders shown in an order of the user's own. None while their file
+    // is damaged
+    FolderOrders orders_;
+
+    // Whether the file was read the last time it was asked for. Until it is,
+    // it's never written over
+    bool canWriteOrders_ = false;
+
     VaultTreeNode* rootNode_ = new VaultTreeNode({ {}, true }, nullptr);
 
     QFileSystemWatcher* watcher_ = new QFileSystemWatcher(this);
@@ -333,9 +452,117 @@ private:
             this,
             &VaultTreeModel::onDirectoryChanged_);
 
+        reloadOrders();
+
         // The root is listed (and watched) up front. No view exists yet, so
         // the insert signals reach no one
         list_(rootNode_);
+    }
+
+    [[nodiscard]] Coco::Path orderPath_() const
+    {
+        return vaultDotDir(root_) / ORDER_FILE_NAME_;
+    }
+
+    // Make one change to the folders' orders, and write them. The file is read
+    // first, so an order that arrived meanwhile, from a sync or from Git, isn't
+    // written over. change makes it in orders_, and returns whether it changed
+    // anything. While the file is damaged, or can't be opened, nothing is
+    // changed or written, so what it holds isn't lost. Returns whether the file
+    // has the orders as they now are
+    template <typename ChangeT> bool changeOrders_(const ChangeT& change)
+    {
+        reloadOrders();
+
+        if (!canWriteOrders_) {
+            return false;
+        }
+
+        if (!change()) {
+            return true;
+        }
+
+        emit ordersChanged();
+        auto path = orderPath_();
+
+        if (!ensureVaultDotDir(root_) ||
+            !orders_.write(path, Io::CreateDirs::No)) {
+            return false;
+        }
+
+        emit ordersWritten(PathKey::of(path));
+        return true;
+    }
+
+    // Change one folder's order as the user asked, and show it. change is as in
+    // changeOrders_. One that can't be saved is undone
+    template <typename ChangeT>
+    bool changeOrderOf_(const Coco::Path& folder, const ChangeT& change)
+    {
+        // Taken inside the change, once the file has been read again. Not set
+        // when the change was refused, which leaves nothing to undo
+        std::optional<FolderOrders> before{};
+
+        auto saved = changeOrders_([&] {
+            before = orders_;
+            return change();
+        });
+
+        if (!saved && before) {
+            orders_ = *before;
+            emit ordersChanged();
+        }
+
+        if (auto node = findNode_(folder, Fetch_::No)) {
+            arrangeSubtree_(node);
+        }
+
+        return saved;
+    }
+
+    // Add everything a folder shows to its order, if it has one
+    // (FolderOrders::addShown), but the entry at except, if there is one: the
+    // change being made gives that one its place
+    bool addShownExcept_(const Coco::Path& folder, const PathKey& except)
+    {
+        auto folder_key = PathKey::of(folder);
+
+        if (!orders_.isCustom(folder_key)) {
+            return false;
+        }
+
+        auto shown = shownEntries_(folder);
+
+        shown.removeIf([&](const VaultTreeEntry& entry) {
+            return entry.keyIn(folder) == except;
+        });
+
+        return orders_.addShown(folder_key, shown);
+    }
+
+    // What a folder shows, or would, in order. A folder nothing has listed is
+    // read from disk
+    [[nodiscard]] QList<VaultTreeEntry> shownEntries_(const Coco::Path& folder)
+    {
+        auto node = findNode_(folder, Fetch_::No);
+
+        if (node && node->listed) {
+            return childEntries_(node);
+        }
+
+        return arranged_(folder, readEntries_(folder));
+    }
+
+    [[nodiscard]] static QList<VaultTreeEntry>
+    childEntries_(const VaultTreeNode* dir)
+    {
+        QList<VaultTreeEntry> entries{};
+
+        for (auto child : dir->children) {
+            entries << child->entry;
+        }
+
+        return entries;
     }
 
     [[nodiscard]] VaultTreeNode* nodeOf_(const QModelIndex& index) const
@@ -428,7 +655,34 @@ private:
             return a.isDir;
         }
 
-        return collator_.compare(a.name.toQString(), b.name.toQString()) < 0;
+        auto a_name = a.name.toQString();
+        auto b_name = b.name.toQString();
+        auto order = collator_.compare(a_name, b_name);
+
+        // Names the collator calls equal ("1" and "01") still need one order,
+        // or a re-list could swap them each time
+        return order != 0 ? order < 0 : a_name < b_name;
+    }
+
+    [[nodiscard]] QList<VaultTreeEntry>
+    byName_(QList<VaultTreeEntry> entries) const
+    {
+        std::sort(
+            entries.begin(),
+            entries.end(),
+            [this](const VaultTreeEntry& a, const VaultTreeEntry& b) {
+                return lessThan_(a, b);
+            });
+
+        return entries;
+    }
+
+    // A folder's entries in the order it shows them
+    [[nodiscard]] QList<VaultTreeEntry> arranged_(
+        const Coco::Path& folder,
+        const QList<VaultTreeEntry>& entries) const
+    {
+        return orders_.arranged(PathKey::of(folder), byName_(entries));
     }
 
     // Hidden entries and unsupported files never enter the model
@@ -441,7 +695,7 @@ private:
         return entry.isDir || FileTypes::isSupported(entry.name);
     }
 
-    // One folder's shown entries, sorted. QDirIterator's file info comes from
+    // One folder's shown entries, unsorted. QDirIterator's file info comes from
     // the directory read itself, so isDir costs no extra stat. Entries with the
     // Windows hidden attribute are skipped (no QDir::Hidden), as
     // QFileSystemModel's default filter and Coco::walkFilePaths also do
@@ -462,13 +716,6 @@ private:
             }
         }
 
-        std::sort(
-            entries.begin(),
-            entries.end(),
-            [this](const VaultTreeEntry& a, const VaultTreeEntry& b) {
-                return lessThan_(a, b);
-            });
-
         return entries;
     }
 
@@ -476,7 +723,7 @@ private:
     void list_(VaultTreeNode* dir)
     {
         auto absolute = absolutePathOf_(dir);
-        auto entries = readEntries_(absolute);
+        auto entries = arranged_(absolute, readEntries_(absolute));
 
         if (!entries.isEmpty()) {
             beginInsertRows(
@@ -499,14 +746,16 @@ private:
     }
 
     // Re-list a listed folder against disk: drop children that are gone (or
-    // flipped between file and folder), insert the new ones in sorted
-    // position. Children that didn't change keep their nodes — and with them
-    // every view's expansion and selection. Hashed lookups keep this linear:
-    // every autosave in the folder lands here (QSaveFile's temp-then-rename
-    // is a directory change), and a daily-notes folder can hold thousands
+    // flipped between file and folder), insert the new ones, and put every row
+    // in its place. Children that didn't change keep their nodes — and with
+    // them every view's expansion and selection. Hashed lookups keep the
+    // matching linear: every autosave in the folder lands here (QSaveFile's
+    // temp-then-rename is a directory change), and a daily-notes folder can
+    // hold thousands
     void relist_(VaultTreeNode* dir)
     {
-        auto entries = readEntries_(absolutePathOf_(dir));
+        auto absolute = absolutePathOf_(dir);
+        auto entries = arranged_(absolute, readEntries_(absolute));
 
         std::unordered_map<Coco::Path, bool> is_dir_on_disk{};
         for (const auto& entry : entries) {
@@ -527,61 +776,103 @@ private:
             kept_names.insert(child->entry.name);
         }
 
-        for (const auto& entry : entries) {
-            if (!kept_names.contains(entry.name)) {
-                insertChild_(dir, entry);
+        // Each new one goes to its own row in entries, which is its place
+        // unless a kept one is out of order
+        for (qsizetype row = 0; row < entries.size(); ++row) {
+            if (!kept_names.contains(entries.at(row).name)) {
+                insertChild_(dir, entries.at(row), static_cast<int>(row));
+            }
+        }
+
+        // A kept one is out of order when the folder's order changed under it:
+        // a file made over one just deleted outside, or a folder renamed while
+        // the orders' file can't be opened
+        arrangeRows_(dir, entries);
+    }
+
+    // Move dir's rows into the order of entries, which are the same ones. A row
+    // already in its place costs one comparison, since every re-list comes here
+    void arrangeRows_(VaultTreeNode* dir, const QList<VaultTreeEntry>& entries)
+    {
+        // Each row in turn takes the child that belongs there, moved up from
+        // below
+        for (qsizetype row = 0; row < entries.size(); ++row) {
+            auto from = row;
+
+            while (dir->children.at(from)->entry != entries.at(row)) {
+                ++from;
+            }
+
+            if (from != row) {
+                moveNodeTo_(
+                    dir->children.at(from),
+                    dir,
+                    static_cast<int>(row),
+                    entries.at(row));
             }
         }
     }
 
-    // Where entry sorts among dir's children, not counting `except` (a node
+    // Put every listed folder at or under node in its order. Nothing is read
+    // from disk
+    void arrangeSubtree_(VaultTreeNode* node)
+    {
+        if (!node->listed) {
+            return;
+        }
+
+        arrangeRows_(
+            node,
+            arranged_(absolutePathOf_(node), childEntries_(node)));
+
+        for (auto child : node->children) {
+            arrangeSubtree_(child);
+        }
+    }
+
+    // Where entry goes among dir's children, not counting `except` (a node
     // about to move, which mustn't be compared against itself)
-    [[nodiscard]] int sortedRow_(
+    [[nodiscard]] int rowFor_(
         const VaultTreeNode* dir,
         const VaultTreeEntry& entry,
         const VaultTreeNode* except) const
     {
-        auto row = 0;
-        for (auto child : dir->children) {
-            if (child != except && lessThan_(child->entry, entry)) {
-                ++row;
-            }
+        auto entries = childEntries_(dir);
+
+        if (except->parent == dir) {
+            entries.removeOne(except->entry);
         }
 
-        return row;
+        entries << entry;
+
+        return static_cast<int>(
+            arranged_(absolutePathOf_(dir), entries).indexOf(entry));
     }
 
-    void insertChild_(VaultTreeNode* dir, const VaultTreeEntry& entry)
+    void insertChild_(VaultTreeNode* dir, const VaultTreeEntry& entry, int row)
     {
-        auto row = sortedRow_(dir, entry, nullptr);
-
         beginInsertRows(indexOfNode_(dir), row, row);
         dir->children.insert(row, new VaultTreeNode(entry, dir));
         endInsertRows();
     }
 
-    // Give node a new entry (name) under a new or the same parent, at its
-    // sorted place there. Qt's move signals want the destination in
-    // before-the-move rows: within one parent, a node moving down lands one
-    // past where it will end up, and a "move" to its own row or the next is
-    // no move at all (beginMoveRows refuses it), which only needs the rename
-    void moveNode_(
+    // Give node a new entry (name), or the one it has, at a row of a new or the
+    // same parent, counted without it. Qt's move signals want the destination
+    // in before-the-move rows: within one parent, a node moving down lands one
+    // past where it will end up, and a "move" to its own row is no move at all
+    // (beginMoveRows refuses it), which only needs the rename
+    void moveNodeTo_(
         VaultTreeNode* node,
         VaultTreeNode* newParent,
+        int newRow,
         const VaultTreeEntry& entry)
     {
         auto old_parent = node->parent;
         auto old_row = rowOf_(node);
-        auto new_row = sortedRow_(newParent, entry, node);
-
         auto same_parent = old_parent == newParent;
-        auto dest_row =
-            (same_parent && new_row >= old_row) ? new_row + 1 : new_row;
 
-        if (same_parent && (dest_row == old_row || dest_row == old_row + 1)) {
+        if (same_parent && newRow == old_row) {
             node->entry = entry;
-            auto index = indexOfNode_(node);
-            emit dataChanged(index, index, { Qt::DisplayRole });
             return;
         }
 
@@ -590,14 +881,24 @@ private:
             old_row,
             old_row,
             indexOfNode_(newParent),
-            dest_row);
+            same_parent && newRow > old_row ? newRow + 1 : newRow);
 
         old_parent->children.removeAt(old_row);
         node->entry = entry;
         node->parent = newParent;
-        newParent->children.insert(new_row, node);
+        newParent->children.insert(newRow, node);
 
         endMoveRows();
+    }
+
+    // Give node a new entry (name) under a new or the same parent, at its
+    // place there
+    void moveNode_(
+        VaultTreeNode* node,
+        VaultTreeNode* newParent,
+        const VaultTreeEntry& entry)
+    {
+        moveNodeTo_(node, newParent, rowFor_(newParent, entry, node), entry);
 
         auto index = indexOfNode_(node);
         emit dataChanged(index, index, { Qt::DisplayRole });
@@ -615,24 +916,6 @@ private:
         delete child;
     }
 
-    // Every listed folder at or under node is watched again. Files are never
-    // listed, so they're skipped by the same test
-    void watchSubtree_(const VaultTreeNode* node)
-    {
-        if (!node->listed) {
-            return;
-        }
-
-        auto absolute = absolutePathOf_(node);
-        if (!watcher_->addPath(absolute.toQString())) {
-            WARN("Couldn't watch folder {}!", absolute);
-        }
-
-        for (auto child : node->children) {
-            watchSubtree_(child);
-        }
-    }
-
     // Compared in the exact string form the watch was added with
     [[nodiscard]] bool isWatched_(const VaultTreeNode* node) const
     {
@@ -640,23 +923,29 @@ private:
             absolutePathOf_(node).toQString());
     }
 
-    // A listed folder that lost its watch (see reconcile_): watch it again,
-    // re-list it, and do the same for every listed folder beneath it
-    void rewatchAndRelistSubtree_(VaultTreeNode* dir)
+    // Watch every listed folder at or under node again, and re-list each. For
+    // folders whose watches were released (releaseWatches) or lost
+    // (reconcile_): a change made just before, or while nothing watched, is
+    // never reported, or is reported at a path the folder has left. Watched
+    // first, so a change made during the re-list is reported. Files are never
+    // listed, so they're skipped by the same test
+    void rewatchAndRelistSubtree_(VaultTreeNode* node)
     {
-        if (!isWatched_(dir)) {
-            auto absolute = absolutePathOf_(dir);
+        if (!node->listed) {
+            return;
+        }
+
+        if (!isWatched_(node)) {
+            auto absolute = absolutePathOf_(node);
             if (!watcher_->addPath(absolute.toQString())) {
                 WARN("Couldn't watch folder {}!", absolute);
             }
         }
 
-        relist_(dir);
+        relist_(node);
 
-        for (auto child : dir->children) {
-            if (child->listed) {
-                rewatchAndRelistSubtree_(child);
-            }
+        for (auto child : node->children) {
+            rewatchAndRelistSubtree_(child);
         }
     }
 

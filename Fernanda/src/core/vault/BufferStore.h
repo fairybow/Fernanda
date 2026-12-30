@@ -164,6 +164,7 @@ public:
 
         model->setData(*data);
         models_.insert(key, model);
+        lastDiskHash_.insert(key, qHash(*data));
 
         // Start watching now that a buffer exists. Removed again on eviction or
         // external deletion; dropped and re-added around our own writes in
@@ -345,7 +346,7 @@ public:
     void rewatchAtOrUnder(const PathKey& entry)
     {
         for (auto* model : modelsAtOrUnder_(entry)) {
-            watcher_->addPath(model->key().path().toQString());
+            rewatch_(model);
         }
 
         for (auto* tree : trees_) {
@@ -492,7 +493,8 @@ public:
     // closes its buffer. A file that didn't change is left alone, so typing
     // in it stays. Then autosave writes what's left modified. A file another
     // hold still covers waits for that one's release. Announced last
-    // (holdReleased), so a vault's waiting backup can start
+    // (holdReleased), so a vault's waiting backup can start, and its tree can
+    // read the folders' orders again
     void releaseAtOrUnder(const PathKey& entry)
     {
         auto it = std::find_if(
@@ -643,16 +645,16 @@ private:
     // Every Vault's tree (addTree), for its folder watches around a disk op
     QList<VaultTreeModel*> trees_{};
 
-    // Self-write suppression. writeModel_ records a hash of the bytes it wrote
-    // here, keyed like models_. The reconcile pass compares disk against
-    // THIS fingerprint, not the live buffer — so our own save is recognized
-    // however far typing has since moved the buffer on, and a genuine later
-    // change (different bytes, different hash) is never mistaken for it. A
-    // one-shot "ignore the next event" flag would not do: on a platform that
-    // sends no echo it lingers and eats the next real change, where a
-    // fingerprint can't be "used up". Entries are dropped when a buffer is
-    // discarded or freed
-    QHash<PathKey, size_t> lastWrittenHash_{};
+    // A hash of what each buffer's file held when the store last read or wrote
+    // it, keyed like models_. The reconcile pass compares disk against this,
+    // not the live buffer. So our own save's echo, or a check that finds
+    // nothing new (rewatch_), leaves typing alone however far it has moved on,
+    // and a genuine later change (different bytes, different hash) is never
+    // mistaken for either. A one-shot "ignore the next event" flag would not
+    // do: on a platform that sends no echo it lingers and eats the next real
+    // change, where a hash can't be "used up". Entries are dropped when a
+    // buffer is discarded or freed
+    QHash<PathKey, size_t> lastDiskHash_{};
 
     // An entry whose buffers autosave leaves alone (holdAtOrUnder),
     // and what each held buffer's file held when the hold began
@@ -717,7 +719,7 @@ private:
             watcher_,
             &QFileSystemWatcher::fileChanged,
             this,
-            &BufferStore::onWatchedFileChanged_);
+            &BufferStore::queueReconcile_);
     }
 
     // The concrete-model factory. The type is decided by FileTypes::typeOf —
@@ -763,14 +765,13 @@ private:
 
     // Re-key one buffer after the disk rename. oldBase and newBase are the
     // renamed entry's keys, the file's own or its folder's; the buffer's key
-    // below oldBase moves under newBase. The map key, write fingerprint, and
-    // watch move, then the identity, which retitles the views.
+    // below oldBase moves under newBase. The map key, disk hash, and watch
+    // move, then the identity, which retitles the views.
     //
     // The disk op refuses an existing target, so a buffer already at the new
     // key is one whose file was deleted outside Fernanda before the watcher's
     // report was reconciled. It's discarded as that reconcile would, so no key
-    // holds two buffers and the moved one doesn't take the other's
-    // fingerprint.
+    // holds two buffers and the moved one doesn't take the other's disk hash.
     //
     // Each entry is removed before it's put back: after a case-only change,
     // where case is ignored, the keys are equal, and inserting first would keep
@@ -790,19 +791,27 @@ private:
         models_.remove(old_key);
         models_.insert(new_key, model);
 
-        if (lastWrittenHash_.contains(old_key)) {
-            auto hash = lastWrittenHash_.take(old_key);
-            lastWrittenHash_.insert(new_key, hash);
-        }
+        auto hash = lastDiskHash_.take(old_key);
+        lastDiskHash_.insert(new_key, hash);
 
         if (rescuedCopies_.contains(old_key)) {
             auto copy = rescuedCopies_.take(old_key);
             rescuedCopies_.insert(new_key, copy);
         }
 
-        // Dropped before the disk op, re-armed here
-        watcher_->addPath(new_key.path().toQString());
         model->renameTo(new_key);
+        rewatch_(model);
+    }
+
+    // Watch a buffer's file again after a disk op released its watch
+    // (unwatchAtOrUnder), and check it against disk. A change another program
+    // made just before the op is never reported, or is reported at a path the
+    // file has left, and the next save would write over it
+    void rewatch_(const AbstractFileModel* model)
+    {
+        auto path = model->key().path().toQString();
+        watcher_->addPath(path);
+        queueReconcile_(path);
     }
 
     // What writeModel_ did. FileGone isn't a save failure: the file was deleted
@@ -816,9 +825,9 @@ private:
     };
 
     // The single write site: the debounce, the ceiling, and every flush come
-    // through here, so the watcher's self-write fingerprint is recorded, and a
-    // failure reported, in one place. On failure the model stays dirty, and
-    // the next save retries.
+    // through here, so the hash the watcher's reports are checked against
+    // (lastDiskHash_) is recorded, and a failure reported, in one place. On
+    // failure the model stays dirty, and the next save retries.
     //
     // It only OVERWRITES. A live buffer's file is always on disk, so a missing
     // one was deleted or moved outside Fernanda, perhaps with a parent folder,
@@ -846,12 +855,11 @@ private:
                     abs.prettyQString());
             }
 
-            pendingChanged_ << q_abs;
-            watchReconcileTimer_->start(watchReconcileMs_);
+            queueReconcile_(q_abs);
             return WriteResult_::FileGone;
         }
 
-        // Capture once: the bytes we write and the bytes we fingerprint must be
+        // Capture once: the bytes we write and the bytes we hash must be
         // identical, and data() is a real conversion for text (prime -> UTF-8)
         auto bytes = model->data();
 
@@ -876,10 +884,10 @@ private:
             return WriteResult_::Failed;
         }
 
-        // Fingerprint exactly what we wrote, then re-watch. reconcileChanges_
+        // Hash exactly what we wrote, then re-watch. reconcileChanges_
         // compares disk to this, so our own save — and its watcher echo — is
         // recognized and ignored no matter what the buffer does next
-        lastWrittenHash_.insert(key, qHash(bytes));
+        lastDiskHash_.insert(key, qHash(bytes));
         rescuedCopies_.remove(key);
         watcher_->addPath(q_abs);
 
@@ -894,7 +902,7 @@ private:
     // trashed in-app (applyRemoval). One step for both, since they're the
     // same event from different sources. No off-disk buffers, so the buffer
     // follows the file: drop it from the map, stop watching, forget its
-    // fingerprint, announce (every view on it self-closes — this window's
+    // disk hash, announce (every view on it self-closes — this window's
     // pop-outs, and every window for a common file), free. Each view's late
     // lastViewClosed then lands on onLastViewClosed_'s stale-signal guard. A
     // kept closed buffer leaves keptClosed_ with it.
@@ -912,7 +920,7 @@ private:
         models_.remove(key);
         keptClosed_.removeOne(model);
         watcher_->removePath(key.path().toQString());
-        lastWrittenHash_.remove(key);
+        lastDiskHash_.remove(key);
         rescuedCopies_.remove(key);
         model->notifyRemovedFromDisk();
         model->deleteLater();
@@ -1039,7 +1047,7 @@ private:
 
         models_.remove(key);
         watcher_->removePath(key.path().toQString());
-        lastWrittenHash_.remove(key);
+        lastDiskHash_.remove(key);
         rescuedCopies_.remove(key);
         model->deleteLater();
 
@@ -1247,11 +1255,11 @@ private:
         }
     }
 
-    // A watched file changed. Coalesce onto the debounce — our own write's echo
-    // included, since reconcileChanges_ recognizes it by fingerprint rather
-    // than us trying to guess which event it is. The path is absolute, exactly
-    // as we added it
-    void onWatchedFileChanged_(const QString& path)
+    // Check a file against disk a moment from now, with any others queued by
+    // then (reconcileChanges_). The watcher's every report comes here, our own
+    // write's echo included, since the check recognizes that by its hash rather
+    // than us trying to guess which event it is. The path is absolute
+    void queueReconcile_(const QString& path)
     {
         pendingChanged_ << path;
         watchReconcileTimer_->start(watchReconcileMs_);
@@ -1273,8 +1281,8 @@ private:
     }
 
     // One file the watcher reported, or a held file at its release: take in
-    // what's on disk if it differs from what this store last wrote there. A
-    // file a hold covers is set aside for the release (holdAtOrUnder)
+    // what's on disk if it differs from what this store last read or wrote
+    // there. A file a hold covers is set aside for the release (holdAtOrUnder)
     void reconcileOne_(const Coco::Path& path)
     {
         auto key = PathKey::of(path);
@@ -1312,8 +1320,7 @@ private:
 
         if (!disk) {
             watcher_->addPath(path.toQString());
-            pendingChanged_ << path.toQString();
-            watchReconcileTimer_->start(watchReconcileMs_);
+            queueReconcile_(path.toQString());
             return;
         }
 
@@ -1323,20 +1330,18 @@ private:
 
         auto disk_hash = qHash(*disk);
 
-        // Our own write: disk still matches the fingerprint writeModel_
-        // recorded. True regardless of how far the buffer has advanced —
-        // which is why we compare to the fingerprint and not to the live
-        // buffer. Ignore it
-        if (auto h = lastWrittenHash_.constFind(key);
-            h != lastWrittenHash_.constEnd() && *h == disk_hash) {
+        // Nothing new: disk still holds what this store last read or wrote.
+        // True regardless of how far the buffer has advanced, which is why we
+        // compare to the hash and not to the live buffer
+        if (lastDiskHash_.value(key) == disk_hash) {
             return;
         }
 
         // A genuine external change. If the tool wrote exactly what we
-        // already hold, there is nothing to do — sync our fingerprint and
-        // move on, so a no-op change is silent
+        // already hold, there is nothing to do — sync the hash and move
+        // on, so a no-op change is silent
         if (*disk == model->data()) {
-            lastWrittenHash_.insert(key, disk_hash);
+            lastDiskHash_.insert(key, disk_hash);
             DEBUG(
                 this,
                 "External no-op (disk == buffer): {}",
@@ -1373,7 +1378,7 @@ private:
         // protected file — the gate goes here, on model->isModified().)
         DEBUG(this, "External change — reload: {}", path.prettyQString());
         model->reloadContent(*disk);
-        lastWrittenHash_.insert(key, disk_hash);
+        lastDiskHash_.insert(key, disk_hash);
         model->notifyReloaded();
     }
 };

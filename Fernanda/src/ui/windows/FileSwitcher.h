@@ -17,7 +17,6 @@
 
 #include <algorithm>
 
-#include <QApplication>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QEvent>
@@ -35,7 +34,6 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
-#include <QStyle>
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
@@ -50,6 +48,7 @@
 #include "ui/OpenMode.h"
 #include "ui/UiConstants.h"
 #include "ui/widgets/HoverSync.h"
+#include "ui/widgets/ItemRow.h"
 #include "ui/widgets/RowBadges.h"
 #include "ui/widgets/UserTextEntry.h"
 
@@ -88,13 +87,10 @@ public:
         QStyleOptionViewItem opt(option);
         initStyleOption(&opt, index);
 
-        auto style = opt.widget ? opt.widget->style() : QApplication::style();
         auto badge_font = RowBadges::font(opt.font);
         auto badge_rects = RowBadges::rects(opt.rect, badges, badge_font);
 
-        opt.text =
-            RowBadges::nameElidedBefore(opt, style, badge_rects[0].left());
-        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
+        ItemRow::drawWithNameBefore(painter, opt, badge_rects[0].left());
 
         for (qsizetype i = 0; i < badges.size(); ++i) {
             RowBadges::paint(

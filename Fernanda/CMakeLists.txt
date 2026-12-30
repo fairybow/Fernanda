@@ -275,6 +275,7 @@ set(APP_HEADERS
     src/core/spell/WordList.h
 
     src/core/vault/BufferStore.h
+    src/core/vault/FolderOrders.h
     src/core/vault/Rescue.h
     src/core/vault/ThemeChoice.h
     src/core/vault/Vault.h
@@ -369,10 +370,12 @@ set(APP_HEADERS
     src/ui/widgets/ButtonWash.h
     src/ui/widgets/Colors.h
     src/ui/widgets/DisplaySlider.h
+    src/ui/widgets/DropMark.h
     src/ui/widgets/Glyph.h
     src/ui/widgets/GlyphButton.h
     src/ui/widgets/Hairline.h
     src/ui/widgets/HoverSync.h
+    src/ui/widgets/ItemRow.h
     src/ui/widgets/MenuButton.h
     src/ui/widgets/MenuText.h
     src/ui/widgets/ReadOnlyTextMenu.h
