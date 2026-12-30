@@ -300,9 +300,11 @@ protected:
     {
         auto drop = dropAt_(event->position().toPoint());
 
-        // The base restarts its auto-expand timer with this delay below. While
-        // the drop is between rows it must not fire: a pause to aim beside a
-        // folder would open it, and move the rows being aimed between
+        // A collapsed folder hovered during a drag opens. QTreeView's own timer
+        // does this, restarted with this delay below, given the DraggingState
+        // set in dragEnterEvent. While the drop is between rows it must not
+        // fire: a pause to aim beside a folder would open it, and move the rows
+        // being aimed between
         setAutoExpandDelay(
             drop.between ? NO_AUTO_EXPAND_MS_ : TREE_AUTO_EXPAND_MS);
 
@@ -461,11 +463,6 @@ private:
         // We draw our own marks, so the base's insertion-line indicator would
         // be a second, contradicting answer
         setDropIndicatorShown(false);
-
-        // Hover a collapsed folder during a drag and it opens. QTreeView's own
-        // timer does this; it just needs a non-negative delay and the
-        // DraggingState we set in dragEnterEvent
-        setAutoExpandDelay(TREE_AUTO_EXPAND_MS);
     }
 
     [[nodiscard]] Entry_ entryAt_(const QPoint& viewportPos) const

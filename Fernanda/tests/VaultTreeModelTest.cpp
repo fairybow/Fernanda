@@ -1446,6 +1446,66 @@ private slots:
         QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"renamed"_s }));
     }
 
+    // Files made and deleted by another program just before their folder is
+    // renamed or moved, so the watcher's report comes too late to find the
+    // folder. The subfolder is listed too, and its changes show as well
+    void outsideChangesJustBeforeAFolderIsRelocatedShow()
+    {
+        for (auto renamed : { true, false }) {
+            Fixture_ f{};
+            f.makeFile(u"box/sub/a.txt"_s);
+            f.makeFile(u"box/b.txt"_s);
+            f.makeFolder(u"other"_s);
+            f.start();
+            QPersistentModelIndex sub(f.index(u"box/sub"_s));
+
+            QVERIFY(QFile::remove(f.folder.filePath(u"box/b.txt"_s)));
+            f.makeFile(u"box/c.txt"_s);
+            QVERIFY(QFile::remove(f.folder.filePath(u"box/sub/a.txt"_s)));
+            f.makeFile(u"box/sub/d.txt"_s);
+
+            auto moved =
+                renamed ? f.vault->rename(f.key(u"box"_s), u"crate"_s)
+                        : f.vault->move(f.key(u"box"_s), f.key(u"other"_s));
+            QVERIFY(!moved.isEmpty());
+
+            auto folder = renamed ? u"crate"_s : u"other/box"_s;
+            QCOMPARE(f.rows(folder), QStringList({ u"sub"_s, u"c"_s }));
+            QCOMPARE(f.rows(folder + u"/sub"_s), QStringList({ u"d"_s }));
+            QVERIFY(sub.isValid());
+
+            // The late report changes nothing
+            QTest::qWait(SETTLE_MS_);
+            QCOMPARE(f.rows(folder), QStringList({ u"sub"_s, u"c"_s }));
+            QCOMPARE(f.rows(folder + u"/sub"_s), QStringList({ u"d"_s }));
+        }
+    }
+
+    // The same, where the folder renamed is above an inner vault, whose tree
+    // moves by its root
+    void outsideChangesJustBeforeARootMovesShow()
+    {
+        Fixture_ f{};
+        f.makeFile(u"box/inner/a.txt"_s);
+        f.start();
+
+        Vault inner(
+            f.absolute(u"box/inner"_s),
+            &f.store,
+            Coco::Path(f.snapshotsFolder.path()),
+            Coco::Path(f.backupsFolder.path()),
+            nullptr);
+        auto* inner_model = inner.treeModel();
+        QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"a"_s }));
+
+        QVERIFY(QFile::remove(f.folder.filePath(u"box/inner/a.txt"_s)));
+        f.makeFile(u"box/inner/b.txt"_s);
+        QVERIFY(!f.vault->rename(f.key(u"box"_s), u"crate"_s).isEmpty());
+        inner_model->moveRoot(f.absolute(u"crate/inner"_s));
+
+        QCOMPARE(rowsOf_(inner_model, {}), QStringList({ u"b"_s }));
+    }
+
     // Where letter case is ignored, an inner vault's root may be spelled in
     // another case than the outer vault's tree spells its folder. A rename
     // through the outer vault still finds the inner tree's row
