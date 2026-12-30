@@ -19,6 +19,7 @@
 #include <QFontMetrics>
 #include <QPainter>
 #include <QPalette>
+#include <QRect>
 #include <QStyle>
 #include <QStyleOptionViewItem>
 #include <QWidget>
@@ -78,6 +79,17 @@ devicePixelRatioOf(const QStyleOptionViewItem& option)
                        1;
 
     return text_rect.left() + text_margin;
+}
+
+// The square for a mark at the row's right end, vertically centered, its right
+// edge where a label's would be (RowBadges::rects)
+[[nodiscard]] inline QRect markRect(const QRect& rowRect, int extent)
+{
+    return QRect(
+        rowRect.right() - ROW_BADGE_RIGHT_MARGIN - extent + 1,
+        rowRect.top() + (rowRect.height() - extent) / 2,
+        extent,
+        extent);
 }
 
 // Let the style draw the row, with its name elided to end ROW_BADGE_GAP short

@@ -80,7 +80,7 @@ public:
         QStyleOptionViewItem opt(option);
         initStyleOption(&opt, index);
 
-        auto icon_rect = iconRect_(opt.rect);
+        auto icon_rect = ItemRow::markRect(opt.rect, GIT_CHANGE_ICON_EXTENT);
 
         // The folder's label is placed as if the row ended at the mark
         auto label_row = opt.rect;
@@ -147,21 +147,6 @@ private:
     Glyph::Cache deletedIcon_{};
     Glyph::Cache renamedIcon_{};
     Glyph::Cache conflictedIcon_{};
-
-    // The mark's square, vertically centered, its right edge where a row
-    // label's would be
-    [[nodiscard]] static QRect iconRect_(const QRect& rowRect)
-    {
-        auto right = rowRect.right() - ROW_BADGE_RIGHT_MARGIN;
-        auto top =
-            rowRect.top() + (rowRect.height() - GIT_CHANGE_ICON_EXTENT) / 2;
-
-        return QRect(
-            right - GIT_CHANGE_ICON_EXTENT + 1,
-            top,
-            GIT_CHANGE_ICON_EXTENT,
-            GIT_CHANGE_ICON_EXTENT);
-    }
 
     // The folder, elided from its left to fit maxWidth with the label's
     // padding. Empty when it's empty, or when nothing of it but the ellipsis

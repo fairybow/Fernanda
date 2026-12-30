@@ -825,9 +825,9 @@ private:
     };
 
     // The single write site: the debounce, the ceiling, and every flush come
-    // through here, so the watcher's self-write fingerprint is recorded, and a
-    // failure reported, in one place. On failure the model stays dirty, and
-    // the next save retries.
+    // through here, so the hash the watcher's reports are checked against
+    // (lastDiskHash_) is recorded, and a failure reported, in one place. On
+    // failure the model stays dirty, and the next save retries.
     //
     // It only OVERWRITES. A live buffer's file is always on disk, so a missing
     // one was deleted or moved outside Fernanda, perhaps with a parent folder,
@@ -859,7 +859,7 @@ private:
             return WriteResult_::FileGone;
         }
 
-        // Capture once: the bytes we write and the bytes we fingerprint must be
+        // Capture once: the bytes we write and the bytes we hash must be
         // identical, and data() is a real conversion for text (prime -> UTF-8)
         auto bytes = model->data();
 
@@ -884,7 +884,7 @@ private:
             return WriteResult_::Failed;
         }
 
-        // Fingerprint exactly what we wrote, then re-watch. reconcileChanges_
+        // Hash exactly what we wrote, then re-watch. reconcileChanges_
         // compares disk to this, so our own save — and its watcher echo — is
         // recognized and ignored no matter what the buffer does next
         lastDiskHash_.insert(key, qHash(bytes));
@@ -1281,8 +1281,8 @@ private:
     }
 
     // One file the watcher reported, or a held file at its release: take in
-    // what's on disk if it differs from what this store last wrote there. A
-    // file a hold covers is set aside for the release (holdAtOrUnder)
+    // what's on disk if it differs from what this store last read or wrote
+    // there. A file a hold covers is set aside for the release (holdAtOrUnder)
     void reconcileOne_(const Coco::Path& path)
     {
         auto key = PathKey::of(path);

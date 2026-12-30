@@ -177,16 +177,12 @@ private:
         return TREE_ORDER_ICON_ENABLED && treeModel_->hasOrder(index);
     }
 
-    // Against the row's right edge, as a file's badge is
+    // Where a file's badge would be, and no taller than the row
     [[nodiscard]] static QRect orderMarkRect_(const QRect& rowRect)
     {
-        auto extent = qMin(TREE_ORDER_ICON_EXTENT, rowRect.height());
-
-        return QRect(
-            rowRect.right() - ROW_BADGE_RIGHT_MARGIN - extent + 1,
-            rowRect.top() + (rowRect.height() - extent) / 2,
-            extent,
-            extent);
+        return ItemRow::markRect(
+            rowRect,
+            qMin(TREE_ORDER_ICON_EXTENT, rowRect.height()));
     }
 
     // A folder's row with its mark. The name ends before the mark, as a file's

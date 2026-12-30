@@ -257,8 +257,12 @@ public:
         auto new_key = PathKey::of(absoluteNew);
 
         if (old_key.isUnder(root_key) || new_key.isUnder(root_key)) {
+            // A rename by letter case alone, where case is ignored, is to the
+            // same key, so the entry's place is under it already
+            auto except = old_key == new_key ? PathKey{} : new_key;
+
             changeOrders_([&] {
-                auto added = addShownExcept_(absoluteNew.parent(), new_key);
+                auto added = addShownExcept_(absoluteNew.parent(), except);
                 return orders_.applyRelocation(old_key, new_key) || added;
             });
         }
@@ -517,8 +521,8 @@ private:
     }
 
     // Add everything a folder shows to its order, if it has one
-    // (FolderOrders::addShown), but the entry at except: the change being made
-    // gives that one its place
+    // (FolderOrders::addShown), but the entry at except, if there is one: the
+    // change being made gives that one its place
     bool addShownExcept_(const Coco::Path& folder, const PathKey& except)
     {
         auto folder_key = PathKey::of(folder);
@@ -742,11 +746,12 @@ private:
     }
 
     // Re-list a listed folder against disk: drop children that are gone (or
-    // flipped between file and folder), insert the new ones in their places.
-    // Children that didn't change keep their nodes — and with them every view's
-    // expansion and selection. Hashed lookups keep the matching linear: every
-    // autosave in the folder lands here (QSaveFile's temp-then-rename is a
-    // directory change), and a daily-notes folder can hold thousands
+    // flipped between file and folder), insert the new ones, and put every row
+    // in its place. Children that didn't change keep their nodes — and with
+    // them every view's expansion and selection. Hashed lookups keep the
+    // matching linear: every autosave in the folder lands here (QSaveFile's
+    // temp-then-rename is a directory change), and a daily-notes folder can
+    // hold thousands
     void relist_(VaultTreeNode* dir)
     {
         auto absolute = absolutePathOf_(dir);
@@ -771,11 +776,39 @@ private:
             kept_names.insert(child->entry.name);
         }
 
-        // The kept children are in the order entries has them, so once the rows
-        // above it are right, each new one belongs at its own row in entries
+        // Each new one goes to its own row in entries, which is its place
+        // unless a kept one is out of order
         for (qsizetype row = 0; row < entries.size(); ++row) {
             if (!kept_names.contains(entries.at(row).name)) {
                 insertChild_(dir, entries.at(row), static_cast<int>(row));
+            }
+        }
+
+        // A kept one is out of order when the folder's order changed under it:
+        // a file made over one just deleted outside, or a folder renamed while
+        // the orders' file can't be opened
+        arrangeRows_(dir, entries);
+    }
+
+    // Move dir's rows into the order of entries, which are the same ones. A row
+    // already in its place costs one comparison, since every re-list comes here
+    void arrangeRows_(VaultTreeNode* dir, const QList<VaultTreeEntry>& entries)
+    {
+        // Each row in turn takes the child that belongs there, moved up from
+        // below
+        for (qsizetype row = 0; row < entries.size(); ++row) {
+            auto from = row;
+
+            while (dir->children.at(from)->entry != entries.at(row)) {
+                ++from;
+            }
+
+            if (from != row) {
+                moveNodeTo_(
+                    dir->children.at(from),
+                    dir,
+                    static_cast<int>(row),
+                    entries.at(row));
             }
         }
     }
@@ -788,25 +821,9 @@ private:
             return;
         }
 
-        const auto entries =
-            arranged_(absolutePathOf_(node), childEntries_(node));
-
-        // Each row in turn takes the child that belongs there, moved up from
-        // below. For one already there, as most are, moveNodeTo_ does nothing
-        // but find its row
-        for (qsizetype row = 0; row < entries.size(); ++row) {
-            auto from = row;
-
-            while (node->children.at(from)->entry != entries.at(row)) {
-                ++from;
-            }
-
-            moveNodeTo_(
-                node->children.at(from),
-                node,
-                static_cast<int>(row),
-                entries.at(row));
-        }
+        arrangeRows_(
+            node,
+            arranged_(absolutePathOf_(node), childEntries_(node)));
 
         for (auto child : node->children) {
             arrangeSubtree_(child);

@@ -40,8 +40,8 @@ namespace Fernanda::Ui {
 // the bar repaints whole when the hovered tab changes, since QTabBar repaints
 // only the tabs entered and left.
 //
-// Sizing: tabs prefer MAX_TAB_WIDTH_ (tabSizeHint) and compress to
-// MIN_TAB_WIDTH_ (minimumTabSizeHint), then overflow to scroll buttons. The
+// Sizing: tabs prefer MAX_TAB_WIDTH (tabSizeHint) and compress to
+// MIN_TAB_WIDTH (minimumTabSizeHint), then overflow to scroll buttons. The
 // load-bearing piece is minimumSizeHint() returning width 0: the layout
 // squeezes the bar rather than widening the window, so overflow becomes
 // scroll, and a + button laid right after the bar (TabPaneLeaf) hugs the tabs,

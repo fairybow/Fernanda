@@ -476,6 +476,96 @@ private slots:
         QVERIFY(f.writtenOrder(u"Drafts"_s).isEmpty());
     }
 
+    // The orders can't follow the rename, since their file can't be opened, so
+    // the folder is one with no order. Its rows show that at once, and don't
+    // wait for the file
+    void aFolderRenamedWhileTheOrdersCannotBeReadGoesByName()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Prologue"_s, u"Storm"_s, u"Epilogue"_s }));
+
+        // A folder in the file's place can't be opened, as a locked file can't
+        auto file = f.folder.filePath(u".fernanda/order.json"_s);
+        QVERIFY(
+            QFile::rename(file, f.folder.filePath(u".fernanda/aside.json"_s)));
+        f.makeFolder(u".fernanda/order.json"_s);
+
+        QVERIFY(!f.vault->rename(f.key(u"Drafts"_s), u"Book"_s).isEmpty());
+
+        QVERIFY(!f.model->hasOrder(f.index(u"Book"_s)));
+        QCOMPARE(
+            f.rows(u"Book"_s),
+            QStringList({ u"Epilogue"_s, u"Prologue"_s, u"Storm"_s }));
+    }
+
+    // Prologue's old row is still there: it was deleted outside Fernanda a
+    // moment before, which the watcher hasn't reported. The new file goes last
+    // in the tree, as it does in the order
+    void aFileMadeOverAJustDeletedOneGoesLast()
+    {
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.start();
+        QCOMPARE(f.rows(u"Drafts"_s).size(), 3);
+
+        QVERIFY(QFile::remove(f.folder.filePath(u"Drafts/Prologue.txt"_s)));
+        QVERIFY(f.vault->createFileAt(f.key(u"Drafts/Prologue.txt"_s)));
+
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList(
+                { u"Storm.txt"_s, u"Epilogue.txt"_s, u"Prologue.txt"_s }));
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList({ u"Storm"_s, u"Epilogue"_s, u"Prologue"_s }));
+    }
+
+    // Tempest and Zebra came from outside, so they aren't in the order. Where
+    // letter case is ignored, a rename by case alone is to the same key, and
+    // still keeps the file's place
+    void aRenameByLetterCaseAloneKeepsItsPlace()
+    {
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+
+        Fixture_ f{};
+        f.makeOrderedDrafts();
+        f.makeFile(u"Drafts/tempest.txt"_s);
+        f.makeFile(u"Drafts/Zebra.txt"_s);
+        f.start();
+        QCOMPARE(f.rows(u"Drafts"_s).size(), 5);
+
+        QVERIFY(
+            !f.vault->rename(f.key(u"Drafts/tempest.txt"_s), u"Tempest.txt"_s)
+                 .isEmpty());
+
+        QCOMPARE(
+            f.rows(u"Drafts"_s),
+            QStringList(
+                { u"Prologue"_s,
+                  u"Storm"_s,
+                  u"Epilogue"_s,
+                  u"Tempest"_s,
+                  u"Zebra"_s }));
+        QCOMPARE(
+            f.writtenOrder(u"Drafts"_s),
+            QStringList(
+                { u"Prologue.txt"_s,
+                  u"Storm.txt"_s,
+                  u"Epilogue.txt"_s,
+                  u"Tempest.txt"_s,
+                  u"Zebra.txt"_s }));
+
+#else
+
+        QSKIP("Letter case counts in paths on this platform");
+
+#endif
+    }
+
     // Trashed, then put back from outside, a folder has its order. Made anew
     // in Fernanda under the same name, it has none. The store is called as
     // Vault::moveToTrash calls it once the disk op is done

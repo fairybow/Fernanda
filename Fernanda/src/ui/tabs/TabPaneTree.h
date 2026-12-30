@@ -332,7 +332,7 @@ signals:
     // window resolves which vault owns absolute and opens it replace-active
     // (Obsidian: takes the active tab unless pinned, else a new tab). Files
     // only — a folder drag is a move the file tree handles, and never reaches
-    // an editor (acceptsEntryOpen_ rejects directories)
+    // an editor (entryOpenOf_ rejects directories)
     void fileDropped(const Coco::Path& absolute);
 
     // The page being worked in changed: the active leaf's current page, which

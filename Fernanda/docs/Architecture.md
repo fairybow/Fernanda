@@ -327,7 +327,7 @@ Nothing here is user-facing. There is no modified marker and no save command. A 
 
 ### One write site
 
-Every save, whatever triggered it, goes through one private function in `BufferStore`. That is where the write is fingerprinted for the watcher, where a failure is logged, and where a missing file is detected. A failed write leaves the buffer modified, so the next trigger retries it.
+Every save, whatever triggered it, goes through one private function in `BufferStore`. That is where a hash of the write is kept, so the watcher's report of it is recognized, where a failure is logged, and where a missing file is detected. A failed write leaves the buffer modified, so the next trigger retries it.
 
 | Trigger | Where |
 |---|---|

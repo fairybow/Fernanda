@@ -189,8 +189,8 @@ Any folder, and the top level of the vault, can be put in an order of your own, 
 - If the file is damaged (by a merge conflict, say), every folder is sorted by name, and Fernanda leaves the file alone until it's fixed or deleted. If a merge leaves a name in one folder twice, its first place counts
 - If the file can't be opened, as when another program has it locked, folders stay in the order they were in. If that happens as the vault opens, they're sorted by name until you next come back to Fernanda with the file free
 - If the order can't be saved when you drag something, a message says so and the folder's order stays as it was. Something dragged in from another folder is still moved, and goes after everything in the order
-- Renaming, moving, or making something still works while the order can't be saved, but its place isn't kept, and no message says so. It goes after everything in the order, at once or when Fernanda next reads the file. Drag it back to where it was
-- When vaults are nested, each keeps its own orders for the folders they share. A folder moved from the outer vault into the inner one arrives there sorted by name
+- Renaming, moving, or making something still works while the order can't be saved, but its place isn't kept, and no message says so. It goes after everything in the order, at once or when Fernanda next reads the file. Drag it back to where it was. A folder renamed or moved then also loses its own custom order, and those of the folders inside it, and is sorted by name
+- When vaults are nested, each keeps its own orders for the folders they share. A folder moved from the outer vault into the inner one arrives there sorted by name. Something made from the outer vault's window counts as coming from outside in the inner one: if its name is one the inner vault's order still holds a place for, it takes that place, and a folder takes the order kept under its name
 - Files are never renamed or moved to order them, so other programs still list them by name. For an order that shows everywhere, start names with numbers: `00 - Prologue`, `01 - Chapter 1`, `02 - Chapter 2`
 - Go to File doesn't follow it
 
