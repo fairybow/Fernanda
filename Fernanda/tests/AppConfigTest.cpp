@@ -13,6 +13,7 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <QByteArray>
 #include <QFile>
 #include <QIODevice>
 #include <QJsonArray>
@@ -72,12 +73,68 @@ private:
 
     static void removeFile_() { QFile::remove(filePath_().toQString()); }
 
+    static void writeBytes_(const QByteArray& bytes)
+    {
+        QFile file(filePath_().toQString());
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(bytes);
+    }
+
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
 
     void init() { removeFile_(); }
 
     void cleanupTestCase() { removeFile_(); }
+
+    // --- A file that can't be read ------------------------------------------
+
+    // Moved out of the way, as it was, and the config starts afresh and saves
+    void aDamagedFileIsSetAside()
+    {
+        QByteArray damaged(R"({"vaults":[{"path":"/a")");
+        writeBytes_(damaged);
+
+        AppConfig config{};
+        config.load();
+
+        QVERIFY(config.recentVaults().isEmpty());
+        QVERIFY(!config.isCommonVaultSetUp());
+        QVERIFY(config.unreadFile().isEmpty());
+        QVERIFY(!filePath_().exists());
+
+        QFile moved(config.damagedFile().toQString());
+        QVERIFY(moved.open(QIODevice::ReadOnly));
+        QCOMPARE(moved.readAll(), damaged);
+        moved.close();
+        Coco::purge(config.damagedFile().parent());
+
+        QVERIFY(config.save());
+
+        AppConfig next{};
+        next.load();
+        QVERIFY(next.damagedFile().isEmpty());
+    }
+
+    // A folder in the file's place is there but can't be opened, as a file
+    // another program has locked can't be. Nothing is written, and the Common
+    // Vault isn't set up again
+    void aFileThatCannotBeOpenedIsNotWritten()
+    {
+        QVERIFY(Coco::mkpath(filePath_()));
+
+        AppConfig config{};
+        config.load();
+
+        QCOMPARE(config.unreadFile(), filePath_());
+        QVERIFY(config.damagedFile().isEmpty());
+        QVERIFY(config.isCommonVaultSetUp());
+        QVERIFY(config.commonVaultPath().isEmpty());
+        QVERIFY(!config.save());
+        QVERIFY(filePath_().isDir());
+
+        QVERIFY(Coco::rmdir(filePath_()));
+    }
 
     // --- Known vaults -------------------------------------------------------
 

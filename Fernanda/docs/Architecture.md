@@ -462,7 +462,7 @@ The Common Vault is a role, not a place: one known vault whose files every windo
 
 ## Configuration and persistence
 
-All of it but a vault's dictionary is JSON, read and written by stateless free functions (`core/files/JsonIo.h` over `core/files/Io.h`, which writes atomically). A missing or unreadable file reads as an empty object, so callers fall to their defaults. The folder orders and the writing history tell the two apart, since neither may be written over when it can't be read.
+All of it but a vault's dictionary is JSON, read and written by stateless free functions (`core/files/JsonIo.h` over `core/files/Io.h`, which writes atomically). A missing file reads as an empty object, so callers fall to their defaults.
 
 | What | File | Type | Owner |
 |---|---|---|---|
@@ -481,6 +481,16 @@ All of it but a vault's dictionary is JSON, read and written by stateless free f
 - **Settings are applied from the window's vault.** A Common Vault file in a project window takes the project's settings. A tab can only move within one window family, so a view's settings source never changes.
 - **The Microsoft Store version's app data is filed by Windows.** A new file under AppData is created in the package's own storage, and a file already there is used in place. So the Store version shares the downloaded version's `fernanda.json` if there was one first, and has its own otherwise. Fernanda names the same paths in both and does nothing about it.
 - **`ui/UiConstants.h`, `views/ViewConstants.h`, and `core/CoreConstants.h` are not configuration.** They hold values tuned in code and constants shared between classes.
+
+### Files that can't be read
+
+A file that's there but gives nothing is never written over as if it had been empty. `JsonIo` tells a missing file from a damaged one (not a JSON object) and an unreadable one (it can't be opened, as when another program has it locked, so what it holds may be fine). What follows depends on the file:
+
+- **One that Fernanda must go on saving is moved out of the way, if it's damaged:** `fernanda.json` and `workspace.json` (`JsonIo::readOrSetAside`). Fernanda then starts afresh. An unreadable one can't be moved, so nothing is saved to it for the session.
+- **One the user would mend, or that's shared through Git, is left as it is:** a vault's settings, folder orders, and writing history. A vault's settings files aren't saved to until the vault next opens, even if mended sooner, since the open vault has the defaults and would write them over the mended file. Its two files stand apart: one damaged doesn't stop the other saving.
+- **A damaged file goes into a folder named `damaged`, keeping its own name.** Every vault's `.gitignore` names `workspace.json`, which ignores it at any depth. A new name beside the old one would show in Git as a new file.
+- **Snapshots are kept to the maximum while a vault's settings can't be read.** The default could be fewer than the vault is set to keep, and the next snapshot would delete the difference.
+- **`App` tells the user** (`SettingsNotice`), in one message a tick after the first is found. A layout is lost without a message, as nothing but the arrangement of tabs goes with it.
 
 ### The known-vaults list
 

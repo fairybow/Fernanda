@@ -317,17 +317,27 @@ public:
 
     // Read fernanda.json into memory. A missing file (first run) or an absent
     // "vaults" key leaves the registry empty and every path value unset, so
-    // every getter returns its default. JsonIo/Io have already logged a
-    // genuinely corrupt file; a missing one is silent.
+    // every getter returns its default.
+    //
+    // So does a damaged file, which is moved out of the way first
+    // (damagedFile). One that's still there unread (unreadFile) is never
+    // written: what it holds may be fine. Whether the Common Vault was set up
+    // isn't known then, so it's taken as unset, rather than set up again
     //
     // The Common Vault's key is read for three states: absent (not set up),
     // null (unset), or its path. A path with no record (a hand-edited file) is
     // listed
     void load()
     {
-        auto root = JsonIo::read(filePath_());
+        auto file = JsonIo::readOrSetAside(filePath_());
+        const auto& root = file.object;
 
-        if (root.contains(COMMON_VAULT_PATH_KEY_)) {
+        damagedFile_ = file.damagedFile;
+        unreadFile_ = file.canWrite ? Coco::Path{} : filePath_();
+
+        if (!file.canWrite) {
+            commonVaultPath_ = Coco::Path{};
+        } else if (root.contains(COMMON_VAULT_PATH_KEY_)) {
             commonVaultPath_ =
                 Coco::Path(root.value(COMMON_VAULT_PATH_KEY_).toString());
         } else {
@@ -354,14 +364,26 @@ public:
         listCommonVault_();
     }
 
+    // Where load moved a damaged fernanda.json to. Empty when it wasn't damaged
+    [[nodiscard]] Coco::Path damagedFile() const { return damagedFile_; }
+
+    // fernanda.json, when it's there but load couldn't read it, so save won't
+    // write it. Empty otherwise
+    [[nodiscard]] Coco::Path unreadFile() const { return unreadFile_; }
+
     // Serialize the set keys and write atomically. Only keys with a value are
     // written, so "unset ⇒ absent ⇒ default" round-trips cleanly and the file
     // stays minimal. The Common Vault is the exception: once set up it's
     // always written, as null when unset, since its absence means the first
     // run hasn't set one up. Returns JsonIo/Io's success; App may ignore it
-    // for non-critical values
+    // for non-critical values. Writes nothing, and returns false, over a file
+    // load couldn't read
     bool save() const
     {
+        if (!unreadFile_.isEmpty()) {
+            return false;
+        }
+
         QJsonObject root{};
 
         if (commonVaultPath_) {
@@ -428,6 +450,9 @@ private:
         u"unseenRescueFolders"_s;
     static inline const QString UNSEEN_RESCUE_FAILURES_KEY_ =
         u"unseenRescueFailures"_s;
+
+    Coco::Path damagedFile_{};
+    Coco::Path unreadFile_{};
 
     // No value until set up; then an empty path while unset, else the path
     std::optional<Coco::Path> commonVaultPath_{};

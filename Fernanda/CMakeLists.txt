@@ -310,6 +310,7 @@ set(APP_HEADERS
     src/ui/dialogs/NewVaultDialog.h
     src/ui/dialogs/RenameDialog.h
     src/ui/dialogs/RescueNotice.h
+    src/ui/dialogs/SettingsNotice.h
     src/ui/dialogs/UpdateNotice.h
     src/ui/dialogs/WritingHistoryDialog.h
 

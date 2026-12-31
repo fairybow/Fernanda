@@ -818,13 +818,13 @@ private:
 
         auto dir = historyDir_();
         auto own_path = dir / own_name;
-        auto own = JsonIo::read(own_path);
+        auto own = JsonIo::tryRead(own_path);
 
-        if (own.isEmpty() && own_path.exists()) {
+        if (own.object.isEmpty() && own.status != JsonIo::Status::Missing) {
             WARN("Couldn't read {}; writing history is off!", own_path);
         } else {
             historyFileName_ = own_name;
-            history_ = WritingHistory::fromJson(own);
+            history_ = WritingHistory::fromJson(own.object);
         }
 
         QList<QJsonObject> others{};

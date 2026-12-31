@@ -691,6 +691,13 @@ The list of known vaults, and which of them is the Common Vault, is kept outside
 
 Snapshots, backups, rescue copies, and your custom themes are kept outside every vault too, beside the default vaults in `Documents/Fernanda`.
 
+### Damaged settings files
+
+- If `settings.json` or `appearance.json` can't be read (a merge conflict in it, say, or another program has it locked), Fernanda says so when the vault opens and uses the default settings in its place. It leaves the file as it is, so changes to those settings aren't kept until you fix or delete the file and restart Fernanda. No snapshots are deleted for being over the default number to keep
+- If the window layout, `workspace.json`, is damaged, the vault opens without its tabs, and the damaged file is moved to `.fernanda/damaged/`
+- If Fernanda's own settings file, `fernanda.json`, is damaged, Fernanda says so and starts a new one, and the damaged file is moved to a `damaged` folder beside it. The list of vaults starts again; the vaults themselves aren't touched
+- If either of those two is locked by another program instead, it's left alone, and nothing is saved to it until Fernanda or the vault is next opened
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |

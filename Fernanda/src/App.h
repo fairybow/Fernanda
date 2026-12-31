@@ -60,6 +60,7 @@
 #include "ui/Style.h"
 #include "ui/dialogs/BetaAlert.h"
 #include "ui/dialogs/RescueNotice.h"
+#include "ui/dialogs/SettingsNotice.h"
 #include "ui/windows/ManageVaults.h"
 #include "ui/windows/VaultWindow.h"
 
@@ -124,6 +125,7 @@ public:
         // Before any text is made, App's actions included, since text is
         // translated as it's made. The language comes from fernanda.json
         translations_.install(appConfig_.language());
+        checkAppSettings_();
         buildActions_();
 
         initCommonVault_();
@@ -243,6 +245,10 @@ private:
     // recorded for the next launch if Fernanda is quitting
     QList<Rescue> pendingRescues_{};
     bool rescueNoticeScheduled_ = false;
+
+    // What there is to tell the user about settings files that couldn't be
+    // read (SettingsNotice), shown together on the next tick
+    QStringList pendingSettingsNotices_{};
 
     struct OpenVault_
     {
@@ -471,12 +477,52 @@ private:
             return;
         }
 
-        commonVault_ = new Vault(
+        commonVault_ = makeVault_(root);
+    }
+
+    // Every Vault is made here, so a vault whose settings couldn't be read is
+    // told about however it was opened
+    [[nodiscard]] Vault* makeVault_(const Coco::Path& root)
+    {
+        auto* vault = new Vault(
             root,
             bufferStore_,
             AppDirs::snapshots(),
             AppDirs::backups(),
             this);
+
+        if (auto files = vault->config().unreadFiles(); !files.isEmpty()) {
+            addSettingsNotice_(
+                SettingsNotice::vaultSettingsUnread(root, files));
+        }
+
+        return vault;
+    }
+
+    void checkAppSettings_()
+    {
+        if (auto file = appConfig_.damagedFile(); !file.isEmpty()) {
+            addSettingsNotice_(SettingsNotice::appSettingsReplaced(file));
+        }
+
+        if (auto file = appConfig_.unreadFile(); !file.isEmpty()) {
+            addSettingsNotice_(SettingsNotice::appSettingsUnread(file));
+        }
+    }
+
+    // Shown a tick later, once the window being opened is up, and with whatever
+    // else is found by then: a launch opens several vaults at once
+    void addSettingsNotice_(const QString& text)
+    {
+        pendingSettingsNotices_ << text;
+
+        if (pendingSettingsNotices_.size() > 1) {
+            return;
+        }
+
+        Coco::Time::onNextTick(this, [this] {
+            SettingsNotice::open(std::exchange(pendingSettingsNotices_, {}));
+        });
     }
 
     // Reopen every vault marked open whose folder still exists, oldest-used
@@ -1019,12 +1065,7 @@ private:
                 it != openVaults_.constEnd()) {
                 new_vault = it.value().vault;
             } else {
-                new_vault = new Vault(
-                    resolved,
-                    bufferStore_,
-                    AppDirs::snapshots(),
-                    AppDirs::backups(),
-                    this);
+                new_vault = makeVault_(resolved);
             }
         } else if (!old_vault) {
             return;
@@ -1124,12 +1165,7 @@ private:
         // the tab indicator — answers itself
         auto* vault = (commonVault_ && root_key == commonVault_->rootKey())
                           ? commonVault_
-                          : new Vault(
-                                vaultRoot,
-                                bufferStore_,
-                                AppDirs::snapshots(),
-                                AppDirs::backups(),
-                                this);
+                          : makeVault_(vaultRoot);
 
         // Import's starting folder is App's, shared by every window: read
         // when a dialog opens, and saved as soon as files are chosen

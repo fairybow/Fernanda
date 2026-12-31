@@ -19,12 +19,9 @@
 #include <optional>
 #include <utility>
 
-#include <QByteArray>
 #include <QHash>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonParseError>
 #include <QJsonValue>
 #include <QList>
 #include <QSet>
@@ -70,18 +67,15 @@ public:
     //     say). These become none
     [[nodiscard]] bool read(const Coco::Path& path)
     {
-        if (!path.exists()) {
-            entries_.clear();
-            return true;
-        }
+        auto file = JsonIo::tryRead(path);
 
-        auto data = Io::tryRead(path);
-
-        if (!data) {
+        if (file.status == JsonIo::Status::Unreadable) {
             return false;
         }
 
-        auto orders = parsed_(*data, root_);
+        auto orders = file.status == JsonIo::Status::Damaged
+                          ? std::nullopt
+                          : parsed_(file.object, root_);
 
         if (!orders) {
             WARN("The folder orders in {} are damaged!", path);
@@ -280,22 +274,9 @@ private:
     Entries_ entries_{};
 
     [[nodiscard]] static std::optional<FolderOrders>
-    parsed_(const QByteArray& data, const PathKey& root)
+    parsed_(const QJsonObject& json, const PathKey& root)
     {
         FolderOrders orders(root);
-
-        if (data.isEmpty()) {
-            return orders;
-        }
-
-        QJsonParseError error{};
-        auto document = QJsonDocument::fromJson(data, &error);
-
-        if (error.error != QJsonParseError::NoError || !document.isObject()) {
-            return std::nullopt;
-        }
-
-        const auto json = document.object();
 
         for (auto it = json.constBegin(); it != json.constEnd(); ++it) {
             auto folder = it.key() == ROOT_NAME_

@@ -24,6 +24,7 @@
 #include <QLocale>
 #include <QRegularExpression>
 #include <QString>
+#include <QStringList>
 #include <QtMinMax>
 
 #include <Coco/Path.h>
@@ -946,11 +947,16 @@ public:
     // Read the vault's config files into memory. A missing file (a new vault,
     // or a deleted .fernanda/) or a missing key leaves that value unset, so its
     // getter returns the default. A value of the wrong JSON type is ignored the
-    // same way; an out-of-range number is clamped. JsonIo has already warned
-    // about a genuinely corrupt file
+    // same way; an out-of-range number is clamped.
+    //
+    // A file that's there but can't be read, damaged (by a merge conflict,
+    // say) or locked by another program, leaves its values unset too, and save
+    // won't write it. That lasts until the vault next opens, even if the file
+    // is mended sooner, since these values aren't the ones in it
     void load(const Coco::Path& vaultRoot)
     {
-        auto appearance = JsonIo::read(appearancePath_(vaultRoot));
+        auto appearance =
+            readFile_(appearancePath_(vaultRoot), appearanceUnread_);
 
         readTheme_(appearance, WINDOW_THEME_KEY_, windowTheme_);
         readTheme_(appearance, EDITOR_THEME_KEY_, editorTheme_);
@@ -1006,7 +1012,7 @@ public:
         readBool_(appearance, PDF_FOLLOWS_DARK_MODE_KEY_, pdfFollowsDarkMode_);
         readBool_(appearance, PDF_USES_THEME_COLORS_KEY_, pdfUsesThemeColors_);
 
-        auto settings = JsonIo::read(settingsPath_(vaultRoot));
+        auto settings = readFile_(settingsPath_(vaultRoot), settingsUnread_);
 
         readBool_(settings, WORD_COUNTER_ENABLED_KEY_, wordCounterEnabled_);
         readBool_(settings, WORD_COUNTER_WORDS_KEY_, wordCounterWords_);
@@ -1113,14 +1119,37 @@ public:
             snapshotsKept_,
             MIN_SNAPSHOTS_KEPT,
             MAX_SNAPSHOTS_KEPT);
+
+        // The vault may be set to keep more snapshots than the default, and the
+        // next snapshot would delete the rest
+        if (settingsUnread_) {
+            snapshotsKept_ = MAX_SNAPSHOTS_KEPT;
+        }
     }
 
-    // Serialize the set keys and write both files, each atomically. Both are
-    // attempted even if the first fails, so one bad file doesn't cost the other
-    // its changes. Never recreates a vault folder deleted outside Fernanda:
-    // ensureVaultDotDir refuses a missing root, and the writes themselves make
-    // no directories. Returns false on that refusal or if either write failed —
-    // already logged
+    // The names of the files that were there when load ran but couldn't be
+    // read, so save won't write them
+    [[nodiscard]] QStringList unreadFiles() const
+    {
+        QStringList names{};
+
+        if (appearanceUnread_) {
+            names << APPEARANCE_FILE_NAME_;
+        }
+
+        if (settingsUnread_) {
+            names << SETTINGS_FILE_NAME_;
+        }
+
+        return names;
+    }
+
+    // Serialize the set keys and write both files, each atomically, apart from
+    // one load couldn't read (unreadFiles). Both are attempted even if the
+    // first fails, so one bad file doesn't cost the other its changes. Never
+    // recreates a vault folder deleted outside Fernanda: ensureVaultDotDir
+    // refuses a missing root, and the writes themselves make no directories.
+    // Returns false on that refusal or if either write failed — already logged
     bool save(const Coco::Path& vaultRoot) const
     {
         if (!ensureVaultDotDir(vaultRoot)) {
@@ -1255,15 +1284,16 @@ public:
         writeInt_(settings, SNAPSHOT_INTERVAL_KEY_, snapshotInterval_);
         writeInt_(settings, SNAPSHOTS_KEPT_KEY_, snapshotsKept_);
 
-        auto appearance_saved = JsonIo::write(
-            appearance,
-            appearancePath_(vaultRoot),
-            Io::CreateDirs::No);
+        auto appearance_saved =
+            appearanceUnread_ || JsonIo::write(
+                                     appearance,
+                                     appearancePath_(vaultRoot),
+                                     Io::CreateDirs::No);
 
-        auto settings_saved = JsonIo::write(
-            settings,
-            settingsPath_(vaultRoot),
-            Io::CreateDirs::No);
+        auto settings_saved = settingsUnread_ || JsonIo::write(
+                                                     settings,
+                                                     settingsPath_(vaultRoot),
+                                                     Io::CreateDirs::No);
 
         return appearance_saved && settings_saved;
     }
@@ -1421,6 +1451,21 @@ private:
     std::optional<bool> snapshotsEnabled_{};
     std::optional<int> snapshotInterval_{};
     std::optional<int> snapshotsKept_{};
+
+    // Whether each file was there at load, but couldn't be read
+    bool appearanceUnread_ = false;
+    bool settingsUnread_ = false;
+
+    [[nodiscard]] static QJsonObject
+    readFile_(const Coco::Path& path, bool& unread)
+    {
+        auto result = JsonIo::tryRead(path);
+
+        unread = result.status == JsonIo::Status::Damaged ||
+                 result.status == JsonIo::Status::Unreadable;
+
+        return result.object;
+    }
 
     // The names the themes are written by
     static constexpr std::pair<ThemeChoice, QLatin1StringView>

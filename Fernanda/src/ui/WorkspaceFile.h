@@ -135,10 +135,14 @@ public:
     // Read workspace.json and apply it — main window, then pop-outs — THEN
     // begin observing the main window. A missing file (first run) restores
     // nothing and just starts observing, so the window persists wherever it
-    // first opens
+    // first opens. So does a damaged one, which is moved out of the way. One
+    // that's still there unread is never written, as the layout in it may be
+    // fine
     void restore()
     {
-        auto root = JsonIo::read(workspacePath_());
+        auto file = JsonIo::readOrSetAside(workspacePath_());
+        const auto& root = file.object;
+        canWrite_ = file.canWrite;
 
         if (!root.isEmpty()) {
             auto main = root.value(WorkspaceKeys::MAIN).toObject();
@@ -257,6 +261,9 @@ private:
 
     Coco::Path vaultRoot_;
     Hooks hooks_;
+
+    // Whether workspace.json may be written (restore)
+    bool canWrite_ = true;
 
     // Workspace churns constantly (drags, resizes, splits), so coalesce writes.
     // Separate from the vault's autosave pair — different cadence, different
@@ -453,7 +460,7 @@ private:
     // either, even if it vanishes between the check and the write
     void writeToDisk_()
     {
-        if (!ensureVaultDotDir(vaultRoot_)) {
+        if (!canWrite_ || !ensureVaultDotDir(vaultRoot_)) {
             return;
         }
 

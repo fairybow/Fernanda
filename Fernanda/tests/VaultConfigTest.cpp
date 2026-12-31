@@ -88,6 +88,53 @@ private slots:
             expected);
     }
 
+    // Left as it is, with nothing saved over it, while the other file still
+    // saves
+    void aDamagedFileIsNotWritten()
+    {
+        QTemporaryDir folder{};
+        Coco::Path root{ folder.path() };
+
+        VaultConfig config{};
+        QVERIFY(config.setWindowTheme(ThemeChoice::Dark));
+        QVERIFY(config.setSnapshotsKept(VaultConfig::MIN_SNAPSHOTS_KEPT));
+        QVERIFY(config.save(root));
+
+        QByteArray damaged("<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> other\n");
+        QFile settings(folder.filePath(u".fernanda/settings.json"_s));
+        QVERIFY(settings.open(QIODevice::WriteOnly));
+        settings.write(damaged);
+        settings.close();
+
+        VaultConfig loaded{};
+        loaded.load(root);
+        QCOMPARE(loaded.unreadFiles(), QStringList{ u"settings.json"_s });
+        QCOMPARE(loaded.windowTheme(), ThemeChoice::Dark);
+
+        // No snapshot is deleted for want of the vault's own number
+        QCOMPARE(loaded.snapshotsKept(), VaultConfig::MAX_SNAPSHOTS_KEPT);
+
+        QVERIFY(loaded.setLineNumbers(!loaded.lineNumbers()));
+        QVERIFY(loaded.setWindowTheme(ThemeChoice::Light));
+        QVERIFY(loaded.save(root));
+
+        QVERIFY(settings.open(QIODevice::ReadOnly));
+        QCOMPARE(settings.readAll(), damaged);
+
+        VaultConfig next{};
+        next.load(root);
+        QCOMPARE(next.windowTheme(), ThemeChoice::Light);
+    }
+
+    void aMissingFileIsNotAnUnreadOne()
+    {
+        QTemporaryDir folder{};
+
+        VaultConfig config{};
+        config.load(Coco::Path{ folder.path() });
+        QVERIFY(config.unreadFiles().isEmpty());
+    }
+
     void theThemesAreTheSystemsUntilChosen()
     {
         VaultConfig config{};
