@@ -1420,6 +1420,84 @@ private slots:
         QVERIFY(!f.exists(u"a.txt"_s));
     }
 
+    // Another program changed the file, and the save comes before the watcher's
+    // report. The change stays on disk and is taken in, the typing it replaced
+    // is copied and one undo away, and undoing saves over it as usual
+    void aSaveTakesInAnOutsideChangeInsteadOfWritingOverIt()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        QList<Rescue> heard{};
+
+        QObject::connect(
+            &f.store,
+            &BufferStore::rescued,
+            &f.store,
+            [&heard](const Rescue& rescue) { heard << rescue; });
+
+        f.write(u"a.txt"_s, "from outside");
+        QVERIFY(f.store.flush().isEmpty());
+
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("from outside"));
+        QCOMPARE(model->data(), QByteArray("from outside"));
+        QVERIFY(!model->isModified());
+
+        QCOMPARE(heard.size(), 1);
+        QVERIFY(heard[0].reason == Rescue::Reason::ChangedOutside);
+        QCOMPARE(heard[0].copies.size(), 1);
+        QCOMPARE(readFile_(heard[0].copies[0].path), QByteArray("one!"));
+
+        model->undo(nullptr);
+        QVERIFY(f.store.flush().isEmpty());
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("one!"));
+        QCOMPARE(heard.size(), 1);
+    }
+
+    // The same when the save is the last view closing: the buffer holds the
+    // change, and is kept as any closed text buffer is
+    void closingTheLastViewTakesInAnOutsideChange()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        {
+            QObject view{};
+            model->addView(&view);
+            type_(model, u"!"_s);
+            f.write(u"a.txt"_s, "from outside");
+        }
+
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("from outside"));
+        QCOMPARE(model->data(), QByteArray("from outside"));
+
+        runNextTick_();
+        QVERIFY(isKept_(f, model));
+    }
+
+    // Another program wrote just what the buffer holds. That's no conflict, so
+    // the save goes through and nothing is copied
+    void aSaveOverTheSameTextCopiesNothing()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        f.write(u"a.txt"_s, "one!");
+        QVERIFY(f.store.flush().isEmpty());
+
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("one!"));
+        QVERIFY(!model->isModified());
+        QVERIFY(QDir(f.rescueFolder.path()).isEmpty());
+    }
+
     // No buffer with unsaved text is dropped without a copy. The copy is the
     // store's own doing, so it's announced
     void aBufferDroppedWithUnsavedTextIsRescued()

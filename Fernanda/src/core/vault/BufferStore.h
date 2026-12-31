@@ -453,14 +453,13 @@ public:
     // While something outside Fernanda rewrites files at or under entry (a Git
     // switch, pull, or discard), the store leaves their buffers alone.
     //
-    // Autosave skips them, so typing stays in the buffer and can't land over
-    // the other program's write. Otherwise an autosave between that write and
-    // the watcher's reconcile would put the old text back, and the watcher
-    // would take it for its own. A buffer whose last view closes isn't written
-    // either: it stays in the store until the release (onLastViewClosed_).
-    // Writes asked for outright (a flush, a window closing) still happen, so
-    // text is never dropped, and a file gone meanwhile is never written back
-    // (writeModel_).
+    // Autosave skips them, so typing stays in the buffer. An autosave would
+    // find the other program's write and take it in, which could be before it
+    // was finished, and again after. A buffer whose last view closes isn't
+    // written either: it stays in the store until the release
+    // (onLastViewClosed_). Writes asked for outright (a flush, a window
+    // closing) still happen, so text is never dropped, and a file gone
+    // meanwhile is never written back (writeModel_).
     //
     // The watcher's reports wait for the release too (reconcileOne_). A file
     // removed and put back (a discard trashes it, Git restores it) would
@@ -806,7 +805,7 @@ private:
     // Watch a buffer's file again after a disk op released its watch
     // (unwatchAtOrUnder), and check it against disk. A change another program
     // made just before the op is never reported, or is reported at a path the
-    // file has left, and the next save would write over it
+    // file has left, and a buffer with nothing to save wouldn't find it
     void rewatch_(const AbstractFileModel* model)
     {
         auto path = model->key().path().toQString();
@@ -814,12 +813,14 @@ private:
         queueReconcile_(path);
     }
 
-    // What writeModel_ did. FileGone isn't a save failure: the file was deleted
-    // or moved outside Fernanda — or its folder was — and the watcher hasn't
-    // reported it. Callers that report failures leave it out
+    // What writeModel_ did. Settled: nothing in the buffer is unsaved. Its text
+    // was written, or another program had changed the file, and that was taken
+    // in instead. FileGone isn't a save failure: the file was deleted or moved
+    // outside Fernanda — or its folder was — and the watcher hasn't reported
+    // it. Callers that report failures leave it out
     enum class WriteResult_
     {
-        Written,
+        Settled,
         Failed,
         FileGone
     };
@@ -863,6 +864,29 @@ private:
         // identical, and data() is a real conversion for text (prime -> UTF-8)
         auto bytes = model->data();
 
+        // Look before writing. Another program may have changed the file since
+        // the store last read or wrote it, with the watcher's report still on
+        // its way, or never coming, as from some network drives. Its change is
+        // taken in as that report would take it, which copies this buffer's
+        // text first. A file that can't be read might hold such a change, so
+        // it isn't written over
+        auto disk = Io::tryRead(abs);
+
+        if (!disk) {
+            CRITICAL(
+                this,
+                "Save FAILED for {}: can't read what it would replace. Buffer "
+                "kept dirty!",
+                abs.prettyQString());
+            return WriteResult_::Failed;
+        }
+
+        if (qHash(*disk) != lastDiskHash_.value(key) && *disk != bytes) {
+            adoptOutsideChange_(model, *disk);
+            watcher_->addPath(q_abs);
+            return WriteResult_::Settled;
+        }
+
         // Drop the watch across our own write. On Windows QSaveFile's atomic
         // commit-rename can fail with a sharing violation if the watcher engine
         // holds a transient handle, and the rename drops the watch anyway.
@@ -895,7 +919,7 @@ private:
         DEBUG(this, "Save succeeded for {}!", abs.prettyQString());
 
         emit fileWritten(key);
-        return WriteResult_::Written;
+        return WriteResult_::Settled;
     }
 
     // A buffer's file is gone — deleted externally (reconcileChanges_) or
@@ -935,10 +959,9 @@ private:
     // A buffer with unsaved text that can't be written now stays in the map
     // with no view, outside keptClosed_, so nothing frees it until it's saved
     // (maybeCloseSavedViewless_):
-    //   - Its file is held (holdAtOrUnder): Git may have rewritten the file,
-    //     and writing would put the old text over Git's. The release takes
-    //     Git's version in as an undoable change, or autosave writes the
-    //     buffer if Git left the file alone
+    //   - Its file is held (holdAtOrUnder): Git may be rewriting it. The
+    //     release takes Git's version in as an undoable change, or autosave
+    //     writes the buffer if Git left the file alone
     //   - The write failed: writeModel_ logged it, the text is copied (rescue),
     //     and the exit sweeps retry it
     //   - Its file is gone: the reconcile pass writeModel_ queued discards it,
@@ -973,7 +996,7 @@ private:
                 rescueAndAnnounce_({ model }, Rescue::Reason::NotSaved);
             }
 
-            if (result != WriteResult_::Written) {
+            if (result != WriteResult_::Settled) {
                 return;
             }
         }
@@ -1232,11 +1255,10 @@ private:
         return entry.path();
     }
 
-    // Write one buffer if it's modified. A buffer already matching disk is
-    // Written, having written nothing
+    // Write one buffer if it's modified. One that isn't is Settled already
     WriteResult_ flushOne_(AbstractFileModel* model)
     {
-        return model->isModified() ? writeModel_(model) : WriteResult_::Written;
+        return model->isModified() ? writeModel_(model) : WriteResult_::Settled;
     }
 
     // Every edit re-arms the debounce so the write lands after typing pauses.
@@ -1346,6 +1368,16 @@ private:
             return;
         }
 
+        adoptOutsideChange_(model, *disk);
+    }
+
+    // Take in a file another program changed, over whatever the buffer holds.
+    // Found by the watcher's pass (reconcileOne_), or by a save, which looks
+    // before it writes (writeModel_)
+    void adoptOutsideChange_(AbstractFileModel* model, const QByteArray& disk)
+    {
+        auto path = model->key().path();
+
         // Typing not yet saved is copied before the change replaces it, so it
         // outlives the undo history that also keeps it
         if (model->isModified()) {
@@ -1358,7 +1390,7 @@ private:
         // at the next edit. Rare, and accepted — logged so it's findable
         // when someone asks where their quotes went
         if (FileTypes::typeOf(path) == FileTypes::Type::Text &&
-            !TextFileModel::isValidUtf8(*disk)) {
+            !TextFileModel::isValidUtf8(disk)) {
             WARN(
                 this,
                 "External change isn't valid UTF-8 — adopting lossily: {}",
@@ -1374,8 +1406,8 @@ private:
         // case ever needs to BLOCK an external rewrite — a merge in progress, a
         // protected file — the gate goes here, on model->isModified().)
         DEBUG(this, "External change — reload: {}", path.prettyQString());
-        model->reloadContent(*disk);
-        lastDiskHash_.insert(key, disk_hash);
+        model->reloadContent(disk);
+        lastDiskHash_.insert(model->key(), qHash(disk));
         model->notifyReloaded();
     }
 };

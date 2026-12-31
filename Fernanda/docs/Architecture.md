@@ -348,6 +348,10 @@ A buffer's file is always on disk. If it is missing at save time, it was deleted
 
 The same rule holds one level up: nothing recreates a missing vault folder. File IO takes an explicit create-folders argument at every call, and only configuration and history writes, Go to File's create, and rescue copies pass yes.
 
+### A save looks first
+
+Before it writes, a save reads the file. If the file isn't what the store last read or wrote, another program has changed it, and the watcher hasn't said so, or never will, as on some network drives. The save takes that change in as the watcher's pass would, rather than writing over it. A file that can't be read isn't written over either: the save fails and is retried.
+
 ### Save failure
 
 Automatic saves log a failure and retry. A window close is the one moment a failure is both visible and still refusable: the window lists the files and asks whether to stay open, which is the default, or close with rescue copies of their unsaved text.
@@ -367,7 +371,7 @@ Unsaved text that can't reach its own file is copied to `Documents/Fernanda/.res
 Zip files of a whole vault: snapshots on a schedule, pruned, and backups on request, kept. `VaultArchives` is stateless free functions that do the work. `VaultArchiver`, one per `Vault` and owned by it, decides when.
 
 - **On a thread of their own.** A job takes only paths, so zipping a large vault doesn't hold up typing. Every stage can stop partway, so closing a window or quitting stops one promptly, and a stopped write leaves nothing.
-- **Not while Git rewrites files.** A job never starts while a `BufferStore` hold touches the vault, and one running stops when such a hold begins. So an archive never holds a switch or pull half done, and the save before a job never writes over Git's.
+- **Not while Git rewrites files.** A job never starts while a `BufferStore` hold touches the vault, and one running stops when such a hold begins. So an archive never holds a switch or pull half done.
 - **Unchanged is checked against the last archive itself, by content:** the same files, sizes, and CRC-32s. Times aren't compared, since a zip doesn't keep them exactly. The check is also what keeps a relaunch or an idle vault from adding a snapshot.
 - **Flat folders, named for the vault.** A snapshot's name carries a tag made from the vault's path, so two vaults with one name prune only their own. A moved vault gets a new tag, and its older snapshots stay.
 - **On Windows, a file being read can't be replaced.** Qt opens it without allowing that, so a save that lands while a job reads that file fails and is retried. Each file is open only while it's read.
@@ -554,7 +558,7 @@ flowchart LR
 
 A switch, a pull, and a discard can rewrite open files. While such a step runs, `BufferStore` holds the repository's files (`holdAtOrUnder`):
 
-- **Autosave doesn't write them.** An autosave landing between Git's write and the watcher's reconcile would write the old text back over Git's, and the watcher would take that write for Fernanda's own. A pulled change would be silently reverted.
+- **Autosave doesn't write them.** An autosave would find Git's write and take it in, perhaps before Git had finished it, and again after, as two undo steps where one would do.
 - **What the watcher reports about them waits.** A discard trashes a file and Git then restores it. A watcher pass between the two would take the file for deleted and close its tabs.
 - **Writes asked for outright still happen,** a window closing or a flush, since text must never be dropped. But none brings back a file Git removed.
 

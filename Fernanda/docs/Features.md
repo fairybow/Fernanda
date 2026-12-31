@@ -127,6 +127,7 @@ While a vault is open, Fernanda saves a zipped copy of the whole vault every 15 
 Files are expected to be edited elsewhere too: in another editor, by Git, by a sync client.
 
 - A file changed outside Fernanda reloads in place. The reload is one undo step, so Ctrl+Z brings back what you had. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
+- Fernanda also looks at a file each time it's about to save it. So a change it hasn't heard of yet, or never would, as on some network drives, is taken in the same way and not saved over
 - A file deleted, moved, or renamed outside Fernanda has its tabs closed, in every window. Changes not yet saved are copied first (see [Rescue copies](#rescue-copies))
 - Files and folders created, renamed, or removed outside Fernanda appear in the file trees on their own. In a folder with a [custom order](#custom-order), new ones go last
 - If an open vault's folder is deleted or moved, Fernanda tells you and closes that vault's window when you return to it. It never recreates the folder. If it was the Common Vault's, there is no Common Vault until you set one

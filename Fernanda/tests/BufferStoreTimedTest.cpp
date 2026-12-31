@@ -326,11 +326,9 @@ private slots:
         QCOMPARE(model->data(), QByteArray("one\nunsaved"));
     }
 
-    // While writes are held, typing isn't saved over a file another program
-    // rewrites. The autosave is quicker than the store's wait before it
-    // handles file changes, so unheld it would write the old text back first.
-    // Released, the buffer holds the other program's text, one undo from the
-    // typing
+    // While writes are held, autosave leaves a file another program rewrites
+    // alone, and doesn't take the change in before the release. Released, the
+    // buffer holds the other program's text, one undo from the typing
     void heldWritesLeaveAnOutsideChangeInPlace()
     {
         Fixture_ f{};
@@ -347,6 +345,7 @@ private slots:
 
         QTest::qWait(SETTLE_MS_);
         QCOMPARE(f.read(u"a.txt"_s), QByteArray("two\n"));
+        QCOMPARE(model->data(), QByteArray("one\ntyped"));
 
         f.store.releaseAtOrUnder(folder);
         QCOMPARE(model->data(), QByteArray("two\n"));
