@@ -2351,6 +2351,33 @@ Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8
     </message>
 </context>
 <context>
+    <name>SettingsNotice</name>
+    <message>
+        <source>Fernanda&apos;s own settings file was damaged, so Fernanda has started a new one. It listed your vaults. Their folders and files aren&apos;t affected: open each one again in Manage Vaults.
+
+The damaged file was moved here:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda&apos;s own settings file couldn&apos;t be read. Another program may have it locked. It lists your vaults, so they won&apos;t be shown, and changes to that list and to Fernanda&apos;s own settings won&apos;t be kept. Your vaults&apos; folders and files aren&apos;t affected.
+
+Quit Fernanda, make sure no other program is using the file, then start Fernanda again:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some settings for the vault &quot;%1&quot; couldn&apos;t be read:%2
+
+A settings file can be damaged (by a merge conflict, say) or locked by another program. Fernanda leaves it as it is and uses the default settings in its place, and changes to those settings won&apos;t be kept. Fix or delete it, then restart Fernanda.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t Read Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>UserTextEntry</name>
     <message>
         <source>A name cannot contain any of:  %1</source>
