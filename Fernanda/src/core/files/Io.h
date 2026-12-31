@@ -19,6 +19,7 @@
 
 #include <QByteArray>
 #include <QFile>
+#include <QFileDevice>
 #include <QIODevice>
 #include <QSaveFile>
 #include <QString>
@@ -35,36 +36,11 @@ namespace Fernanda::Io {
 
 using namespace Qt::StringLiterals;
 
-inline QByteArray read(const Coco::Path& path)
-{
-    if (path.isEmpty()) {
-        DEBUG("Path empty!");
-        return {};
-    }
-
-    if (!path.exists()) {
-        DEBUG("Path {} not found!", path.prettyQString());
-        return {};
-    }
-
-    QFile file(path.toQString());
-
-    if (!file.open(QIODevice::ReadOnly)) {
-        WARN(
-            "Failed to open {} for reading (Error: {})!",
-            path,
-            file.errorString());
-        return {};
-    }
-
-    return file.readAll();
-}
-
-// Like read(), but distinguishes an empty file from a read FAILURE. The
-// reconcile path must never treat a transient failure — a file locked mid-write
-// by an external tool — as "the file is now empty" and clobber a buffer.
-// nullopt == couldn't read (skip/defer); an empty QByteArray == the file is
-// genuinely empty
+// The whole file, or nullopt when it couldn't be read: missing, locked by
+// another program, or failing partway. readAll returns whatever it got before a
+// failure, so a file whose read fails is refused, never taken for a shorter
+// one, which a save would then cut the real file down to. An empty QByteArray
+// is a file that really is empty
 inline std::optional<QByteArray> tryRead(const Coco::Path& path)
 {
     if (path.isEmpty()) {
@@ -87,7 +63,21 @@ inline std::optional<QByteArray> tryRead(const Coco::Path& path)
         return std::nullopt;
     }
 
-    return file.readAll();
+    auto data = file.readAll();
+
+    // A read that fails after some bytes sets no error, and only stops short
+    if (file.error() != QFileDevice::NoError || !file.atEnd()) {
+        WARN("Failed to read all of {} (Error: {})!", path, file.errorString());
+        return std::nullopt;
+    }
+
+    return data;
+}
+
+// Like tryRead, for a caller that takes a file it can't read as an empty one
+inline QByteArray read(const Coco::Path& path)
+{
+    return tryRead(path).value_or(QByteArray{});
 }
 
 COCO_BOOL(CreateDirs)

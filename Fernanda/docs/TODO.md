@@ -52,7 +52,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 - [x] Add writing history to README, MS Store, and webpage
 - [ ] Scrivener comparisons in README? (Probably later, when there's more to compare)
 - [x] At a fractional display scale (125%, 150%), some one-pixel lines came out thicker than others: the rules in the settings and Writing History dialogs, menu separators, splitter handles, and the marks between tabs. Each was one logical pixel thick, which Qt fills as one device row or two depending on where it lands. They're now drawn a whole number of device pixels thick (`Hairline::draw`; see "The style" in [Architecture.md](Architecture.md))
-- [ ] Condense code comments. The longest are class comments: about a dozen run to 250 words or more, `TextEditor`'s and `TypingHelpers`' the longest
+- [ ] Condense code comments. The longest are class comments: nine run to 250 words or more, `TextEditor`'s and `TypingHelpers`' the longest
 - [x] Trim [Architecture.md](Architecture.md), about 25,000 words. Now under 14,000: it keeps the rules that span files and the approaches rejected, and leaves the rest to the headers (see "Docs" in [CodeStyle.md](CodeStyle.md))
 - [ ] Places where logging would be useful but is missing
 - [x] The Writing History dialog, left open past midnight, kept showing the previous day under Today until the next edit updated it. It now checks the date once a minute, which also catches a computer that slept through midnight, where a timer set for midnight might not

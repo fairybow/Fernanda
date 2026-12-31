@@ -394,32 +394,10 @@ public:
     // status is read again either way. Every modified buffer in the repository
     // is saved first; if one can't be, nothing is discarded.
     //
-    // The entries only name files, and may be stale: the files may have changed
-    // since the question went up, from a terminal, say. So the status is read
-    // again, and each file is discarded as that status has it
-    // (discardAskedFiles_). Stale entries could ask git to restore a path it no
-    // longer has, and git would then restore none of the files, all of them
-    // already in the trash. A file no longer changed is skipped, as is a
-    // conflicted one (a merge's to settle) and a submodule, whose changes live
-    // in its own repository and can only be thrown away for good (Desktop runs
-    // submodule update --force).
-    //
-    // Each file goes to the system trash first, from where it is, so putting it
-    // back returns it to the vault: Git keeps no copy of uncommitted changes. A
-    // file that can't go is left as it was, and discarded names it; when none
-    // can, discardFailed says so. Then (discardPathsOf_):
-    // - A file in the last commit is restored in place (restore --source=HEAD
-    //   --staged --worktree)
-    // - Any other (untracked, newly added, or a rename's new path) leaves the
-    //   index (rm --cached)
-    // Each command runs at most once, given every file's path.
-    //
-    // The store is held from just before the first file goes to the trash until
-    // the discard ends (holdAtOrUnder, releaseDiscardHold_), or it would take a
-    // file git restores for deleted and close its views. The release takes the
-    // restored text in as one undoable change, so Ctrl+Z in an open tab brings
-    // the changes back. A file not in the last commit stays gone, and its views
-    // close
+    // The entries only name the files. They may be stale, since the question
+    // was up for a while, and one path git no longer has would make it restore
+    // none of them, with all of them already in the trash. So the status is
+    // read again, and the rest is done from that (discardAskedFiles_)
     void discard(const QList<GitStatus::Entry>& entries)
     {
         if (!isFound() || isBusy()) {
@@ -1352,15 +1330,19 @@ private:
         }
     }
 
-    // The rest of a discard, once its status read has answered: each file
-    // asked for that the status still lists goes to the trash, and git's
-    // steps are queued after it (discard). They wait for this answer to be
-    // handled, since process_ stays set until then (complete_).
+    // The rest of a discard, once its status read has answered. Each file asked
+    // for that the status still lists goes to the trash, and git's steps are
+    // queued after it. Left out are a conflicted file, which is a merge's to
+    // settle, and a submodule, whose changes could only be thrown away for
+    // good.
     //
-    // Everything open in the repository is saved again first, so typing
-    // since the discard was asked for goes to the trash with the rest. A
-    // save that fails here doesn't stop it: the buffer keeps its text, and
-    // the hold's release takes in what git restores as an undoable change
+    // Everything open in the repository is saved again first, so typing since
+    // the discard was asked for goes to the trash too. If that save fails, the
+    // buffer keeps its text, and what git restores comes in as an undoable
+    // change.
+    //
+    // The store is held until the discard ends, or it would take a file git is
+    // about to restore for deleted, and close its views
     void discardAskedFiles_()
     {
         auto root_key = PathKey::of(root_);

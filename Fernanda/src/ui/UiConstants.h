@@ -216,6 +216,11 @@ inline constexpr int MAX_DRAG_PIXMAP_WIDTH = 220;
 // (ui/widgets/Accent.h). One role, two widgets
 inline constexpr auto DROP_OVERLAY_ROLE = QPalette::Highlight;
 
+// What dropping a tab on the center of a page does, away from the tab bar and
+// the edges that split. On, the tab joins that page's pane. Off, it pops out
+// into a new window
+inline constexpr bool TAB_DROP_CENTER_ADDS_TAB = false;
+
 // A divider that can be dragged (Splitter), while it's lit: under the pointer,
 // or being dragged. WIDTH is how thick it's drawn, over the widgets beside it,
 // and must be odd, to stay centered, and no more than the five pixels Qt gives

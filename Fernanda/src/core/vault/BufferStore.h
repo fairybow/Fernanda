@@ -1154,9 +1154,6 @@ private:
             return fullRescuePathOf_(key);
         }
 
-        auto relative = key.relativeTo(innermost);
-        auto vault_name = innermost.path().nameQString();
-
         return Coco::Path(vaultName(innermost.path())) /
                key.relativeTo(innermost);
     }

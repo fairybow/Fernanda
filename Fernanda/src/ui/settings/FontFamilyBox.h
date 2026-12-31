@@ -38,29 +38,18 @@ namespace Fernanda::Ui {
 //   bundled    the other fonts Fernanda ships (BundledFonts)
 //   system     every other family the font database knows
 //
-// Bundled families are registered with the application's font database, so
-// they're in its family list too; they're dropped from the system group so none
-// appears twice. So is any other family the bundled files registered
-// (BundledFonts::registeredFamilies), such as "OpenDyslexic Italic": they
-// aren't installed on the system, and Bold and Italic already cover the style
-// changes a vault makes. On Linux, a family the database has from more than one
-// foundry is listed once per foundry, as "Family [Foundry]", so names are
-// compared without that suffix (familyOf_). Private families (macOS's
-// dot-prefixed system fonts, which aren't meant to be picked) are dropped as
-// well.
+// Each family is listed once. The database lists the bundled families too, so
+// they're dropped from the system group, as are the bundled files' style
+// variants, such as "OpenDyslexic Italic", which Bold and Italic cover, and
+// private families, which aren't meant to be picked.
 //
-// Families aren't filtered by name: dropping those that end in Bold, Light,
-// Black, and the like would also drop real families ("Arial Black"). And a
-// family that isn't installed here is shown rather than hidden. A vault can
-// arrive from another machine naming a font this one lacks: Qt falls back to
-// another font to draw it, but the setting still names the original, and a box
-// showing the default instead would misstate it. The missing entry is labeled
-// as such and stays in the list, so the user can switch away and back.
+// None is dropped by the look of its name: leaving out those ending in Black
+// would lose Arial Black. A missing current family is listed, labeled as such,
+// since a vault can come from a machine that has it, and showing the default
+// would misstate the setting.
 //
-// Each item's data is the family name, and the label may differ (the missing
-// entry's does). The owner reads family() — never currentText() — on
-// currentIndexChanged. Items are drawn in the UI font; a preview of each
-// family in its own face is a possible later addition
+// The owner reads family() on currentIndexChanged, never currentText(), which
+// is the label
 class FontFamilyBox : public QComboBox
 {
     Q_OBJECT
@@ -78,7 +67,8 @@ public:
     [[nodiscard]] QString family() const { return currentData().toString(); }
 
 private:
-    // A database family name without a "[Foundry]" suffix
+    // A database family name without its "[Foundry]" suffix. Linux lists a
+    // family once for each foundry it has it from
     [[nodiscard]] static QString familyOf_(const QString& family)
     {
         auto foundry = family.lastIndexOf(u" ["_s);

@@ -13,6 +13,8 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <optional>
+
 #include <QByteArray>
 #include <QDir>
 #include <QObject>
@@ -27,9 +29,10 @@
 
 using namespace Qt::StringLiterals;
 
-// Renaming files and folders on disk (core/files/Io.h): a plain rename, a
-// refusal when the name is taken, and a change of letter case alone, which goes
-// through a temporary name. Each test works in its own temporary folder.
+// Reading files, where a failed read isn't an empty file, and renaming files
+// and folders on disk (core/files/Io.h): a plain rename, a refusal when the
+// name is taken, and a change of letter case alone, which goes through a
+// temporary name. Each test works in its own temporary folder.
 //
 // Qt Test runs every private slot as a test
 class IoTest : public QObject
@@ -72,6 +75,34 @@ private:
     };
 
 private slots:
+    // /proc/self/mem opens, but nothing is mapped at its start, so reading it
+    // fails, as a file on a failing drive can
+    void aFailedReadIsNotAnEmptyFile()
+    {
+#ifdef Q_OS_LINUX
+
+        Coco::Path failing("/proc/self/mem");
+        QVERIFY(failing.exists());
+        QVERIFY(!Fernanda::Io::tryRead(failing).has_value());
+
+#else
+
+        QSKIP("No file here is sure to open and then fail to read");
+
+#endif
+    }
+
+    void anEmptyFileReadsAsEmptyAndAMissingOneAsNothing()
+    {
+        Fixture_ f{};
+        f.write(u"empty.txt"_s, {});
+
+        QCOMPARE(
+            Fernanda::Io::tryRead(f.absolute(u"empty.txt"_s)),
+            std::optional<QByteArray>(QByteArray{}));
+        QVERIFY(!Fernanda::Io::tryRead(f.absolute(u"none.txt"_s)).has_value());
+    }
+
     void renameMovesAFileAndAFolder()
     {
         Fixture_ f{};

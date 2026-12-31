@@ -111,13 +111,7 @@ public:
     // Set by VaultWindow on its own tree and every pop-out tree it makes; the
     // tree compares it by pointer identity and never dereferences it, so no
     // type coupling to VaultWindow
-    [[nodiscard]] QObject* familyId() const noexcept { return familyId_; }
     void setFamilyId(QObject* id) noexcept { familyId_ = id; }
-
-    // Whether the center zone adds the page as a tab to the hovered leaf (true)
-    // or is treated as invalid and pops out (false, default). A toggle for
-    // feeling out which behaviour is right
-    void setCenterAddsTab(bool enabled) noexcept { centerAddsTab_ = enabled; }
 
     // Which dropped files this tree will open. The window sets it — only IT
     // knows which vaults it hosts — and the tree asks once per drag, so a file
@@ -497,7 +491,7 @@ private:
         EdgeTop,
         EdgeBottom,
         Center,
-        Invalid // center in pop-out mode — not a valid in-tree drop
+        Invalid // not a valid in-tree drop (resolve_)
     };
 
     struct DragState_
@@ -517,7 +511,6 @@ private:
     QObject* familyId_ = nullptr;
     DropMark* overlay_ = new DropMark(DROP_OVERLAY_ROLE, this);
     DragState_ drag_;
-    bool centerAddsTab_ = false;
 
     // The file an entry drag is carrying, resolved once on drag-enter: our
     // MIME, exactly one entry, a regular file (a folder drag is a move the file
@@ -1182,8 +1175,9 @@ private:
         }
     }
 
-    // The zone under an event's position. Invalid means "not a valid in-tree
-    // drop" (center in pop-out mode) — the caller ignores it so it pops out
+    // The zone under an event's position. Invalid isn't a drop in this tree, so
+    // the caller ignores it and the tab pops out: outside every leaf, or the
+    // center of one, unless TAB_DROP_CENTER_ADDS_TAB
     Zone_ resolve_(QDropEvent* event) const
     {
         auto* leaf = leafAt_(event->position().toPoint());
@@ -1193,7 +1187,7 @@ private:
 
         auto zone =
             zoneFor_(leaf, leaf->mapFrom(this, event->position().toPoint()));
-        if (zone == Zone_::Center && !centerAddsTab_) {
+        if (zone == Zone_::Center && !TAB_DROP_CENTER_ADDS_TAB) {
             return Zone_::Invalid;
         }
 
@@ -1268,7 +1262,7 @@ private:
         }
 
         auto zone = zoneFor_(leaf, leaf->mapFrom(this, treePos));
-        if (zone == Zone_::Center && !centerAddsTab_) {
+        if (zone == Zone_::Center && !TAB_DROP_CENTER_ADDS_TAB) {
             overlay_->hide();
             return;
         }

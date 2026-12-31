@@ -22,30 +22,17 @@
 namespace Fernanda::Ui {
 
 // A page's tab mark: the small glyph its tab draws before the title. Like the
-// pin (PagePin), it lives on the page widget, the identity that already rides
-// through every move (tabData, the drag payload, what a replace or restore
-// hands back), so it survives a reorder, a move to another leaf or a pop-out,
-// and a restore, with no extra parameter. A dynamic property, not a typed
-// member, since AbstractFileView and NewTabPage share only QWidget; the key
-// lives here. TabPaneLeaf reads it as it reads windowTitle and isPagePinned,
-// knowing nothing of page types.
+// pin (PagePin), it's a property of the page widget, so it goes wherever the
+// page does: a reorder, a move to another leaf or window, a restore.
 //
-// The page carries which glyph (an SVG resource path), never a rendered icon:
-// the leaf renders it in its own colors, again when they change
-// (TabPaneLeaf::changeEvent), so it follows light and dark.
+// It names an SVG resource, not a rendered icon. The leaf renders it in its own
+// colors, and again when they change (TabPaneLeaf::changeEvent).
 //
-// What a mark means is the window's business. VaultWindow marks a view whose
-// file is another vault's (a Common Vault file in a project window), and never
-// in the Common Vault's own window. It sets the mark at construction, and again
-// when a file moved or renamed from another vault lands in the window's other
-// vault, or the Common Vault changes. The leaf applies it wherever a tab gains
-// a page; a change under a tab is drawn when the window asks
-// (TabPaneTree::refreshPageIcon), as there's no change signal to bind. A tab
-// can't be dragged into another window's family (familyId), so that never
-// changes a mark.
-//
-// The shared TabPage base PagePin notes, carrying pin, title, and mark as
-// typed members, would cover this too
+// What a mark means is up to whoever sets it: VaultWindow marks a view of a
+// file from the other of its two vaults (applyGuestMark_), and GitDiffPage
+// marks itself. The leaf reads it when a tab gains a page. A property has no
+// change signal, so a mark changed later is drawn when the window asks
+// (TabPaneTree::refreshPageIcon)
 
 inline constexpr auto PAGE_ICON_PATH_PROPERTY = "fernanda_pageIconPath";
 
@@ -56,9 +43,7 @@ inline constexpr auto PAGE_ICON_PATH_PROPERTY = "fernanda_pageIconPath";
                 : QString{};
 }
 
-// Set by VaultWindow; read by the leaf when a tab gains a page (addPage,
-// replacePage) or when asked (refreshPageIcon). An empty path clears the tab's
-// mark
+// An empty path clears the mark
 inline void setPageIconPath(QWidget* page, const QString& svgPath)
 {
     if (page) {
