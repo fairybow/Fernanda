@@ -405,43 +405,9 @@ private:
 
         auto* tree = tabPaneTree();
 
-        // The tree is owned by BaseWindow. It opens as a single empty leaf —
-        // underlay showing, no tabs — until workspace restore or the user adds
-        // one. A "+" on any leaf routes back here as newTabRequested
-        connect(
-            tree,
-            &TabPaneTree::newTabRequested,
-            this,
-            &VaultWindow::onNewTabRequested_);
-
-        tree->setFamilyId(this);
-
-        connect(
-            tree,
-            &TabPaneTree::popOutRequested,
-            this,
-            &VaultWindow::onPopOutRequested_);
-
-        connect(
-            tree,
-            &TabPaneTree::fileDropped,
-            this,
-            &VaultWindow::onFileDropped_);
-
-        connect(
-            tree,
-            &TabPaneTree::activePageChanged,
-            this,
-            &VaultWindow::recordRecentFile_);
-
-        // Which dropped files this tree will accept: the ones one of this
-        // window's vaults owns. Same resolution onFileDropped_ uses, asked
-        // during the drag instead of after the release, so a foreign vault's
-        // file refuses visibly. The lambda outlives nothing — a pop-out is
-        // closed by this window before it dies
-        tree->setEntryOpenFilter([this](const Coco::Path& absolute) {
-            return vaultOf_(PathKey::of(absolute)) != nullptr;
-        });
+        // The tree is BaseWindow's. It opens as a single empty leaf — underlay
+        // showing, no tabs — until workspace restore or the user adds one
+        wireWindow_(this);
 
         // Sidebar left, editor tree centre. WorkspaceFile persists the split
         // sizes; the values here are the first-run defaults
@@ -504,34 +470,19 @@ private:
                 rebaseTabHistories_(oldEntry, newEntry);
             });
 
-        // The status bar's settings (BaseWindow::applyConfig): now, and on
-        // every change. Pop-outs get the same in makeWiredPopout_, as they do
-        // the update notice's click. The menu bar is this window's alone
-        applyConfig(vault_->config());
+        // What the vault's settings change in this window alone. Its panes and
+        // status bar follow them as a pop-out's do (wireWindow_)
         applyFocusTimerConfig_();
 #if !defined(Q_OS_MACOS)
         applyMenuBarConfig_();
 #endif
         connect(vault_, &Vault::configChanged, this, [this] {
-            applyConfig(vault_->config());
             applyFocusTimerConfig_();
             applyGitConfig_();
 #if !defined(Q_OS_MACOS)
             applyMenuBarConfig_();
 #endif
         });
-
-        connect(
-            updateNotice(),
-            &QAbstractButton::clicked,
-            this,
-            &VaultWindow::onUpdateNoticeClicked_);
-
-        connect(
-            wordCounter(),
-            &WordCounter::clicked,
-            this,
-            &VaultWindow::showWritingHistory_);
 
         setupGit_();
     }
@@ -850,8 +801,6 @@ private:
             tr("Git"),
             QKeySequence(u"Ctrl+Shift+G"_s))
             ->setEnabled(false);
-
-        connectTabNavigation_(this);
     }
 
     // The menu bar shows the registry's actions — it doesn't own them. Every
@@ -2013,16 +1962,16 @@ private:
         }
     }
 
-    // The one place a pop-out is wired: tracked for teardown, family-stamped,
-    // its tree's new-tab / pop-out requests routed back here, and auto-closed
-    // when it empties. Also handed to WorkspaceFile to persist. Left hidden —
-    // callers show it (drag path) or let WorkspaceFile decide (restore)
-    PopoutWindow* makeWiredPopout_()
+    // What this window and each of its pop-outs have in common: what their
+    // panes and status bars ask for comes back here, and their panes, status
+    // bar, and colors follow the vault's settings. Called before the window
+    // has any pages.
+    //
+    // The window is the context of what acts on it, so those connections go
+    // with it. The vault outlives them all, and this window its pop-outs
+    void wireWindow_(BaseWindow* window)
     {
-        auto* popout = new PopoutWindow(appActions_, updater_, themes_);
-        addPopout_(popout);
-
-        auto* tree = popout->tabPaneTree();
+        auto* tree = window->tabPaneTree();
         tree->setFamilyId(this);
 
         connect(
@@ -2052,40 +2001,48 @@ private:
         // Which dropped files this tree will accept: the ones one of this
         // window's vaults owns. Same resolution onFileDropped_ uses, asked
         // during the drag instead of after the release, so a foreign vault's
-        // file refuses visibly. The lambda outlives nothing — a pop-out is
-        // closed by this window before it dies
+        // file refuses visibly
         tree->setEntryOpenFilter([this](const Coco::Path& absolute) {
             return vaultOf_(PathKey::of(absolute)) != nullptr;
         });
+
+        connectTabNavigation_(window);
+
+        window->applyConfig(vault_->config());
+        connect(vault_, &Vault::configChanged, window, [this, window] {
+            window->applyConfig(vault_->config());
+        });
+
+        connect(
+            window->updateNotice(),
+            &QAbstractButton::clicked,
+            this,
+            &VaultWindow::onUpdateNoticeClicked_);
+
+        connect(
+            window->wordCounter(),
+            &WordCounter::clicked,
+            this,
+            &VaultWindow::showWritingHistory_);
+    }
+
+    // The one place a pop-out is made: tracked for teardown, wired as this
+    // window is, and closed when it empties. Also handed to WorkspaceFile to
+    // persist. Left hidden — callers show it (drag path) or let WorkspaceFile
+    // decide (restore)
+    PopoutWindow* makeWiredPopout_()
+    {
+        auto* popout = new PopoutWindow(appActions_, updater_, themes_);
+        addPopout_(popout);
+        wireWindow_(popout);
+
+        auto* tree = popout->tabPaneTree();
 
         // Its last tab closing leaves the pop-out with nothing to show, so
         // close it. close() runs the ordinary WA_DeleteOnClose path — same as
         // the user closing it by hand, and destroyed prunes popouts_ — so the
         // pop-out still needs no close logic of its own
         connect(tree, &TabPaneTree::emptied, popout, &QWidget::close);
-
-        connectTabNavigation_(popout);
-
-        // The status bar's settings come from this window's vault, as its
-        // views' do (makeView_). The pop-out is the connection's context, so
-        // the link dies with it; the vault outlives every pop-out
-        auto* vault = vault_;
-        popout->applyConfig(vault->config());
-        connect(vault, &Vault::configChanged, popout, [popout, vault] {
-            popout->applyConfig(vault->config());
-        });
-
-        connect(
-            popout->updateNotice(),
-            &QAbstractButton::clicked,
-            this,
-            &VaultWindow::onUpdateNoticeClicked_);
-
-        connect(
-            popout->wordCounter(),
-            &WordCounter::clicked,
-            this,
-            &VaultWindow::showWritingHistory_);
 
         // Persist this pop-out too: its geometry and tab layout ride in
         // workspace.json alongside the main window. Guarded because a pop-out

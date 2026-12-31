@@ -417,6 +417,7 @@ set(APP_HEADERS
     src/views/PdfFileView.h
     src/views/PdfPageView.h
     src/views/PdfRecolor.h
+    src/views/ScrollState.h
     src/views/ViewConstants.h
     src/views/WebLinks.h
     src/views/ZoomControl.h

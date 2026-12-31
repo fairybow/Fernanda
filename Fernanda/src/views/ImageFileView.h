@@ -15,8 +15,6 @@
 
 #pragma once
 
-#include <optional>
-
 #include <QBuffer>
 #include <QByteArray>
 #include <QColor>
@@ -31,8 +29,6 @@
 #include <QMovie>
 #include <QPainter>
 #include <QPixmap>
-#include <QPoint>
-#include <QScrollBar>
 #include <QShowEvent>
 #include <QSizeF>
 #include <QTransform>
@@ -41,11 +37,10 @@
 #include <QtMinMax>
 
 #include <Coco/Debug.h>
-#include <Coco/Time.h>
 
-#include "core/WorkspaceKeys.h"
 #include "models/ImageFileModel.h"
 #include "views/AbstractFileView.h"
+#include "views/ScrollState.h"
 #include "views/ZoomControl.h"
 #include "views/ZoomState.h"
 
@@ -120,26 +115,18 @@ public:
     void writeViewState(QJsonObject& state) const override
     {
         zoom_.write(state);
-        state[WorkspaceKeys::VIEW_SCROLL_X] = scrollX_();
-        state[WorkspaceKeys::VIEW_SCROLL_Y] = scrollY_();
+        scroll_.write(state, graphicsView_);
     }
 
-    // Zoom applies now; the scroll is stashed for the first show (needs
-    // layout). Missing keys keep the opening defaults — Fit, top-left
-    // (ZoomState::read clamps the factor). Read even when the decode failed,
-    // so a failed tab keeps its saved state across a re-save
+    // Zoom applies now, the scroll on the first show (ScrollState). Missing
+    // keys keep the opening defaults — Fit, top-left (ZoomState::read clamps
+    // the factor). Read even when the decode failed, so a failed tab keeps its
+    // saved state across a re-save
     void readViewState(const QJsonObject& state) override
     {
         zoom_.read(state);
         applyZoom_(QGraphicsView::AnchorViewCenter);
-
-        // Both axes ride one optional, applied together (see showEvent)
-        if (state.contains(WorkspaceKeys::VIEW_SCROLL_Y) ||
-            state.contains(WorkspaceKeys::VIEW_SCROLL_X)) {
-            pendingScroll_ =
-                QPoint{ state.value(WorkspaceKeys::VIEW_SCROLL_X).toInt(0),
-                        state.value(WorkspaceKeys::VIEW_SCROLL_Y).toInt(0) };
-        }
+        scroll_.read(state);
     }
 
 protected:
@@ -175,29 +162,11 @@ protected:
         return AbstractFileView::eventFilter(watched, event);
     }
 
-    // Apply a stashed scroll once the viewport is laid out — one tick past the
-    // first show, as PdfFileView and TextFileView do. Consumed once, so a later
-    // show (tab re-select, un-minimize) never yanks the view back. Clamped per
-    // axis to the bar's max at that instant
     void showEvent(QShowEvent* event) override
     {
         AbstractFileView::showEvent(event);
         setMoviePlaying_(true);
-
-        if (pendingScroll_) {
-            Coco::Time::onNextTick(this, [this] {
-                if (!pendingScroll_) {
-                    return;
-                }
-
-                auto* h = graphicsView_->horizontalScrollBar();
-                auto* v = graphicsView_->verticalScrollBar();
-                h->setValue(qMin(pendingScroll_->x(), h->maximum()));
-                v->setValue(qMin(pendingScroll_->y(), v->maximum()));
-
-                pendingScroll_.reset();
-            });
-        }
+        scroll_.applyOnShow(graphicsView_);
     }
 
     // Stop spending decode time on frames nobody can see (see class note)
@@ -223,10 +192,7 @@ private:
     // Fit is the opening default; a step flips to Fixed
     ZoomState zoom_{};
 
-    // A restored scroll position (both axes) awaiting the first show (see
-    // readViewState / showEvent). Empty once applied — scrollX_ / scrollY_ then
-    // report the live scrollbars
-    std::optional<QPoint> pendingScroll_;
+    ScrollState scroll_{};
 
     void setup_()
     {
@@ -407,21 +373,6 @@ private:
     void applyScale_(qreal scale)
     {
         graphicsView_->setTransform(QTransform::fromScale(scale, scale));
-    }
-
-    // The live scrollbar value on each axis, for persistence — or the pending
-    // restored value until the first show applies it, so a save before this
-    // tab is ever viewed keeps the saved scroll instead of an un-laid-out 0
-    [[nodiscard]] int scrollX_() const
-    {
-        return pendingScroll_ ? pendingScroll_->x()
-                              : graphicsView_->horizontalScrollBar()->value();
-    }
-
-    [[nodiscard]] int scrollY_() const
-    {
-        return pendingScroll_ ? pendingScroll_->y()
-                              : graphicsView_->verticalScrollBar()->value();
     }
 
     [[nodiscard]] qreal displayedScale_() const

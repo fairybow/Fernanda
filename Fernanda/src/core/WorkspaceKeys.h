@@ -123,11 +123,11 @@ inline const QString STATE = u"state"_s;
 
 // --- 5. Per-view state (the file views, inside STATE) -----------------------
 
-// Scroll is a vertical + horizontal scrollbar pair, written by every view that
-// scrolls — TextFileView, PdfFileView, and ImageFileView all write both axes.
-// TextFileView's horizontal value is 0 while the editor wraps lines.
-// ImageFileView writes 0,0 in Fit, where its bars are off. Each view reads back
-// only the keys it knows. VIEW_CURSOR is text-only
+// Scroll is a vertical + horizontal scrollbar pair, written and read by
+// ScrollState for every view that scrolls — TextFileView, PdfFileView, and
+// ImageFileView, both axes each. TextFileView's horizontal value is 0 while the
+// editor wraps lines. ImageFileView writes 0,0 in Fit, where its bars are off.
+// Each view reads back only the keys it knows. VIEW_CURSOR is text-only
 inline const QString VIEW_CURSOR =
     u"cursor"_s; // TextFileView: caret document offset
 inline const QString VIEW_SCROLL_X = u"scrollX"_s; // horizontal scrollbar value

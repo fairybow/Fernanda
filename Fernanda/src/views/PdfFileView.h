@@ -15,22 +15,16 @@
 
 #pragma once
 
-#include <optional>
-
 #include <QEvent>
 #include <QJsonObject>
 #include <QPdfDocument>
 #include <QPoint>
-#include <QScrollBar>
 #include <QShowEvent>
 #include <QWheelEvent>
 #include <QWidget>
-#include <QtMinMax>
 
 #include <Coco/Debug.h>
-#include <Coco/Time.h>
 
-#include "core/WorkspaceKeys.h"
 #include "core/app/ThemeColors.h"
 #include "core/app/Themes.h"
 #include "core/vault/ThemeChoice.h"
@@ -38,6 +32,7 @@
 #include "models/PdfFileModel.h"
 #include "views/AbstractFileView.h"
 #include "views/PdfPageView.h"
+#include "views/ScrollState.h"
 #include "views/ZoomControl.h"
 #include "views/ZoomState.h"
 
@@ -59,9 +54,8 @@ namespace Fernanda {
 //
 // Whether pages follow the editor's theme is the vault's setting (applyConfig).
 //
-// Zoom and scroll persist in the tab's state. Zoom applies at once; the scroll
-// needs layout, so it applies one tick past the first show, as in
-// TextFileView. Restoring zoom first keeps the scroll values on the same place
+// Zoom and scroll persist in the tab's state (ZoomState, ScrollState).
+// Restoring zoom first keeps the scroll values on the same place
 class PdfFileView : public AbstractFileView
 {
     Q_OBJECT
@@ -125,26 +119,17 @@ public:
     void writeViewState(QJsonObject& state) const override
     {
         zoom_.write(state);
-        state[WorkspaceKeys::VIEW_SCROLL_X] = scrollX_();
-        state[WorkspaceKeys::VIEW_SCROLL_Y] = scrollY_();
+        scroll_.write(state, pageView_);
     }
 
-    // Zoom applies now (properties); the scroll is stashed and applied on first
-    // show (needs layout). Missing keys keep the opening defaults — Fit, top-
-    // left (ZoomState::read clamps the factor)
+    // Zoom applies now, the scroll on the first show (ScrollState). Missing
+    // keys keep the opening defaults — Fit, top-left (ZoomState::read clamps
+    // the factor)
     void readViewState(const QJsonObject& state) override
     {
         zoom_.read(state);
         applyZoom_(viewCenter_());
-
-        // Both axes ride one optional — either we have a saved position or we
-        // don't; applied together on the first show (see showEvent)
-        if (state.contains(WorkspaceKeys::VIEW_SCROLL_Y) ||
-            state.contains(WorkspaceKeys::VIEW_SCROLL_X)) {
-            pendingScroll_ =
-                QPoint{ state.value(WorkspaceKeys::VIEW_SCROLL_X).toInt(0),
-                        state.value(WorkspaceKeys::VIEW_SCROLL_Y).toInt(0) };
-        }
+        scroll_.read(state);
     }
 
 protected:
@@ -176,30 +161,10 @@ protected:
         return AbstractFileView::eventFilter(watched, event);
     }
 
-    // Apply a stashed scroll once the view is on screen and laid out — the
-    // scrollbars have no valid range before then. Deferred one tick past show
-    // for the same reason TextFileView defers its scroll; consumed once, so a
-    // later show (un-minimize, tab re-select) never yanks the reader back. Each
-    // axis is clamped to its scrollbar's max at that instant, so a document
-    // that laid out shorter than last session lands as close as it can
     void showEvent(QShowEvent* event) override
     {
         AbstractFileView::showEvent(event);
-
-        if (pendingScroll_) {
-            Coco::Time::onNextTick(this, [this] {
-                if (!pendingScroll_) {
-                    return;
-                }
-
-                auto* h = pageView_->horizontalScrollBar();
-                auto* v = pageView_->verticalScrollBar();
-                h->setValue(qMin(pendingScroll_->x(), h->maximum()));
-                v->setValue(qMin(pendingScroll_->y(), v->maximum()));
-
-                pendingScroll_.reset();
-            });
-        }
+        scroll_.applyOnShow(pageView_);
     }
 
 private:
@@ -211,10 +176,7 @@ private:
     // Fit is the opening default; a step flips to Fixed
     ZoomState zoom_{};
 
-    // A restored scroll position (both axes) awaiting the first show (see
-    // readViewState / showEvent). Empty once applied — scrollX_ / scrollY_ then
-    // report the live scrollbars
-    std::optional<QPoint> pendingScroll_;
+    ScrollState scroll_{};
 
     void setup_()
     {
@@ -306,23 +268,6 @@ private:
     [[nodiscard]] QPoint viewCenter_() const
     {
         return pageView_->viewport()->rect().center();
-    }
-
-    // The live scrollbar value on each axis, for persistence — or the pending
-    // restored value until the first show applies it, so a save before this tab
-    // is ever viewed keeps the saved scroll instead of overwriting it with an
-    // un-laid-out 0 (the same reason TextFileView's scroll helpers report their
-    // pending value too)
-    [[nodiscard]] int scrollX_() const
-    {
-        return pendingScroll_ ? pendingScroll_->x()
-                              : pageView_->horizontalScrollBar()->value();
-    }
-
-    [[nodiscard]] int scrollY_() const
-    {
-        return pendingScroll_ ? pendingScroll_->y()
-                              : pageView_->verticalScrollBar()->value();
     }
 
     // Only Error shows the placeholder; Loading/Ready/everything else shows the

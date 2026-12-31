@@ -15,8 +15,6 @@
 
 #pragma once
 
-#include <optional>
-
 #include <QAction>
 #include <QChar>
 #include <QClipboard>
@@ -31,7 +29,6 @@
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPoint>
-#include <QScrollBar>
 #include <QShowEvent>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -42,7 +39,6 @@
 
 #include <Coco/Debug.h>
 #include <Coco/Path.h>
-#include <Coco/Time.h>
 
 #include "core/WorkspaceKeys.h"
 #include "core/files/FileTypes.h"
@@ -53,6 +49,7 @@
 #include "models/text/TextFileModel.h"
 #include "ui/widgets/MenuText.h"
 #include "views/AbstractFileView.h"
+#include "views/ScrollState.h"
 #include "views/ViewConstants.h"
 #include "views/text/FindBar.h"
 #include "views/text/MarkdownLinks.h"
@@ -106,27 +103,17 @@ public:
 
     // Per-view state: the caret offset and the scroll position (both axes) into
     // the opaque blob. The view owns its schema; the window layer never names
-    // these keys. The scroll pair mirrors PdfFileView; the horizontal value is
-    // 0 while the editor wraps lines (its helpers are private, below)
+    // these keys. The horizontal scroll is 0 while the editor wraps lines
     void writeViewState(QJsonObject& state) const override
     {
         state[WorkspaceKeys::VIEW_CURSOR] = cursorPosition_();
-        state[WorkspaceKeys::VIEW_SCROLL_X] = scrollX_();
-        state[WorkspaceKeys::VIEW_SCROLL_Y] = scrollY_();
+        scroll_.write(state, editor_);
     }
 
     void readViewState(const QJsonObject& state) override
     {
         setCursorPosition_(state.value(WorkspaceKeys::VIEW_CURSOR).toInt(0));
-
-        // Both axes ride one optional — applied together on the first show (see
-        // showEvent), since the scrollbar ranges are only valid post-layout
-        if (state.contains(WorkspaceKeys::VIEW_SCROLL_Y) ||
-            state.contains(WorkspaceKeys::VIEW_SCROLL_X)) {
-            pendingScroll_ =
-                QPoint{ state.value(WorkspaceKeys::VIEW_SCROLL_X).toInt(0),
-                        state.value(WorkspaceKeys::VIEW_SCROLL_Y).toInt(0) };
-        }
+        scroll_.read(state);
     }
 
     // The fonts from the hosting vault's config (see
@@ -314,30 +301,10 @@ protected:
         return AbstractFileView::eventFilter(watched, event);
     }
 
-    // Apply a stashed scroll once the editor is actually on screen and its
-    // document has laid out. Deferred one tick past show so the scrollbar
-    // ranges are valid; consumed once, so a later show (un-minimize, tab
-    // re-select) never yanks the user's viewport back. A restored-but-unviewed
-    // tab defers its own scroll to the moment it's first selected, which is
-    // exactly right. Each axis is clamped to its own scrollbar's max at that
-    // instant
     void showEvent(QShowEvent* event) override
     {
         AbstractFileView::showEvent(event);
-
-        if (pendingScroll_) {
-            Coco::Time::onNextTick(this, [this] {
-                if (!pendingScroll_) {
-                    return;
-                }
-
-                auto* h = editor_->horizontalScrollBar();
-                auto* v = editor_->verticalScrollBar();
-                h->setValue(qMin(pendingScroll_->x(), h->maximum()));
-                v->setValue(qMin(pendingScroll_->y(), v->maximum()));
-                pendingScroll_.reset();
-            });
-        }
+        scroll_.applyOnShow(editor_);
     }
 
 private:
@@ -369,31 +336,12 @@ private:
     // behind another
     QList<TextSearch::Match> matches_{};
 
-    // A restored scroll position (both axes) awaiting the first show (see
-    // readViewState / showEvent). Empty once applied — scrollX_ / scrollY_ then
-    // report the live scrollbars
-    std::optional<QPoint> pendingScroll_;
+    ScrollState scroll_{};
 
     // The caret's document offset
     [[nodiscard]] int cursorPosition_() const
     {
         return editor_->textCursor().position();
-    }
-
-    // The live scrollbar value on each axis, or the pending restored value
-    // until the first show applies it — so a save before this tab is ever
-    // viewed keeps the saved scroll instead of overwriting it with an
-    // un-laid-out 0
-    [[nodiscard]] int scrollX_() const
-    {
-        return pendingScroll_ ? pendingScroll_->x()
-                              : editor_->horizontalScrollBar()->value();
-    }
-
-    [[nodiscard]] int scrollY_() const
-    {
-        return pendingScroll_ ? pendingScroll_->y()
-                              : editor_->verticalScrollBar()->value();
     }
 
     // Restore the caret to a saved document offset. A document op, so it takes
