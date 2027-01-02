@@ -2284,10 +2284,16 @@ Puedes mantener la ventana abierta y cerrarla de nuevo cuando se resuelva el pro
         <translation type="unfinished">&quot;%1&quot; no es UTF-8 válido. Probablemente se guardó con una codificación más antigua, como Windows-1252.</translation>
     </message>
     <message>
+        <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with �. Fernanda keeps a copy of the original file in Rescue Copies.
+
+To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fernanda reads only UTF-8. Opening this file saves it as UTF-8 right away, and every character Fernanda can&apos;t read (often curly quotes, dashes, and accented letters) is permanently replaced with �.
 
 To keep those characters, cancel, then re-save the file as UTF-8 in another program first.</source>
-        <translation type="unfinished">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por �.
+        <translation type="obsolete">Fernanda solo lee UTF-8. Al abrir este archivo, se guarda en UTF-8 de inmediato, y cada carácter que Fernanda no puede leer (a menudo comillas tipográficas, rayas y letras acentuadas) se sustituye para siempre por �.
 
 Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8 en otro programa primero.</translation>
     </message>
@@ -2326,12 +2332,28 @@ Para conservar esos caracteres, cancela y vuelve a guardar el archivo como UTF-8
         <translation type="unfinished">Estos archivos cambiaron fuera de Fernanda antes de que se guardaran tus últimos cambios. Ahora los archivos tienen los cambios externos, así que Fernanda guardó copias de tus versiones en Copias de rescate, y Deshacer las recupera:%1</translation>
     </message>
     <message>
+        <source>These files aren&apos;t in UTF-8, the only encoding Fernanda reads, so some of their characters can&apos;t be shown or saved. Fernanda kept copies of the files as they were in Rescue Copies:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda made copies of these files because your latest changes couldn&apos;t be saved to them or were about to be replaced. It couldn&apos;t write to Rescue Copies, so the copies are in its recovery folder. It will move them to Rescue Copies the next time it starts, if it can:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda couldn&apos;t save your latest changes to these files, or make copies of them. It still has them: leave Fernanda open, and open each file again to see them:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fernanda didn&apos;t open these files. They aren&apos;t in UTF-8, so opening one saves over characters it can&apos;t read, and Fernanda couldn&apos;t make copies of them first:%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fernanda couldn&apos;t save your latest changes to these files, or make copies of them, so those changes may be lost:%1</source>
-        <translation type="unfinished">Fernanda no pudo guardar tus últimos cambios en estos archivos ni hacer copias de ellos, así que esos cambios pueden haberse perdido:%1</translation>
+        <translation type="obsolete">Fernanda no pudo guardar tus últimos cambios en estos archivos ni hacer copias de ellos, así que esos cambios pueden haberse perdido:%1</translation>
     </message>
     <message>
         <source>These files changed outside Fernanda before your latest changes to them were saved, and Fernanda couldn&apos;t make copies of your versions. Undo in each file still brings them back, so copy them somewhere safe before closing it:%1</source>
-        <translation type="unfinished">Estos archivos cambiaron fuera de Fernanda antes de que se guardaran tus últimos cambios, y Fernanda no pudo hacer copias de tus versiones. Deshacer en cada archivo todavía las recupera, así que cópialas a un lugar seguro antes de cerrarlo:%1</translation>
+        <translation type="obsolete">Estos archivos cambiaron fuera de Fernanda antes de que se guardaran tus últimos cambios, y Fernanda no pudo hacer copias de tus versiones. Deshacer en cada archivo todavía las recupera, así que cópialas a un lugar seguro antes de cerrarlo:%1</translation>
     </message>
     <message>
         <source>The copies are kept until you delete them.</source>
