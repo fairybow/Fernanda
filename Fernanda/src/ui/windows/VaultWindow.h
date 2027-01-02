@@ -238,24 +238,28 @@ protected:
         // failed write we name the files and ask, and bail before touching the
         // pop-outs unless the user closes with copies.
         //
-        // The buffers are the only copy of what wasn't saved, so the window
-        // closes over them only once that text is copied to the rescue folder
-        // (BufferStore::rescue). Kept open, the buffers stay dirty and keep
-        // retrying. Closed, they stay in the store, still retrying, until
-        // quit. If the copies can't be written either, the window stays open
-        if (auto failed = bufferStore_->flush(shownKeys_());
-            !failed.isEmpty()) {
+        // Closed with copies, the text goes to the rescue folder
+        // (BufferStore::rescue), and the buffers stay in the store, still
+        // retrying, until quit. Kept open, they stay dirty and keep retrying.
+        //
+        // Then the last check: text that's in no file and no copy
+        // (BufferStore::stranded) would be gone at quit. That's this window's,
+        // and any no window shows, such as a closed tab's, since no other
+        // close would ask about it
+        const auto shown = shownKeys_();
+
+        if (auto failed = bufferStore_->flush(shown); !failed.isEmpty()) {
             if (!askToCloseWithCopies_(failed)) {
                 event->ignore();
                 return;
             }
 
-            if (auto rescue = bufferStore_->rescue(failed);
-                !rescue.failed.isEmpty()) {
-                showRescueFailure_(rescue.failed);
-                event->ignore();
-                return;
-            }
+            bufferStore_->rescue(failed);
+        }
+
+        if (!settleStranded_(shown)) {
+            event->ignore();
+            return;
         }
 
         // A settings change or writing history a moment old is written now,
@@ -272,9 +276,7 @@ protected:
 
         // Flush done: now close the pop-outs. They're siblings, so Qt won't
         // take them down with us — we do. Files open only in a pop-out were
-        // already flushed above. A buffer no window shows (a viewless one
-        // whose eviction flush failed) waits for the app-quit sweep
-        // (App::onAboutToQuit_)
+        // already flushed above
         closePopouts_();
 
         event->accept();
@@ -1863,7 +1865,7 @@ private:
         tree->replacePage(page, view, view->model()->title());
     }
 
-    // The one save-failure prompt. Autosave-class triggers (debounce,
+    // The save-failure prompt. Autosave-class triggers (debounce,
     // ceiling, focus loss) only log and retry; a window close is the one place
     // a failure is visible and can still refuse. Names the files
     // (vault-relative, as the tree shows them) and asks whether to keep the
@@ -1900,26 +1902,86 @@ private:
         return box.clickedButton() == close_with_copies;
     }
 
-    // The copies the user closed for couldn't be written, so the window stays
-    // open with the text still in it
-    void showRescueFailure_(const QList<PathKey>& failed)
+    enum class StrandedAnswer_
+    {
+        KeepOpen,
+        SaveElsewhere,
+        CloseWithoutSaving
+    };
+
+    // Ask about text that can't be written anywhere Fernanda knows, until
+    // there's none: a place for copies the user picks may take some of it, or
+    // none. True to close
+    [[nodiscard]] bool settleStranded_(const QList<PathKey>& shown)
+    {
+        while (true) {
+            auto stranded = bufferStore_->stranded(shown);
+
+            if (stranded.isEmpty()) {
+                return true;
+            }
+
+            switch (askAboutStranded_(stranded)) {
+            case StrandedAnswer_::KeepOpen:
+                return false;
+            case StrandedAnswer_::SaveElsewhere: {
+                auto dir = Coco::getDir(
+                    this,
+                    tr("Choose where to save copies"),
+                    Coco::Path::Home());
+
+                if (!dir.isEmpty()) {
+                    bufferStore_->rescueTo(dir, stranded);
+                }
+
+                break;
+            }
+            case StrandedAnswer_::CloseWithoutSaving:
+                bufferStore_->letGo(stranded);
+                return true;
+            }
+        }
+    }
+
+    // Names the files, and says how to see the text again, since a tab may be
+    // closed already. Keeping the window open is the default
+    [[nodiscard]] StrandedAnswer_
+    askAboutStranded_(const QList<PathKey>& stranded)
     {
         QMessageBox box(this);
-        box.setIcon(QMessageBox::Warning);
+        box.setIcon(QMessageBox::Critical);
         box.setWindowTitle(tr("Couldn't save"));
         box.setText(
-            tr("Fernanda couldn't make copies of these files either, so the "
-               "window will stay open and keep your changes:%1")
-                .arg(bulletedNames_(failed)));
+            tr("Fernanda couldn't save your latest changes to these files, or "
+               "make copies of them:%1\n\nThose changes are only in Fernanda "
+               "now. You can save copies of them somewhere else, such as "
+               "another drive. Or keep the window open, and open each file to "
+               "see them. If you close without saving, they'll be lost.")
+                .arg(bulletedNames_(stranded)));
         box.setTextInteractionFlags(Qt::TextSelectableByMouse);
 
         // Application-modal, as askToCloseWithCopies_ is
         box.setWindowModality(Qt::ApplicationModal);
 
-        auto* ok = box.addButton(QMessageBox::Ok);
-        box.setDefaultButton(ok);
-        box.setEscapeButton(ok);
+        auto* keep_open =
+            box.addButton(tr("Keep Window Open"), QMessageBox::RejectRole);
+        auto* elsewhere = box.addButton(
+            tr("Save Copies Elsewhere\u2026"),
+            QMessageBox::AcceptRole);
+        auto* without_saving = box.addButton(
+            tr("Close Without Saving"),
+            QMessageBox::DestructiveRole);
+        box.setDefaultButton(keep_open);
+        box.setEscapeButton(keep_open);
         box.exec();
+
+        if (box.clickedButton() == elsewhere) {
+            return StrandedAnswer_::SaveElsewhere;
+        }
+
+        return box.clickedButton() == without_saving
+                   ? StrandedAnswer_::CloseWithoutSaving
+                   : StrandedAnswer_::KeepOpen;
     }
 
     // Each file vault-relative, as the tree shows it, one to a line

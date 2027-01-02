@@ -298,7 +298,7 @@ private slots:
         type_(model, u"!"_s);
         QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!" });
 
-        QCOMPARE(f.store.rescueAll().copies.size(), 1);
+        QCOMPARE(f.store.rescue({ model->key() }).copies.size(), 1);
         QVERIFY(!f.recoveryRoot.exists());
         QTest::qWait(SETTLE_MS_);
         QVERIFY(!f.recoveryRoot.exists());

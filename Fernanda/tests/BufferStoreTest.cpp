@@ -87,6 +87,9 @@ private:
         Coco::Path recoveryRoot = Coco::Path(appData.path()) / "recovery";
         BufferStore store{ rescueRoot, recoveryRoot, nullptr };
 
+        // Every file open has opened, for a test that rescues them all
+        QList<PathKey> opened{};
+
         [[nodiscard]] Coco::Path absolute(const QString& relative) const
         {
             return root / Coco::Path(relative);
@@ -147,6 +150,10 @@ private:
                     "The store asked about a lossy open",
                     __FILE__,
                     __LINE__);
+            }
+
+            if (model) {
+                opened << key;
             }
 
             return model;
@@ -1266,8 +1273,8 @@ private slots:
         QVERIFY(rescueFolderIsEmpty_(f));
     }
 
-    // A window's close, its views closing, and the quit after it each ask for
-    // a copy of the same text, and only the first makes one
+    // A window's close and its views closing each ask for a copy of the same
+    // text, and only the first makes one
     void rescueCopiesTheSameTextOnce()
     {
         Fixture_ f{};
@@ -1278,7 +1285,7 @@ private slots:
 
         QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
         QVERIFY(f.store.rescue({ f.key(u"a.txt"_s) }).isEmpty());
-        QVERIFY(f.store.rescueAll().isEmpty());
+        QVERIFY(f.store.rescue(f.opened).isEmpty());
     }
 
     void rescueCopiesAgainAfterMoreTyping()
@@ -1312,7 +1319,7 @@ private slots:
         QCOMPARE(first.copies.size(), 1);
         QVERIFY(QFile::remove(first.copies[0].path.toQString()));
 
-        auto again = f.store.rescueAll();
+        auto again = f.store.rescue(f.opened);
 
         QCOMPARE(again.copies.size(), 1);
         QCOMPARE(readFile_(again.copies[0].path), QByteArray("one!"));
@@ -1384,7 +1391,7 @@ private slots:
         type_(one, u"!"_s);
         type_(two, u"!"_s);
 
-        auto rescue = f.store.rescueAll();
+        auto rescue = f.store.rescue(f.opened);
 
         QCOMPARE(rescue.copies.size(), 2);
 
@@ -1424,7 +1431,7 @@ private slots:
 
         delete tree;
 
-        auto rescue = f.store.rescueAll();
+        auto rescue = f.store.rescue(f.opened);
         QCOMPARE(rescue.copies.size(), 2);
 
         auto folder_name = QDir(f.folder.path()).dirName();
@@ -1465,7 +1472,7 @@ private slots:
         type_(a, u"!"_s);
         type_(b, u"!"_s);
 
-        auto rescue = f.store.rescueAll();
+        auto rescue = f.store.rescue(f.opened);
         QCOMPARE(rescue.copies.size(), 2);
 
         for (const auto& copy : rescue.copies) {
@@ -1477,7 +1484,7 @@ private slots:
         }
     }
 
-    void rescueAllCopiesEveryModifiedBuffer()
+    void rescueCopiesEveryModifiedBuffer()
     {
         Fixture_ f{};
         f.write(u"a.txt"_s, "a");
@@ -1489,16 +1496,16 @@ private slots:
         type_(a, u"!"_s);
         type_(b, u"!"_s);
 
-        auto rescue = f.store.rescueAll();
+        auto rescue = f.store.rescue(f.opened);
 
         QCOMPARE(rescue.copies.size(), 2);
         QVERIFY(rescue.failed.isEmpty());
     }
 
     // A file deleted outside, with typing not yet saved: the flush finds it
-    // gone before the watcher says so, which isn't a failed save, and the
-    // quit's rescue still copies it
-    void rescueAllCopiesAFileFoundGone()
+    // gone before the watcher says so, which isn't a failed save, and a rescue
+    // still copies it
+    void rescueCopiesAFileFoundGone()
     {
         Fixture_ f{};
         f.write(u"a.txt"_s, "one");
@@ -1509,7 +1516,7 @@ private slots:
         QVERIFY(QFile::remove(f.folder.filePath(u"a.txt"_s)));
         QVERIFY(f.store.flush().isEmpty());
 
-        auto rescue = f.store.rescueAll();
+        auto rescue = f.store.rescue(f.opened);
 
         QCOMPARE(rescue.copies.size(), 1);
         QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));
@@ -1674,9 +1681,9 @@ private slots:
         block_(f.rescueRoot);
 
         type_(model, u"!"_s);
-        QCOMPARE(f.store.rescueAll().recovered.size(), 1);
+        QCOMPARE(f.store.rescue(f.opened).recovered.size(), 1);
         type_(model, u"?"_s);
-        QCOMPARE(f.store.rescueAll().recovered.size(), 1);
+        QCOMPARE(f.store.rescue(f.opened).recovered.size(), 1);
         QVERIFY(f.store.flush().isEmpty());
 
         auto contents = contentsUnder_(f.recoveryRoot);
@@ -1810,6 +1817,231 @@ private slots:
         QCOMPARE(heard->at(0).failed.size(), 1);
         QCOMPARE(f.open(u"a.txt"_s), model);
         QCOMPARE(model->data(), QByteArray("one!"));
+    }
+
+    // --- Text on disk nowhere ------------------------------------------------
+
+    // Text that can be kept anywhere isn't stranded, whatever its own file does
+    void onlyTextOnDiskNowhereIsStranded()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto key = f.key(u"a.txt"_s);
+        auto* model = f.open(key);
+        QVERIFY(model);
+        QVERIFY(f.store.stranded({ key }).isEmpty());
+
+        type_(model, u"!"_s);
+        QVERIFY(QFile::remove(f.folder.filePath(u"a.txt"_s)));
+        block_(f.rescueRoot);
+        QVERIFY(f.store.stranded({ key }).isEmpty());
+        QCOMPARE(contentsUnder_(f.recoveryRoot), QList<QByteArray>{ "one!" });
+
+        QVERIFY(QDir(f.recoveryRoot.toQString()).removeRecursively());
+        block_(f.recoveryRoot);
+        QCOMPARE(f.store.stranded({ key }), QList<PathKey>{ key });
+        QCOMPARE(f.store.stranded(), QList<PathKey>{ key });
+    }
+
+    // A closing window asks about its own files and those no window shows. One
+    // another window shows is that window's to ask about
+    void aFileShownElsewhereIsNotThisWindowsToAskAbout()
+    {
+        Fixture_ f{};
+        f.write(u"mine.txt"_s, "mine");
+        f.write(u"theirs.txt"_s, "theirs");
+        f.write(u"closed.txt"_s, "closed");
+        auto* mine = f.open(u"mine.txt"_s);
+        auto* theirs = f.open(u"theirs.txt"_s);
+        auto* closed = f.open(u"closed.txt"_s);
+        QVERIFY(mine && theirs && closed);
+        QObject my_view{};
+        QObject their_view{};
+        mine->addView(&my_view);
+        theirs->addView(&their_view);
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+
+        for (auto* model : { mine, theirs, closed }) {
+            type_(model, u"!"_s);
+        }
+
+        auto stranded = f.store.stranded({ mine->key() });
+        QCOMPARE(stranded.size(), 2);
+        QVERIFY(stranded.contains(mine->key()));
+        QVERIFY(stranded.contains(closed->key()));
+        QCOMPARE(f.store.stranded().size(), 3);
+    }
+
+    // Copied to a place the user picks, the text is stranded no more
+    void aCopyElsewhereIsACopy()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+        QCOMPARE(f.store.stranded(f.opened).size(), 1);
+
+        QTemporaryDir elsewhere{};
+        Coco::Path dir(elsewhere.path());
+        auto rescue = f.store.rescueTo(dir, f.opened);
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QVERIFY(rescue.folder.nameQString().startsWith(u"Fernanda "_s));
+        QCOMPARE(contentsUnder_(dir), QList<QByteArray>{ "one!" });
+        QVERIFY(f.store.stranded(f.opened).isEmpty());
+    }
+
+    // The user is asked about the same text once. The buffer keeps it, and more
+    // typing is asked about again
+    void textLetGoIsNotAskedAboutAgain()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+
+        f.store.letGo(f.store.stranded(f.opened));
+        QVERIFY(f.store.stranded(f.opened).isEmpty());
+        QVERIFY(model->isModified());
+        QCOMPARE(model->data(), QByteArray("one!"));
+
+        type_(model, u"?"_s);
+        QCOMPARE(f.store.stranded(f.opened).size(), 1);
+    }
+
+    // --- From one session to the next ----------------------------------------
+
+    // Text unsaved as Fernanda closes is in recovery, and the next launch moves
+    // it to the rescue folder, under its vault's name, and leaves nothing
+    // behind
+    void unsavedTextIsRescuedAtTheNextLaunch()
+    {
+        Fixture_ f{};
+        f.write(u"Outer/Novel/ch1/a.txt"_s, "one");
+        auto* model = f.open(u"Outer/Novel/ch1/a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+
+        f.store.leaveForNextLaunch({});
+        QVERIFY(rescueFolderIsEmpty_(f));
+        QCOMPARE(contentsUnder_(f.recoveryRoot), QList<QByteArray>{ "one!" });
+
+        BufferStore next(f.rescueRoot, f.recoveryRoot, nullptr);
+        auto rescue = next.rescueLastSession(
+            { f.key(u"Outer"_s), f.key(u"Outer/Novel"_s) });
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QVERIFY(rescue.recovered.isEmpty());
+        QVERIFY(rescue.copies[0].key == model->key());
+        QCOMPARE(
+            rescue.copies[0].path.prettyQString(),
+            (rescue.folder / u"Novel/ch1/a.txt"_s).prettyQString());
+        QCOMPARE(readFile_(rescue.copies[0].path), QByteArray("one!"));
+        QVERIFY(!f.recoveryRoot.exists());
+
+        // Told once
+        QVERIFY(next.rescueLastSession({}).isEmpty());
+    }
+
+    // A file in no vault Fernanda knows goes at its full path
+    void aFileInNoKnownVaultIsRescuedAtItsFullPath()
+    {
+        Fixture_ f{};
+        f.write(u"Novel/a.txt"_s, "one");
+        auto* model = f.open(u"Novel/a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        f.store.leaveForNextLaunch({});
+
+        BufferStore next(f.rescueRoot, f.recoveryRoot, nullptr);
+        auto rescue = next.rescueLastSession({});
+
+        QCOMPARE(rescue.copies.size(), 1);
+        QVERIFY(rescue.copies[0].path.prettyQString().endsWith(
+            QDir(f.folder.path()).dirName() + u"/Novel/a.txt"_s));
+    }
+
+    // A copy that was made too late to be shown waits for the next launch too,
+    // once, though its buffer still has the text
+    void copiesNeverToldOfWaitForTheNextLaunch()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        f.write(u"b.txt"_s, "two");
+        auto* a = f.open(u"a.txt"_s);
+        auto* b = f.open(u"b.txt"_s);
+        QVERIFY(a && b);
+        type_(a, u"!"_s);
+        type_(b, u"!"_s);
+        auto heard = heardFrom_(f.store);
+
+        // b's typing gives way to an outside change, and a's is never saved
+        f.write(u"b.txt"_s, "from outside");
+        QVERIFY(f.store.flush({ b->key() }).isEmpty());
+        QCOMPARE(heard->size(), 1);
+        auto untold = *heard;
+        untold << f.store.rescue({ a->key() });
+
+        f.store.leaveForNextLaunch(untold);
+
+        QVERIFY(rescueFolderIsEmpty_(f));
+        auto contents = contentsUnder_(f.recoveryRoot);
+        QCOMPARE(contents.size(), 2);
+        QVERIFY(contents.contains("one!"));
+        QVERIFY(contents.contains("two!"));
+    }
+
+    // Saved after all (a crash came between the save and the copy's delete):
+    // there's nothing to tell
+    void aCopyOfWhatItsFileHoldsIsOnlyDeleted()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        f.store.leaveForNextLaunch({});
+        f.write(u"a.txt"_s, "one!");
+
+        BufferStore next(f.rescueRoot, f.recoveryRoot, nullptr);
+
+        QVERIFY(next.rescueLastSession({}).isEmpty());
+        QVERIFY(!f.recoveryRoot.exists());
+        QVERIFY(rescueFolderIsEmpty_(f));
+    }
+
+    // While the rescue folder can't be written, the copies stay in recovery,
+    // and every launch says so and tries again
+    void aCopyThatCantBeMovedStaysInRecovery()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        f.store.leaveForNextLaunch({});
+        block_(f.rescueRoot);
+
+        BufferStore next(f.rescueRoot, f.recoveryRoot, nullptr);
+
+        for (auto i = 0; i < 2; ++i) {
+            auto rescue = next.rescueLastSession({});
+            QVERIFY(rescue.copies.isEmpty());
+            QCOMPARE(rescue.recovered.size(), 1);
+        }
+
+        QCOMPARE(contentsUnder_(f.recoveryRoot), QList<QByteArray>{ "one!" });
+
+        unblock_(f.rescueRoot);
+        QCOMPARE(next.rescueLastSession({}).copies.size(), 1);
+        QVERIFY(!f.recoveryRoot.exists());
     }
 };
 

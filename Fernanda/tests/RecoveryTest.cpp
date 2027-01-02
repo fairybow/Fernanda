@@ -178,6 +178,53 @@ private slots:
         QCOMPARE(readFile_(next.release(key)), QByteArray("two"));
     }
 
+    // The next session finds each copy, and which file it's of
+    void leftoversNameTheirFiles()
+    {
+        Fixture_ f{};
+        auto a = key_(u"Novel/ch1/a.txt"_s);
+        auto hidden = key_(u".notes/b.txt"_s);
+        QVERIFY(f.recovery.keep(a, "a"));
+        QVERIFY(f.recovery.keep(hidden, "b"));
+
+        Recovery next(f.root);
+        auto leftovers = next.leftovers();
+        QCOMPARE(leftovers.size(), 2);
+
+        for (const auto& leftover : leftovers) {
+            QVERIFY(leftover.key == a || leftover.key == hidden);
+            QCOMPARE(
+                readFile_(leftover.path),
+                QByteArray(leftover.key == a ? "a" : "b"));
+            QVERIFY(!leftover.folderName.isEmpty());
+
+            next.remove(leftover.path);
+        }
+
+        QVERIFY(!f.root.exists());
+        QVERIFY(next.leftovers().isEmpty());
+    }
+
+#ifdef Q_OS_WIN
+    // A drive's file and a network share's are told apart
+    void leftoversNameDrivesAndShares()
+    {
+        Fixture_ f{};
+        auto on_drive = PathKey::of(u"D:/Novel/a.txt"_s);
+        auto on_share = PathKey::of(u"//server/share/a.txt"_s);
+        QVERIFY(f.recovery.keep(on_drive, "a"));
+        QVERIFY(f.recovery.keep(on_share, "b"));
+
+        for (const auto& leftover : Recovery(f.root).leftovers()) {
+            auto expected =
+                readFile_(leftover.path) == "a" ? on_drive : on_share;
+            QCOMPARE(
+                leftover.key.path().prettyQString(),
+                expected.path().prettyQString());
+        }
+    }
+#endif
+
     void aCopyFollowsARename()
     {
         Fixture_ f{};

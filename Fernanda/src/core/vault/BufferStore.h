@@ -83,7 +83,8 @@ using namespace Qt::StringLiterals;
 //
 // When neither can be written, whatever would have dropped the text waits: an
 // outside change isn't taken in, and a buffer whose file went stays, and both
-// are tried again with the next save.
+// are tried again with the next save. A closing window asks which of its text
+// is in no file and no copy (stranded), and only the user can let that go.
 //
 // See docs/Architecture.md, "Saving" and "Watching the filesystem".
 class BufferStore : public QObject
@@ -244,6 +245,7 @@ public:
             [this, model](bool modified) {
                 if (!modified) {
                     recovery_.drop(model->key());
+                    letGo_.remove(model->key());
                     maybeCloseSavedViewless_(model);
                 }
             });
@@ -311,8 +313,8 @@ public:
     //
     // A buffer with nothing unsaved is passed over, and so is one whose
     // unsaved text was already copied as it is now, while that copy is still
-    // where it was written, so a window's close, its views closing, and the
-    // quit after it make one copy between them
+    // where it was written, so a window's close and its views closing make one
+    // copy between them
 
     // These files' buffers, for a window closing over files that won't save.
     // A key with no buffer is passed over. The caller says what it did. Only
@@ -320,32 +322,137 @@ public:
     // asks its question before it can know that
     Rescue rescue(const QList<PathKey>& keys)
     {
-        QList<AbstractFileModel*> models{};
+        return rescueInto_(keys, newRescueFolder_());
+    }
 
-        for (const auto& key : keys) {
-            if (auto* model = models_.value(key)) {
-                models << model;
+    // The same, into a folder of its own inside dir, somewhere the user chose
+    // because nowhere else could be written
+    Rescue rescueTo(const Coco::Path& dir, const QList<PathKey>& keys)
+    {
+        return rescueInto_(
+            keys,
+            dir / (u"Fernanda "_s + newRescueFolder_().nameQString()));
+    }
+
+    // The files whose unsaved text is in no file and no copy, after trying to
+    // keep each in recovery: for a closing window, of those it shows (shown)
+    // and those no window does, which are everyone's to ask about. Files only
+    // another window shows are left to that one, and so are those the user has
+    // let go of (letGo)
+    [[nodiscard]] QList<PathKey> stranded(const QList<PathKey>& shown)
+    {
+        QList<PathKey> keys{};
+
+        for (auto* model : models_) {
+            auto key = model->key();
+
+            if ((model->viewCount() == 0 || shown.contains(key)) &&
+                isStranded_(model)) {
+                keys << key;
             }
         }
 
-        auto result = rescueModels_(models, Rescue::Reason::NotSaved);
+        return keys;
+    }
 
-        if (!result.recovered.isEmpty()) {
-            Rescue elsewhere{};
-            elsewhere.reason = result.reason;
-            elsewhere.recovered = result.recovered;
-            emit rescued(elsewhere);
+    // The same of every file, for a logout, which closes every window
+    [[nodiscard]] QList<PathKey> stranded()
+    {
+        QList<PathKey> keys{};
+
+        for (auto* model : models_) {
+            if (isStranded_(model)) {
+                keys << model->key();
+            }
+        }
+
+        return keys;
+    }
+
+    // The user closed a window knowing these files' text is saved nowhere, so
+    // the next to close doesn't ask about it again. The buffers stay, and keep
+    // trying. More typing in one counts as new text
+    void letGo(const QList<PathKey>& keys)
+    {
+        for (const auto& key : keys) {
+            if (auto* model = models_.value(key)) {
+                letGo_.insert(key, qHash(model->data()));
+            }
+        }
+    }
+
+    // Fernanda is closing, and can't tell the user about copies any more. So
+    // everything there's still to tell goes in the recovery folder, which the
+    // next launch tells of (rescueLastSession): text still unsaved, and the
+    // copies in untold, which were announced too late to be shown. One that
+    // can't be moved stays in the rescue copies folder, safe but never told of
+    void leaveForNextLaunch(const QList<Rescue>& untold)
+    {
+        for (auto* model : models_) {
+            if (model->isModified()) {
+                recover_(model);
+            }
+        }
+
+        for (const auto& rescue : untold) {
+            for (const auto& copy : rescue.copies) {
+                moveToRecovery_(copy);
+            }
+        }
+    }
+
+    // At launch, before any file is opened: move what the last session left in
+    // the recovery folder to the rescue copies folder, each copy in a folder
+    // named for when it was first made, and filed as any rescue copy is.
+    // vaultRoots are the vaults Fernanda knows, since none is open yet. A copy
+    // of what its file holds was saved after all, and is only deleted. One that
+    // can't be moved stays (Rescue::recovered), and is tried again next launch
+    Rescue rescueLastSession(const QList<PathKey>& vaultRoots)
+    {
+        Rescue result{};
+        const auto leftovers = recovery_.leftovers();
+
+        for (const auto& leftover : leftovers) {
+            auto bytes = Io::tryRead(leftover.path);
+
+            if (!bytes) {
+                result.recovered << Rescue::Copy{ leftover.key, leftover.path };
+                continue;
+            }
+
+            if (fileHolds_(leftover.key.path(), *bytes)) {
+                recovery_.remove(leftover.path);
+                continue;
+            }
+
+            auto folder = rescueDir_ / leftover.folderName;
+            auto planned = folder / filedPath_(leftover.key, vaultRoots);
+
+            // Already there: an earlier launch moved it, and couldn't delete it
+            // from recovery
+            auto moved_before = fileHolds_(planned, *bytes);
+
+            auto path = moved_before ? planned
+                                     : uniqueChildPath(
+                                           planned.parent(),
+                                           planned.stemQString(),
+                                           planned.extQString());
+
+            if (!moved_before &&
+                !Io::write(*bytes, path, Io::CreateDirs::Yes)) {
+                result.recovered << Rescue::Copy{ leftover.key, leftover.path };
+                continue;
+            }
+
+            recovery_.remove(leftover.path);
+
+            result.copies << Rescue::Copy{ leftover.key, path };
+            result.folder = result.folder.isEmpty() || result.folder == folder
+                                ? folder
+                                : rescueDir_;
         }
 
         return result;
-    }
-
-    // Every buffer, for quit and logout, after the final flush: whatever it
-    // couldn't write, and whatever it found gone from disk before the watcher
-    // reported it. Announces nothing
-    Rescue rescueAll()
-    {
-        return rescueModels_(models_.values(), Rescue::Reason::NotSaved);
     }
 
     // --- Following a Vault's file operations ---------------------------------
@@ -672,8 +779,8 @@ signals:
     // its save failed, a buffer with unsaved text was dropped because its file
     // went, a change from outside was taken in over unsaved text, or a file
     // that isn't UTF-8 was opened or taken in. Failures are included for a last
-    // view's close, and for an open, which they refuse. Not emitted for
-    // rescueAll, and for rescue only as it says
+    // view's close, and for an open, which they refuse. For rescue, emitted
+    // only as it says
     void rescued(const Rescue& rescue);
 
 private:
@@ -696,6 +803,10 @@ private:
     // Each buffer's last rescue copy, keyed like models_. Dropped when the
     // buffer is saved (its text is then on disk), discarded, or freed
     QHash<PathKey, RescuedCopy_> rescuedCopies_{};
+
+    // A hash of the unsaved text the user closed a window over, knowing it was
+    // saved nowhere (letGo)
+    QHash<PathKey, size_t> letGo_{};
 
     // Keyed by each file's PathKey. Models are parented to the store. A model
     // is freed when its file is deleted on disk (external deletion, below) or
@@ -903,14 +1014,14 @@ private:
         FileGone
     };
 
-    // Write a buffer to its file, or, when that fails, keep its text in the
-    // recovery folder. Every save comes through here: autosave, a flush, and a
-    // last view's close
+    // Write a buffer to its file, or, when that can't be done, keep its text in
+    // the recovery folder. Every save comes through here: autosave, a flush,
+    // and a last view's close
     WriteResult_ saveModel_(AbstractFileModel* model)
     {
         auto result = writeModel_(model);
 
-        if (result == WriteResult_::Failed) {
+        if (result != WriteResult_::Settled) {
             recover_(model);
         }
 
@@ -918,15 +1029,38 @@ private:
     }
 
     // Keep a buffer's unsaved text in the recovery folder. Text already in a
-    // rescue copy is on disk, and isn't copied again
-    void recover_(const AbstractFileModel* model)
+    // rescue copy is on disk, and isn't copied again. Returns whether the text
+    // is in one or the other
+    bool recover_(const AbstractFileModel* model)
     {
         auto key = model->key();
         auto bytes = model->data();
 
-        if (!isRescued_(key, qHash(bytes))) {
-            recovery_.keep(key, bytes);
+        return isRescued_(key, qHash(bytes)) || recovery_.keep(key, bytes);
+    }
+
+    // Whether a buffer has unsaved text that can't be put on disk anywhere, and
+    // that the user hasn't let go of
+    [[nodiscard]] bool isStranded_(const AbstractFileModel* model)
+    {
+        if (!model->isModified() || recover_(model)) {
+            return false;
         }
+
+        auto it = letGo_.constFind(model->key());
+        return it == letGo_.constEnd() || it.value() != qHash(model->data());
+    }
+
+    // Whether a file is there and holds just these bytes
+    [[nodiscard]] static bool
+    fileHolds_(const Coco::Path& path, const QByteArray& bytes)
+    {
+        if (!path.exists()) {
+            return false;
+        }
+
+        auto disk = Io::tryRead(path);
+        return disk && *disk == bytes;
     }
 
     // Whether the buffer's last rescue copy holds these bytes, and is still
@@ -1069,6 +1203,7 @@ private:
         lastDiskHash_.remove(key);
         rescuedCopies_.remove(key);
         recovery_.drop(key);
+        letGo_.remove(key);
         model->notifyRemovedFromDisk();
         model->deleteLater();
         return true;
@@ -1117,8 +1252,10 @@ private:
             auto result = saveModel_(model);
 
             if (result == WriteResult_::Failed) {
-                auto rescue =
-                    rescueModels_({ model }, Rescue::Reason::NotSaved);
+                auto rescue = rescueModels_(
+                    { model },
+                    Rescue::Reason::NotSaved,
+                    newRescueFolder_());
 
                 if (!rescue.isEmpty()) {
                     emit rescued(rescue);
@@ -1210,16 +1347,39 @@ private:
             models_.size());
     }
 
-    // Copy each modified buffer's unsaved text into one new folder, named for
-    // this moment (the rescue copies comment above). The folder is made with
-    // the first copy, so a rescue with nothing to copy leaves nothing behind
+    // rescue and rescueTo
+    Rescue rescueInto_(const QList<PathKey>& keys, const Coco::Path& folder)
+    {
+        QList<AbstractFileModel*> models{};
+
+        for (const auto& key : keys) {
+            if (auto* model = models_.value(key)) {
+                models << model;
+            }
+        }
+
+        auto result = rescueModels_(models, Rescue::Reason::NotSaved, folder);
+
+        if (!result.recovered.isEmpty()) {
+            Rescue elsewhere{};
+            elsewhere.reason = result.reason;
+            elsewhere.recovered = result.recovered;
+            emit rescued(elsewhere);
+        }
+
+        return result;
+    }
+
+    // Copy each modified buffer's unsaved text into folder (the rescue copies
+    // comment above). The folder is made with the first copy, so a rescue with
+    // nothing to copy leaves nothing behind
     Rescue rescueModels_(
         const QList<AbstractFileModel*>& models,
-        Rescue::Reason reason)
+        Rescue::Reason reason,
+        const Coco::Path& folder)
     {
         Rescue result{};
         result.reason = reason;
-        auto folder = newRescueFolder_();
 
         for (auto* model : models) {
             if (!model->isModified()) {
@@ -1317,7 +1477,7 @@ private:
     [[nodiscard]] bool
     copyUnsaved_(AbstractFileModel* model, Rescue::Reason reason)
     {
-        auto result = rescueModels_({ model }, reason);
+        auto result = rescueModels_({ model }, reason, newRescueFolder_());
 
         if (!result.failed.isEmpty()) {
             return false;
@@ -1330,18 +1490,64 @@ private:
         return true;
     }
 
-    // Where a file's copy goes inside a rescue's folder: under the name of the
-    // innermost vault holding it (the longest tree root above it), at its path
-    // inside that vault, so the copies read as the vaults do. A file in no open
-    // vault's tree (its window closed before its text was copied) goes at its
-    // full path, so it can't be mistaken for another
+    // Put a copy from the rescue copies folder in the recovery folder instead,
+    // and delete the folders it leaves empty
+    void moveToRecovery_(const Rescue::Copy& copy)
+    {
+        auto bytes = Io::tryRead(copy.path);
+
+        // Filed by the copy's own name, which a copy of an original has apart
+        // from its file's (copyOriginal_)
+        auto place =
+            PathKey::of(copy.key.path().parent() / copy.path.nameQString());
+
+        // Released first, so this is a copy of its own, not the buffer's
+        // latest text
+        recovery_.release(place);
+
+        if (!bytes || !recovery_.keep(place, *bytes)) {
+            return;
+        }
+
+        auto kept = recovery_.release(place);
+
+        if (auto it = rescuedCopies_.find(copy.key);
+            it != rescuedCopies_.end() && it->path == copy.path) {
+            it->path = kept;
+        }
+
+        Coco::remove(copy.path);
+        auto folder = copy.path.parent();
+
+        while (folder.isUnder(rescueDir_) && Coco::rmdir(folder)) {
+            folder = folder.parent();
+        }
+    }
+
+    // Where a file's copy goes inside a rescue's folder (filedPath_), by the
+    // vaults open now. A file in none of them had its window close before its
+    // text was copied
     [[nodiscard]] Coco::Path rescuePathOf_(const PathKey& key) const
+    {
+        QList<PathKey> roots{};
+
+        for (auto* tree : trees_) {
+            roots << PathKey::of(tree->root());
+        }
+
+        return filedPath_(key, roots);
+    }
+
+    // Under the name of the innermost vault holding the file (the longest root
+    // above it), at its path inside that vault, so copies read as the vaults
+    // do. A file in none of the vaults goes at its full path, so it can't be
+    // mistaken for another
+    [[nodiscard]] static Coco::Path
+    filedPath_(const PathKey& key, const QList<PathKey>& vaultRoots)
     {
         PathKey innermost{};
 
-        for (auto* tree : trees_) {
-            auto root_key = PathKey::of(tree->root());
-
+        for (const auto& root_key : vaultRoots) {
             if (key.isUnder(root_key) &&
                 (innermost.isEmpty() || root_key.isUnder(innermost))) {
                 innermost = root_key;

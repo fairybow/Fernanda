@@ -454,57 +454,6 @@ private slots:
         config.setImportMruDir(gone);
         QCOMPARE(config.importMruDir(), Coco::Path::Documents());
     }
-
-    // --- Rescue copies to tell about ----------------------------------------
-
-    void thereAreNoUnseenRescuesAtFirst()
-    {
-        AppConfig config{};
-        config.load();
-
-        QVERIFY(config.unseenRescueFolders().isEmpty());
-        QVERIFY(config.unseenRescueFailures().isEmpty());
-    }
-
-    // Each folder and file is recorded once, however often it's added
-    void unseenRescuesAreSavedAndLoaded()
-    {
-        QTemporaryDir folder{};
-        Coco::Path rescue(folder.path());
-        auto failed = rescue / u"lost.txt"_s;
-
-        AppConfig config{};
-        config.addUnseenRescueFolder(rescue);
-        config.addUnseenRescueFolder(rescue);
-        config.addUnseenRescueFailure(failed);
-        config.addUnseenRescueFailure(failed);
-        QVERIFY(config.save());
-
-        AppConfig reloaded{};
-        reloaded.load();
-        QCOMPARE(reloaded.unseenRescueFolders(), Coco::PathList({ rescue }));
-        QCOMPARE(reloaded.unseenRescueFailures(), Coco::PathList({ failed }));
-    }
-
-    // Once told, they're gone from the file
-    void clearedUnseenRescuesStayCleared()
-    {
-        QTemporaryDir folder{};
-        Coco::Path rescue(folder.path());
-
-        AppConfig config{};
-        config.addUnseenRescueFolder(rescue);
-        config.addUnseenRescueFailure(rescue / u"lost.txt"_s);
-        QVERIFY(config.save());
-
-        config.clearUnseenRescues();
-        QVERIFY(config.save());
-
-        AppConfig reloaded{};
-        reloaded.load();
-        QVERIFY(reloaded.unseenRescueFolders().isEmpty());
-        QVERIFY(reloaded.unseenRescueFailures().isEmpty());
-    }
 };
 
 QTEST_GUILESS_MAIN(AppConfigTest)

@@ -16,8 +16,12 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDir>
+#include <QDirIterator>
 #include <QHash>
+#include <QList>
 #include <QString>
+#include <QtGlobal>
 #include <QtTypes>
 
 #include <Coco/Debug.h>
@@ -38,12 +42,14 @@ using namespace Qt::StringLiterals;
 //
 // A file has one copy, written over as its text changes (keep) and deleted
 // once the text is safe elsewhere (drop). So the folder holds only text that's
-// nowhere else, and what it holds at launch is what the last session couldn't
-// save.
+// nowhere else, and what it holds at launch (leftovers) is what the last
+// session couldn't save, whether it quit or crashed. That makes the folder its
+// own record of what there is to tell the user: nothing else has to be written
+// for it, or cleared after.
 //
 // It isn't for the user to browse, unlike the rescue copies folder, which is
-// where copies they're told about go. When that folder can't be written, a
-// copy is left here in its place (release).
+// where copies they're told about go. When that folder can't be written, or
+// when it's too late to tell them, a copy is left here in its place (release).
 //
 // Copies go in a folder named for the moment its first one was made, each at
 // its file's full path (pathInside), so a copy says which file it's of, and
@@ -92,11 +98,7 @@ public:
             return;
         }
 
-        if (!Coco::remove(copy.path) && copy.path.exists()) {
-            WARN("Couldn't delete the recovery copy at {}!", copy.path);
-        }
-
-        removeEmptyFolders_(copy.path.parent());
+        remove(copy.path);
 
         if (copies_.isEmpty()) {
             folder_ = {};
@@ -134,6 +136,60 @@ public:
         copies_.insert(newKey, copy);
     }
 
+    // A copy found in the folder, rather than made by this object
+    struct Leftover
+    {
+        // The file it's a copy of
+        PathKey key{};
+
+        // The dated folder it's in, by name
+        QString folderName{};
+
+        Coco::Path path{};
+    };
+
+    // Every copy an earlier session left. Asked at launch, before this object
+    // has made any of its own
+    [[nodiscard]] QList<Leftover> leftovers() const
+    {
+        QList<Leftover> found{};
+
+        // Hidden ones too: on macOS and Linux, a file may have been inside a
+        // folder whose name starts with a dot
+        const auto paths = Coco::paths(
+            dir_,
+            {},
+            QDir::Files | QDir::Hidden,
+            QDirIterator::Subdirectories);
+
+        for (const auto& path : paths) {
+            auto inside =
+                path.prettyQString().mid(dir_.prettyQString().size() + 1);
+            auto slash = inside.indexOf(u'/');
+
+            // Not in a dated folder, so nothing put here by keep
+            if (slash < 0) {
+                continue;
+            }
+
+            found << Leftover{ fileAt_(inside.mid(slash + 1)),
+                               inside.left(slash),
+                               path };
+        }
+
+        return found;
+    }
+
+    // Delete a copy by its path, and the folders left empty
+    void remove(const Coco::Path& path) const
+    {
+        if (!Coco::remove(path) && path.exists()) {
+            WARN("Couldn't delete the recovery copy at {}!", path);
+        }
+
+        removeEmptyFolders_(path.parent());
+    }
+
     // A file's full path as a relative one, its root a folder: "C:/Novel/a.md"
     // becomes "C/Novel/a.md", "//server/share/a.md" "server/share/a.md", and
     // "/home/a.md" "home/a.md". Only a drive letter's colon goes, since a colon
@@ -167,6 +223,21 @@ private:
     Coco::Path folder_{};
 
     QHash<PathKey, Copy_> copies_{};
+
+    // The file pathInside gave this path for. On Windows a first folder of one
+    // letter is a drive, and any other a network server
+    [[nodiscard]] static PathKey fileAt_(const QString& inside)
+    {
+#ifdef Q_OS_WIN
+        if (inside.size() > 1 && inside[0].isLetter() && inside[1] == u'/') {
+            return PathKey::of(inside.left(1) + u':' + inside.mid(1));
+        }
+
+        return PathKey::of(u"//"_s + inside);
+#else
+        return PathKey::of(u"/"_s + inside);
+#endif
+    }
 
     [[nodiscard]] Coco::Path newPathFor_(const PathKey& key)
     {

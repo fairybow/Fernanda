@@ -30,12 +30,13 @@
 #include <Coco/Path.h>
 
 #include "core/app/AppDirs.h"
+#include "core/files/PathKey.h"
 #include "core/vault/Rescue.h"
 
 // The message saying that unsaved text was copied to the rescue copies folder
 // (BufferStore's rescue copies), so a writer knows the copies exist and where.
 // App decides when it shows: as soon as copies are made while Fernanda runs,
-// or at the next launch for copies made as it closed. Free functions, as
+// or at the next launch for writing left as it closed. Free functions, as
 // BetaAlert is
 namespace Fernanda::RescueNotice {
 
@@ -226,63 +227,80 @@ inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
             : Internal::folderToShow_(folders));
 }
 
-// Copies made as Fernanda last closed, at quit or logout, told at the next
-// launch. A folder deleted since is left out. They can be from several vaults,
-// so this has no parent, as BetaAlert has none
-inline void openForLastExit(
-    const QList<Coco::Path>& folders,
-    const QList<Coco::Path>& failedFiles)
+// What the last session left, told at launch: writing that hadn't reached its
+// files when Fernanda closed or crashed (BufferStore::rescueLastSession).
+// Nothing when it left nothing. The files can be from several vaults, so this
+// has no parent, as BetaAlert has none
+inline void openForLastSession(const Rescue& rescue)
 {
-    QList<Coco::Path> existing{};
-
-    for (const auto& folder : folders) {
-        if (folder.isDir()) {
-            existing << folder;
-        }
-    }
-
-    QStringList failed{};
-
-    for (const auto& file : failedFiles) {
-        failed << file.prettyQString();
-    }
-
-    if (existing.isEmpty() && failed.isEmpty()) {
+    if (rescue.isEmpty()) {
         return;
+    }
+
+    QStringList moved{};
+    QStringList left{};
+
+    for (const auto& copy : rescue.copies) {
+        moved << copy.key.path().prettyQString();
+    }
+
+    for (const auto& copy : rescue.recovered) {
+        left << copy.key.path().prettyQString();
     }
 
     QStringList paragraphs{};
 
-    if (existing.isEmpty()) {
+    if (!moved.isEmpty()) {
         paragraphs << QCoreApplication::translate(
                           "RescueNotice",
-                          "When Fernanda last closed, it couldn't save your "
-                          "latest changes to these files, or make copies of "
-                          "them, so those changes may be lost:%1")
-                          .arg(Internal::bulleted_(failed));
-    } else {
-        paragraphs << QCoreApplication::translate(
-            "RescueNotice",
-            "When Fernanda last closed, it couldn't save your latest changes "
-            "to some files, so it saved copies of them in Rescue Copies.");
-
-        if (!failed.isEmpty()) {
-            paragraphs << QCoreApplication::translate(
-                              "RescueNotice",
-                              "It couldn't make copies of these files either, "
-                              "so their latest changes may be lost:%1")
-                              .arg(Internal::bulleted_(failed));
-        }
+                          "The last time Fernanda ran, some of your writing "
+                          "didn't make it into these files. Fernanda kept "
+                          "copies of it, and has put them in Rescue Copies:%1")
+                          .arg(Internal::bulleted_(moved));
 
         paragraphs << QCoreApplication::translate(
             "RescueNotice",
             "The copies are kept until you delete them.");
     }
 
+    if (!left.isEmpty()) {
+        paragraphs << QCoreApplication::translate(
+                          "RescueNotice",
+                          "Fernanda has copies of your writing in these files "
+                          "from the last time it ran, but couldn't move them "
+                          "to Rescue Copies. They're still in its recovery "
+                          "folder, and it will try again the next time it "
+                          "starts:%1")
+                          .arg(Internal::bulleted_(left));
+    }
+
     Internal::open_(
         nullptr,
         paragraphs.join(u"\n\n"_s),
-        Internal::folderToShow_(existing));
+        moved.isEmpty() ? AppDirs::recovery() : rescue.folder);
+}
+
+// A logout or shutdown Fernanda asked the system to cancel, since these files'
+// unsaved text can't be written anywhere
+inline void
+openForRefusedLogout(QWidget* parent, const QList<PathKey>& stranded)
+{
+    QStringList files{};
+
+    for (const auto& key : stranded) {
+        files << key.path().prettyQString();
+    }
+
+    Internal::open_(
+        parent,
+        QCoreApplication::translate(
+            "RescueNotice",
+            "Fernanda asked your computer not to log out or shut down yet. It "
+            "couldn't save your latest changes to these files, or make copies "
+            "of them anywhere, so they would be lost:%1\n\nClose the window "
+            "to choose where to save copies.")
+            .arg(Internal::bulleted_(files)),
+        {});
 }
 
 } // namespace Fernanda::RescueNotice

@@ -128,10 +128,14 @@ public:
         checkAppSettings_();
         buildActions_();
 
+        // Before any file is opened, and so changed: what the last session left
+        // unsaved, by a crash or a close, is put where the user can find it
+        auto last_session = rescueLastSession_();
+
         initCommonVault_();
         restoreSessionOrShowManageVaults_();
         maybeShowBetaAlert_();
-        maybeShowLastExitRescues_();
+        RescueNotice::openForLastSession(last_session);
 
         // The Store updates its own version, and allows no other way to
         // update, so the Store version never checks. The setting is left as it
@@ -241,8 +245,8 @@ private:
     bool vaultFolderCheckPending_ = false;
 
     // Rescue copies the store made on its own account (onStoreRescued_) and
-    // hasn't told the user about yet, shown together on the next tick, or
-    // recorded for the next launch if Fernanda is quitting
+    // hasn't told the user about yet, shown together on the next tick, or left
+    // for the next launch if Fernanda is quitting
     QList<Rescue> pendingRescues_{};
     bool rescueNoticeScheduled_ = false;
 
@@ -567,28 +571,24 @@ private:
         });
     }
 
-    // Rescue copies made as Fernanda last closed. Cleared as soon as shown, so
-    // they're told once
-    void maybeShowLastExitRescues_()
+    // Every vault Fernanda knows is named, so each copy is filed under its own
+    [[nodiscard]] Rescue rescueLastSession_()
     {
-        auto folders = appConfig_.unseenRescueFolders();
-        auto failures = appConfig_.unseenRescueFailures();
+        QList<PathKey> roots{};
+        const auto vaults = appConfig_.recentVaults();
 
-        if (folders.isEmpty() && failures.isEmpty()) {
-            return;
+        for (const auto& vault : vaults) {
+            roots << PathKey::of(vault);
         }
 
-        appConfig_.clearUnseenRescues();
-        appConfig_.save();
-
-        RescueNotice::openForLastExit(folders, failures);
+        return bufferStore_->rescueLastSession(roots);
     }
 
     // The store made copies on its own account, or couldn't
     // (BufferStore::rescued says when). Copies made in one pass (a deleted
     // folder's files, say) arrive one by one, so they're gathered and told in
     // one message a tick later. While quitting, they wait for onAboutToQuit_ to
-    // record them for the next launch; a quit a window refuses tells them then
+    // leave them for the next launch; a quit a window refuses tells them then
     void onStoreRescued_(const Rescue& rescue)
     {
         pendingRescues_ << rescue;
@@ -601,9 +601,9 @@ private:
     // Over the active window, if any, a tick after the first copies arrive;
     // nothing when one is already scheduled or no copies wait. The message is
     // opened, not run, so it starts no event loop wherever the copies were
-    // made. With no window left
-    // (the last vault window's close is starting the quit), the copies wait
-    // for onAboutToQuit_, rather than show in a box the quit takes away
+    // made. With no window left (the last vault window's close is starting the
+    // quit), the copies wait for onAboutToQuit_, rather than show in a box the
+    // quit takes away
     void maybeScheduleRescueNotice_()
     {
         if (rescueNoticeScheduled_ || pendingRescues_.isEmpty()) {
@@ -624,24 +624,6 @@ private:
                 activeWindow(),
                 std::exchange(pendingRescues_, {}));
         });
-    }
-
-    // At quit and logout, after the final flush: copy whatever is still
-    // unsaved, and record it, with every copy not yet told, for the next
-    // launch. The caller saves fernanda.json
-    void rescueForNextLaunch_()
-    {
-        pendingRescues_ << bufferStore_->rescueAll();
-
-        for (const auto& rescue : std::exchange(pendingRescues_, {})) {
-            if (!rescue.folder.isEmpty()) {
-                appConfig_.addUnseenRescueFolder(rescue.folder);
-            }
-
-            for (const auto& key : rescue.failed) {
-                appConfig_.addUnseenRescueFailure(key.path());
-            }
-        }
     }
 
     void openManageVaults_()
@@ -1438,35 +1420,44 @@ private:
         // survives to next launch. Then flush everything — in the normal path
         // each window already flushed the buffers it showed in its closeEvent,
         // so this reduces to any buffer no window showed (a viewless one whose
-        // eviction flush failed) and the settings; a still-open window is
+        // eviction flush failed) and the settings. Text that still can't be
+        // saved is left for the next launch to tell of; a still-open window is
         // caught too. The save persists the open set and the last-used
         // timestamps bumped in memory on activation since the last open
         quitting_ = true;
 
         flushAll_();
         saveAllWorkspaces_();
-        rescueForNextLaunch_();
+        bufferStore_->leaveForNextLaunch(std::exchange(pendingRescues_, {}));
         appConfig_.save();
     }
 
     // TODO: Test this path (an OS logout or shutdown)
-    void onCommitDataRequest_([[maybe_unused]] QSessionManager& manager)
+    void onCommitDataRequest_(QSessionManager& manager)
     {
         // OS logout/shutdown terminates us without delivering a single
         // closeEvent, so this is where open vaults get their final write — and
         // the canonical multi-vault exit, since it pre-empts the
-        // close-each-window path with several vaults still open. Best-effort:
-        // we save rather than cancel the shutdown — a failed write is logged,
-        // and its text copied to the rescue folder, to be told at the next
-        // launch. No quitting_ set here: any window teardown that could clear
-        // the open flags runs during ~QApplication, after exec() returns, after
-        // aboutToQuit — so onAboutToQuit_ has already set it. If the SM instead
-        // hard-kills us right after this returns, nothing is destroyed and
-        // there's nothing to guard
+        // close-each-window path with several vaults still open. Text that
+        // can't be saved is left in recovery, to be told of at the next launch,
+        // and the logout goes on. Only text that can't be written anywhere
+        // stops it: the system is asked to cancel, and the user told why, who
+        // can still log out over it. No quitting_ set here: any window teardown
+        // that could clear the open flags runs during ~QApplication, after
+        // exec() returns, after aboutToQuit — so onAboutToQuit_ has already set
+        // it. If the SM instead hard-kills us right after this returns, nothing
+        // is destroyed and there's nothing to guard
         flushAll_();
         saveAllWorkspaces_();
-        rescueForNextLaunch_();
         appConfig_.save();
+
+        if (auto stranded = bufferStore_->stranded(); !stranded.isEmpty()) {
+            manager.cancel();
+            RescueNotice::openForRefusedLogout(activeWindow(), stranded);
+            return;
+        }
+
+        bufferStore_->leaveForNextLaunch(std::exchange(pendingRescues_, {}));
     }
 };
 

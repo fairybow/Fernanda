@@ -50,14 +50,16 @@ struct Rescue
 
     Reason reason = Reason::NotSaved;
 
-    // The folder this rescue wrote into, inside the rescue copies folder.
-    // Empty when nothing was copied there
+    // The folder this rescue wrote into, inside the rescue copies folder, or
+    // that folder itself when it wrote into several. Empty when nothing was
+    // copied there
     Coco::Path folder{};
 
     // Written to the rescue copies folder
     QList<Copy> copies{};
 
-    // That folder refused them, so they're in the recovery folder (Recovery)
+    // In the recovery folder (Recovery), since the rescue copies folder refused
+    // them
     QList<Copy> recovered{};
 
     // Neither folder took them
