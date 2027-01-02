@@ -5,6 +5,7 @@ Bugs and code chores. Features that aren't built yet are in [Future.md](Future.m
 
 ## Current (sort later)
 
+- [ ] In-app way to diff snapshots AND backups against the current text, so a user can know more readily which saved version might have the state they want back, if they do
 - [ ] Shrink CV icon on tabs (but not the pin nor the close or add buttons)
 - [ ] No way to collapse an expanded empty folder
 - [ ] Need a way to collapse and expand sidebar easily
