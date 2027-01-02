@@ -13,10 +13,13 @@
  * See the LICENSE file or visit <https://www.gnu.org/licenses/>
  */
 
+#include <memory>
+
 #include <QBuffer>
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QEvent>
 #include <QFile>
 #include <QFileInfo>
@@ -73,14 +76,16 @@ private:
     // Paths given to these functions are relative to the folder.
     //
     // The store is declared after the folders so it is destroyed first. Its
-    // rescue copies go in a folder of their own
+    // rescue copies and its recovery copies each go in a folder of their own
     struct Fixture_
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
         QTemporaryDir rescueFolder{};
         Coco::Path rescueRoot{ rescueFolder.path() };
-        BufferStore store{ rescueRoot, nullptr };
+        QTemporaryDir appData{};
+        Coco::Path recoveryRoot = Coco::Path(appData.path()) / "recovery";
+        BufferStore store{ rescueRoot, recoveryRoot, nullptr };
 
         [[nodiscard]] Coco::Path absolute(const QString& relative) const
         {
@@ -265,6 +270,61 @@ private:
         return bytes;
     }
 
+    // Put a file where a folder belongs, so nothing can be written under it: a
+    // folder that refuses every write, on any platform and for any user
+    static void block_(const Coco::Path& path)
+    {
+        QDir().rmdir(path.toQString());
+        QFile file(path.toQString());
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+
+    static void unblock_(const Coco::Path& path)
+    {
+        QVERIFY(QFile::remove(path.toQString()));
+    }
+
+    // Every rescue the store announces from now on
+    [[nodiscard]] static std::shared_ptr<QList<Rescue>>
+    heardFrom_(BufferStore& store)
+    {
+        auto heard = std::make_shared<QList<Rescue>>();
+
+        QObject::connect(
+            &store,
+            &BufferStore::rescued,
+            &store,
+            [heard](const Rescue& rescue) { *heard << rescue; });
+
+        return heard;
+    }
+
+    // Says yes to opening a file that isn't UTF-8
+    [[nodiscard]] static bool acceptLossy_(const PathKey&, const QByteArray&)
+    {
+        return true;
+    }
+
+    // What every file at or under a folder holds
+    [[nodiscard]] static QList<QByteArray> contentsUnder_(const Coco::Path& dir)
+    {
+        QList<QByteArray> contents{};
+        QDirIterator it(
+            dir.toQString(),
+            QDir::Files,
+            QDirIterator::Subdirectories);
+
+        while (it.hasNext()) {
+            QFile file(it.next());
+
+            if (file.open(QIODevice::ReadOnly)) {
+                contents << file.readAll();
+            }
+        }
+
+        return contents;
+    }
+
 private slots:
     // --- Opening ------------------------------------------------------------
 
@@ -426,6 +486,42 @@ private slots:
         // The open buffer answers a second open, and nothing is asked
         QCOMPARE(f.store.openModel(f.key(u"a.txt"_s), accept), model);
         QCOMPARE(asked, 1);
+    }
+
+    // The characters Fernanda can't read are gone from the file once it's
+    // written back, so the file is copied as it was, and the copy announced
+    void openKeepsACopyOfInvalidUtf8()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "caf\xE9");
+        auto heard = heardFrom_(f.store);
+
+        QVERIFY(f.store.openModel(f.key(u"a.txt"_s), &acceptLossy_));
+
+        QCOMPARE(heard->size(), 1);
+        QVERIFY(heard->at(0).reason == Rescue::Reason::NotUtf8);
+        QCOMPARE(heard->at(0).copies.size(), 1);
+
+        auto copy = heard->at(0).copies[0];
+        QVERIFY(copy.key == f.key(u"a.txt"_s));
+        QCOMPARE(copy.path.nameQString(), u"a (original).txt"_s);
+        QCOMPARE(readFile_(copy.path), QByteArray("caf\xE9"));
+    }
+
+    // With nowhere to put that copy, the file isn't opened, and is left alone
+    void openRefusesInvalidUtf8ItCantCopy()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "caf\xE9");
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+        auto heard = heardFrom_(f.store);
+
+        QVERIFY(!f.store.openModel(f.key(u"a.txt"_s), &acceptLossy_));
+
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("caf\xE9"));
+        QCOMPARE(heard->size(), 1);
+        QCOMPARE(heard->at(0).failed.size(), 1);
     }
 
     // Only text is asked about: other types are never decoded
@@ -1540,6 +1636,180 @@ private slots:
 
         QCOMPARE(f.store.rescue({ f.key(u"a.txt"_s) }).copies.size(), 1);
         QCOMPARE(heard, 0);
+    }
+
+    // --- When copies can't be written ---------------------------------------
+
+    // The rescue folder refuses, so the copy is left in the recovery folder,
+    // and announced, since a caller can't have said so beforehand
+    void aCopyTheRescueFolderRefusesGoesToRecovery()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        block_(f.rescueRoot);
+        auto heard = heardFrom_(f.store);
+
+        auto rescue = f.store.rescue({ f.key(u"a.txt"_s) });
+
+        QVERIFY(rescue.copies.isEmpty());
+        QVERIFY(rescue.failed.isEmpty());
+        QCOMPARE(rescue.recovered.size(), 1);
+        QVERIFY(rescue.recovered[0].path.isUnder(f.recoveryRoot));
+        QCOMPARE(readFile_(rescue.recovered[0].path), QByteArray("one!"));
+        QCOMPARE(heard->size(), 1);
+        QCOMPARE(heard->at(0).recovered.size(), 1);
+    }
+
+    // A copy left there is there to stay: later typing in the same file, and
+    // that file's save, leave it alone
+    void aCopyLeftInRecoveryIsNeverWrittenOver()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        block_(f.rescueRoot);
+
+        type_(model, u"!"_s);
+        QCOMPARE(f.store.rescueAll().recovered.size(), 1);
+        type_(model, u"?"_s);
+        QCOMPARE(f.store.rescueAll().recovered.size(), 1);
+        QVERIFY(f.store.flush().isEmpty());
+
+        auto contents = contentsUnder_(f.recoveryRoot);
+        QCOMPARE(contents.size(), 2);
+        QVERIFY(contents.contains("one!"));
+        QVERIFY(contents.contains("one!?"));
+    }
+
+    // With nowhere to copy the typing it would replace, an outside change isn't
+    // taken in, and isn't written over. Both are still there, and the save says
+    // it failed. Once a copy can be made, the change comes in, one undo from
+    // the typing
+    void anOutsideChangeWaitsUntilTypingCanBeCopied()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        f.write(u"a.txt"_s, "from outside");
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+        auto heard = heardFrom_(f.store);
+
+        QCOMPARE(f.store.flush().size(), 1);
+        QCOMPARE(model->data(), QByteArray("one!"));
+        QVERIFY(model->isModified());
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("from outside"));
+        QVERIFY(heard->isEmpty());
+
+        unblock_(f.rescueRoot);
+
+        QVERIFY(f.store.flush().isEmpty());
+        QCOMPARE(model->data(), QByteArray("from outside"));
+        QCOMPARE(heard->size(), 1);
+        QCOMPARE(readFile_(heard->at(0).copies[0].path), QByteArray("one!"));
+
+        model->undo(nullptr);
+        QCOMPARE(model->data(), QByteArray("one!"));
+    }
+
+    // A file whose outside change isn't UTF-8 is copied as it is before the
+    // next save replaces the characters Fernanda can't read
+    void anOutsideChangeThatIsNotUtf8IsCopied()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        f.write(u"a.txt"_s, "caf\xE9");
+
+        QVERIFY(f.store.flush().isEmpty());
+        QCOMPARE(model->data(), QByteArray("caf\xEF\xBF\xBD"));
+
+        auto contents = contentsUnder_(f.rescueRoot);
+        QCOMPARE(contents.size(), 2);
+        QVERIFY(contents.contains("one!"));
+        QVERIFY(contents.contains("caf\xE9"));
+    }
+
+    // A buffer whose file went stays, its views with it, while its unsaved text
+    // can't be copied
+    void aBufferIsKeptWhenItsTextCantBeCopied()
+    {
+        Fixture_ f{};
+        f.write(u"one/a.txt"_s, "a");
+        auto* model = f.open(u"one/a.txt"_s);
+        QVERIFY(model);
+        type_(model, u"!"_s);
+        QSignalSpy removed(model, &AbstractFileModel::removedFromDisk);
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+
+        QCOMPARE(f.store.applyRemoval(f.key(u"one"_s)), 0);
+        QCOMPARE(removed.count(), 0);
+        QCOMPARE(model->data(), QByteArray("a!"));
+
+        unblock_(f.recoveryRoot);
+
+        QCOMPARE(f.store.applyRemoval(f.key(u"one"_s)), 1);
+        QCOMPARE(removed.count(), 1);
+        QCOMPARE(contentsUnder_(f.recoveryRoot), QList<QByteArray>{ "a!" });
+    }
+
+    // A move onto the place of such a buffer must wait for it, so the two never
+    // share a key. A buffer whose file is there isn't touched
+    void discardGoneRefusesTextItCantCopy()
+    {
+        Fixture_ f{};
+        f.write(u"gone.txt"_s, "gone");
+        f.write(u"here.txt"_s, "here");
+        auto* gone = f.open(u"gone.txt"_s);
+        auto* here = f.open(u"here.txt"_s);
+        QVERIFY(gone && here);
+        type_(gone, u"!"_s);
+        QVERIFY(QFile::remove(f.folder.filePath(u"gone.txt"_s)));
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+
+        QVERIFY(!f.store.discardGoneAtOrUnder(f.key(u"gone.txt"_s)));
+        QCOMPARE(gone->data(), QByteArray("gone!"));
+
+        unblock_(f.rescueRoot);
+
+        QVERIFY(f.store.discardGoneAtOrUnder(PathKey::of(f.root)));
+        QCOMPARE(contentsUnder_(f.rescueRoot), QList<QByteArray>{ "gone!" });
+        QCOMPARE(f.open(u"here.txt"_s), here);
+    }
+
+    // The last view closes over text that can be neither saved nor copied. It
+    // stays in the store, which says so, and a reopened tab shows it
+    void closingTheLastViewKeepsTextThatCantBeCopied()
+    {
+        Fixture_ f{};
+        f.write(u"a.txt"_s, "one");
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        block_(f.rescueRoot);
+        block_(f.recoveryRoot);
+        auto heard = heardFrom_(f.store);
+
+        {
+            QObject view{};
+            model->addView(&view);
+            type_(model, u"!"_s);
+            f.write(u"a.txt"_s, "from outside");
+        }
+
+        QCOMPARE(heard->size(), 1);
+        QCOMPARE(heard->at(0).failed.size(), 1);
+        QCOMPARE(f.open(u"a.txt"_s), model);
+        QCOMPARE(model->data(), QByteArray("one!"));
     }
 };
 

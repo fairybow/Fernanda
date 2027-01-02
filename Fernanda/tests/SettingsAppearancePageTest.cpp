@@ -65,7 +65,9 @@ private:
         QTemporaryDir snapshotsFolder{};
         QTemporaryDir backupsFolder{};
 
-        BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
+        BufferStore store{ Coco::Path(rescueFolder.path()),
+                           Coco::Path(rescueFolder.path()) / "recovery",
+                           nullptr };
         Vault vault{ Coco::Path(vaultFolder.path()),
                      &store,
                      Coco::Path(snapshotsFolder.path()),

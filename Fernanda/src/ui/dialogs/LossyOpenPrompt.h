@@ -156,7 +156,8 @@ confirm(const Coco::Path& relative, const QByteArray& data, QWidget* parent)
             "Fernanda reads only UTF-8. Opening this file saves it as UTF-8 "
             "right away, and every character Fernanda can't read (often curly "
             "quotes, dashes, and accented letters) is permanently replaced "
-            "with \uFFFD.\n\n"
+            "with \uFFFD. Fernanda keeps a copy of the original file in Rescue "
+            "Copies.\n\n"
             "To keep those characters, cancel, then re-save the file as UTF-8 "
             "in another program first."));
 

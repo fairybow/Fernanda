@@ -16,6 +16,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QIODevice>
@@ -77,13 +78,17 @@ private:
     // Paths given to these functions are relative to the folder.
     //
     // The store is declared after the folders so it is destroyed first. Its
-    // rescue copies go in a folder of their own
+    // rescue copies and its recovery copies each go in a folder of their own
     struct Fixture_
     {
         QTemporaryDir folder{};
         Coco::Path root{ folder.path() };
         QTemporaryDir rescueFolder{};
-        BufferStore store{ Coco::Path(rescueFolder.path()), nullptr };
+        QTemporaryDir appData{};
+        Coco::Path recoveryRoot = Coco::Path(appData.path()) / "recovery";
+        BufferStore store{ Coco::Path(rescueFolder.path()),
+                           recoveryRoot,
+                           nullptr };
 
         // Written the way most editors and sync tools save: to a temporary
         // file that then replaces the original
@@ -162,6 +167,42 @@ private:
         cursor.insertText(text);
     }
 
+    // Make a file refuse to be read or saved, as one another program has locked
+    // would, on any platform and for any user: a folder with something in it
+    // takes its place
+    static void lock_(const Fixture_& f, const QString& relative)
+    {
+        QVERIFY(QFile::remove(f.folder.filePath(relative)));
+        QVERIFY(QDir(f.folder.path()).mkpath(relative + u"/in the way"_s));
+    }
+
+    static void
+    unlock_(const Fixture_& f, const QString& relative, const QByteArray& bytes)
+    {
+        QVERIFY(QDir(f.folder.filePath(relative)).removeRecursively());
+        f.replace(relative, bytes);
+    }
+
+    // What every copy in the recovery folder holds
+    [[nodiscard]] static QList<QByteArray> recovered_(const Fixture_& f)
+    {
+        QList<QByteArray> contents{};
+        QDirIterator it(
+            f.recoveryRoot.toQString(),
+            QDir::Files,
+            QDirIterator::Subdirectories);
+
+        while (it.hasNext()) {
+            QFile file(it.next());
+
+            if (file.open(QIODevice::ReadOnly)) {
+                contents << file.readAll();
+            }
+        }
+
+        return contents;
+    }
+
     [[nodiscard]] static QByteArray pngBytes_(Qt::GlobalColor color)
     {
         QImage image(2, 2, QImage::Format_RGB32);
@@ -176,6 +217,96 @@ private:
     }
 
 private slots:
+    // --- Recovery -----------------------------------------------------------
+
+    // Typing in a file that can't be saved is on disk all the same, in one copy
+    // that keeps up with it. The save is tried again with no more typing, and
+    // the copy goes once it's done
+    void typingIsKeptInRecoveryWhileItsFileCantBeSaved()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one");
+        f.store.setAutosaveTiming(100, NEVER_MS_, 300);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        lock_(f, u"a.txt"_s);
+
+        type_(model, u"!"_s);
+        QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!" });
+
+        type_(model, u"?"_s);
+        QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!?" });
+        QVERIFY(model->isModified());
+
+        unlock_(f, u"a.txt"_s, "one");
+        QTRY_COMPARE(f.read(u"a.txt"_s), QByteArray("one!?"));
+        QVERIFY(!model->isModified());
+        QVERIFY(!f.recoveryRoot.exists());
+    }
+
+    // The same for typing while Git has the file, until the release saves it
+    void typingIsKeptInRecoveryWhileHeld()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one");
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+
+        auto folder = PathKey::of(f.root);
+        f.store.holdAtOrUnder(folder);
+        type_(model, u"!"_s);
+        QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!" });
+        QCOMPARE(f.read(u"a.txt"_s), QByteArray("one"));
+
+        f.store.releaseAtOrUnder(folder);
+        QTRY_COMPARE(f.read(u"a.txt"_s), QByteArray("one!"));
+        QVERIFY(!f.recoveryRoot.exists());
+    }
+
+    // Undone back to what the file holds, there's nothing left to recover
+    void undoneTypingLeavesRecovery()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one");
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        lock_(f, u"a.txt"_s);
+        type_(model, u"!"_s);
+        QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!" });
+
+        model->undo(nullptr);
+        QVERIFY(!model->isModified());
+        QVERIFY(!f.recoveryRoot.exists());
+    }
+
+    // Copied to the rescue folder, the text needs no second copy in recovery,
+    // then or at a later retry. More typing does
+    void rescuedTextLeavesRecovery()
+    {
+        Fixture_ f{};
+        f.replace(u"a.txt"_s, "one");
+        f.store.setAutosaveTiming(100, NEVER_MS_, 100);
+
+        auto* model = f.open(u"a.txt"_s);
+        QVERIFY(model);
+        lock_(f, u"a.txt"_s);
+        type_(model, u"!"_s);
+        QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!" });
+
+        QCOMPARE(f.store.rescueAll().copies.size(), 1);
+        QVERIFY(!f.recoveryRoot.exists());
+        QTest::qWait(SETTLE_MS_);
+        QVERIFY(!f.recoveryRoot.exists());
+
+        type_(model, u"?"_s);
+        QTRY_COMPARE(recovered_(f), QList<QByteArray>{ "one!?" });
+    }
+
     // --- Saving after typing ------------------------------------------------
 
     // The debounce: a save follows a pause in typing
@@ -183,7 +314,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "hello");
-        f.store.setAutosaveTiming(100, NEVER_MS_);
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -203,7 +334,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "hello");
-        f.store.setAutosaveTiming(NEVER_MS_, 300);
+        f.store.setAutosaveTiming(NEVER_MS_, 300, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -219,7 +350,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "hello");
-        f.store.setAutosaveTiming(NEVER_MS_, 200);
+        f.store.setAutosaveTiming(NEVER_MS_, 200, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -238,7 +369,7 @@ private slots:
         Fixture_ f{};
         f.replace(u"a.txt"_s, "a");
         f.replace(u"one/b.txt"_s, "b");
-        f.store.setAutosaveTiming(100, NEVER_MS_);
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
 
         auto* a = f.open(u"a.txt"_s);
         auto* b = f.open(u"one/b.txt"_s);
@@ -313,7 +444,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -333,7 +464,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(100, NEVER_MS_);
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -362,7 +493,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(100, NEVER_MS_);
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -386,7 +517,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -483,7 +614,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -541,7 +672,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"box/a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"box/a.txt"_s);
         QVERIFY(model);
@@ -578,7 +709,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -609,7 +740,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -633,7 +764,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -690,7 +821,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(100, NEVER_MS_);
+        f.store.setAutosaveTiming(100, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -713,7 +844,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"one/two/a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"one/two/a.txt"_s);
         QVERIFY(model);
@@ -735,7 +866,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);
@@ -767,7 +898,7 @@ private slots:
     {
         Fixture_ f{};
         f.replace(u"a.txt"_s, "one\n");
-        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_);
+        f.store.setAutosaveTiming(NEVER_MS_, NEVER_MS_, NEVER_MS_);
 
         auto* model = f.open(u"a.txt"_s);
         QVERIFY(model);

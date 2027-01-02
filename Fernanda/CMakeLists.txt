@@ -276,6 +276,7 @@ set(APP_HEADERS
 
     src/core/vault/BufferStore.h
     src/core/vault/FolderOrders.h
+    src/core/vault/Recovery.h
     src/core/vault/Rescue.h
     src/core/vault/ThemeChoice.h
     src/core/vault/Vault.h

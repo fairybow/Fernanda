@@ -102,24 +102,33 @@ open_(QWidget* parent, const QString& text, const Coco::Path& folder)
 
 // Copies made while Fernanda runs: a tab closed over a file that wouldn't
 // save, a file with unsaved text deleted outside Fernanda or on a drive that
-// went away, or a file changed outside Fernanda over unsaved text. Names each
-// file copied, and each that couldn't be, by why
+// went away, a file changed outside Fernanda over unsaved text, or a file that
+// isn't UTF-8, copied as it was. Names each file copied, by why, then those
+// whose copies went to the recovery folder, and those that couldn't be copied
 inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
 {
     QStringList not_saved{};
     QStringList changed_outside{};
+    QStringList not_utf8{};
+    QStringList recovered{};
     QStringList not_saved_uncopied{};
-    QStringList changed_outside_uncopied{};
+    QStringList not_utf8_uncopied{};
     QList<Coco::Path> folders{};
 
     for (const auto& rescue : rescues) {
+        auto original = rescue.reason == Rescue::Reason::NotUtf8;
         auto changed = rescue.reason == Rescue::Reason::ChangedOutside;
-        auto& copied = changed ? changed_outside : not_saved;
-        auto& uncopied =
-            changed ? changed_outside_uncopied : not_saved_uncopied;
+        auto& copied = original  ? not_utf8
+                       : changed ? changed_outside
+                                 : not_saved;
+        auto& uncopied = original ? not_utf8_uncopied : not_saved_uncopied;
 
         for (const auto& copy : rescue.copies) {
             copied << copy.key.path().prettyQString();
+        }
+
+        for (const auto& copy : rescue.recovered) {
+            recovered << copy.key.path().prettyQString();
         }
 
         for (const auto& key : rescue.failed) {
@@ -131,10 +140,11 @@ inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
         }
     }
 
-    auto any_copied = !not_saved.isEmpty() || !changed_outside.isEmpty();
+    auto any_copied = !not_saved.isEmpty() || !changed_outside.isEmpty() ||
+                      !not_utf8.isEmpty();
 
-    if (!any_copied && not_saved_uncopied.isEmpty() &&
-        changed_outside_uncopied.isEmpty()) {
+    if (!any_copied && recovered.isEmpty() && not_saved_uncopied.isEmpty() &&
+        not_utf8_uncopied.isEmpty()) {
         return;
     }
 
@@ -160,24 +170,46 @@ inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
                           .arg(Internal::bulleted_(changed_outside));
     }
 
+    if (!not_utf8.isEmpty()) {
+        paragraphs << QCoreApplication::translate(
+                          "RescueNotice",
+                          "These files aren't in UTF-8, the only encoding "
+                          "Fernanda reads, so some of their characters can't "
+                          "be shown or saved. Fernanda kept copies of the "
+                          "files as they were in Rescue Copies:%1")
+                          .arg(Internal::bulleted_(not_utf8));
+    }
+
+    if (!recovered.isEmpty()) {
+        paragraphs << QCoreApplication::translate(
+                          "RescueNotice",
+                          "Fernanda made copies of these files because your "
+                          "latest changes couldn't be saved to them or were "
+                          "about to be replaced. It couldn't write to Rescue "
+                          "Copies, so the copies are in its recovery folder. "
+                          "It will move them to Rescue Copies the next time it "
+                          "starts, if it can:%1")
+                          .arg(Internal::bulleted_(recovered));
+    }
+
     if (!not_saved_uncopied.isEmpty()) {
         paragraphs << QCoreApplication::translate(
                           "RescueNotice",
                           "Fernanda couldn't save your latest changes to "
-                          "these files, or make copies of them, so those "
-                          "changes may be lost:%1")
+                          "these files, or make copies of them. It still has "
+                          "them: leave Fernanda open, and open each file again "
+                          "to see them:%1")
                           .arg(Internal::bulleted_(not_saved_uncopied));
     }
 
-    if (!changed_outside_uncopied.isEmpty()) {
+    if (!not_utf8_uncopied.isEmpty()) {
         paragraphs << QCoreApplication::translate(
                           "RescueNotice",
-                          "These files changed outside Fernanda before "
-                          "your latest changes to them were saved, and "
-                          "Fernanda couldn't make copies of your versions. "
-                          "Undo in each file still brings them back, so "
-                          "copy them somewhere safe before closing it:%1")
-                          .arg(Internal::bulleted_(changed_outside_uncopied));
+                          "Fernanda didn't open these files. They aren't in "
+                          "UTF-8, so opening one saves over characters it "
+                          "can't read, and Fernanda couldn't make copies of "
+                          "them first:%1")
+                          .arg(Internal::bulleted_(not_utf8_uncopied));
     }
 
     if (any_copied) {
@@ -189,7 +221,9 @@ inline void openForRescues(QWidget* parent, const QList<Rescue>& rescues)
     Internal::open_(
         parent,
         paragraphs.join(u"\n\n"_s),
-        Internal::folderToShow_(folders));
+        folders.isEmpty() && !recovered.isEmpty()
+            ? AppDirs::recovery()
+            : Internal::folderToShow_(folders));
 }
 
 // Copies made as Fernanda last closed, at quit or logout, told at the next

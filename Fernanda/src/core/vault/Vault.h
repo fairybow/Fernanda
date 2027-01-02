@@ -932,6 +932,16 @@ private:
         auto old_path = oldKey.path();
         auto new_path = newKey.path();
 
+        // A file deleted outside Fernanda a moment ago may still have a buffer
+        // at the new place. Its unsaved text is copied before it makes way
+        if (!bufferStore_->discardGoneAtOrUnder(newKey)) {
+            WARN(
+                "Relocation to {} refused — unsaved text there can't be "
+                "copied!",
+                newKey.path());
+            return {};
+        }
+
         // Every watch inside the entry goes first, the buffers' and every
         // vault tree's, this one's included (BufferStore::unwatchAtOrUnder
         // says why)

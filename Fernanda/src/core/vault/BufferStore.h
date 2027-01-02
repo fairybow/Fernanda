@@ -37,6 +37,7 @@
 #include "core/files/Io.h"
 #include "core/files/PathKey.h"
 #include "core/files/UniqueChildPath.h"
+#include "core/vault/Recovery.h"
 #include "core/vault/Rescue.h"
 #include "core/vault/VaultName.h"
 #include "core/vault/VaultTreeModel.h"
@@ -71,11 +72,18 @@ using namespace Qt::StringLiterals;
 // and hands them to setData() on open, and reads data() back to write. One
 // place writes, so one place suppresses the watcher's self-write.
 //
-// Unsaved text that can't reach its own file is copied into the rescue folder
-// given at construction (rescue), so it's never lost: when a closing window
-// asks, at quit and logout, when a last view's save fails, when a buffer
-// with unsaved text is dropped because its file went, and when a change from
-// outside Fernanda is taken in over unsaved text.
+// Unsaved text leaves memory only once it's on disk, in its own file or in a
+// copy. Two folders, given at construction, take the copies:
+//
+// - Recovery, while a file can't be saved and its buffer is still here. The
+//   copy is kept up to date, and deleted once the file is saved (saveModel_)
+// - Rescue copies, when the text is about to have no buffer, or the user is
+//   closing what shows it (rescue), and when a change from outside Fernanda is
+//   taken in over it. If this folder can't be written, recovery takes these too
+//
+// When neither can be written, whatever would have dropped the text waits: an
+// outside change isn't taken in, and a buffer whose file went stays, and both
+// are tried again with the next save.
 //
 // See docs/Architecture.md, "Saving" and "Watching the filesystem".
 class BufferStore : public QObject
@@ -83,9 +91,13 @@ class BufferStore : public QObject
     Q_OBJECT
 
 public:
-    BufferStore(const Coco::Path& rescueDir, QObject* parentApp)
+    BufferStore(
+        const Coco::Path& rescueDir,
+        const Coco::Path& recoveryDir,
+        QObject* parentApp)
         : QObject(parentApp)
         , rescueDir_(rescueDir)
+        , recovery_(recoveryDir)
     {
         setup_();
     }
@@ -104,9 +116,10 @@ public:
     //
     // Returns nullptr for a file Fernanda won't open: an empty key, an
     // unsupported type, an unreadable file (gone since listed, or locked), or
-    // non-UTF-8 text whose open the caller declined. This is the AUTHORITATIVE
-    // refusal: the tree's and FileSwitcher's hiding is advisory, and every
-    // open path comes through here.
+    // non-UTF-8 text whose open the caller declined, or whose original couldn't
+    // be copied first. This is the AUTHORITATIVE refusal: the tree's and
+    // FileSwitcher's hiding is advisory, and every open path comes through
+    // here.
     //
     // confirmLossyOpen is asked only on a fresh read that fails to decode. An
     // open buffer returns before that, so it never prompts twice
@@ -158,6 +171,18 @@ public:
             return nullptr;
         }
 
+        // Opened, the file is saved as UTF-8 below, and the characters that
+        // can't be read are gone from it. So the file is copied as it is first,
+        // or not opened
+        if (decodes_lossily) {
+            auto original = copyOriginal_(key, *data);
+            emit rescued(original);
+
+            if (!original.failed.isEmpty()) {
+                return nullptr;
+            }
+        }
+
         // Dispatch by file type. The dedup above means one buffer per file
         // regardless of type
         auto* model = makeModel_(key, type);
@@ -177,11 +202,14 @@ public:
         // and every later open, eviction, and workspace restore sees a clean
         // file with nothing to ask. Marked dirty first because setData left it
         // clean and writeModel_ leaves the flag alone on failure: a failed
-        // write must stay dirty so the exit sweeps retry it, not sit clean and
+        // write must stay dirty so autosave retries it, not sit clean and
         // unsaved where no autosave pass looks
         if (decodes_lossily) {
             model->setModified(true);
-            writeModel_(model);
+
+            if (saveModel_(model) != WriteResult_::Settled) {
+                onModelContentChanged_();
+            }
         }
 
         // Every edit re-arms the debounce. Connected AFTER setData so the
@@ -202,7 +230,10 @@ public:
             onLastViewClosed_(model);
         });
 
-        // A buffer its last view's close couldn't save (onLastViewClosed_)
+        // With nothing unsaved, by a save, a reload, or an undo back to what
+        // was last saved, the buffer needs no recovery copy.
+        //
+        // And a buffer its last view's close couldn't save (onLastViewClosed_)
         // stays with no view until it is saved some other way: written by a
         // later save, or reloaded with Git's version when a hold is released.
         // Then it's closed as its last view's close would have closed it
@@ -212,6 +243,7 @@ public:
             this,
             [this, model](bool modified) {
                 if (!modified) {
+                    recovery_.drop(model->key());
                     maybeCloseSavedViewless_(model);
                 }
             });
@@ -274,14 +306,18 @@ public:
     // exactly what a save would have written. The buffer stays as it is, and
     // keeps trying its own file.
     //
+    // When the rescue folder can't be written, the copy is left in the recovery
+    // folder instead (Rescue::recovered).
+    //
     // A buffer with nothing unsaved is passed over, and so is one whose
     // unsaved text was already copied as it is now, while that copy is still
     // where it was written, so a window's close, its views closing, and the
     // quit after it make one copy between them
 
     // These files' buffers, for a window closing over files that won't save.
-    // A key with no buffer is passed over. Announces nothing: the caller says
-    // what it did
+    // A key with no buffer is passed over. The caller says what it did. Only
+    // copies that went to the recovery folder are announced, since a caller
+    // asks its question before it can know that
     Rescue rescue(const QList<PathKey>& keys)
     {
         QList<AbstractFileModel*> models{};
@@ -292,7 +328,16 @@ public:
             }
         }
 
-        return rescueModels_(models, Rescue::Reason::NotSaved);
+        auto result = rescueModels_(models, Rescue::Reason::NotSaved);
+
+        if (!result.recovered.isEmpty()) {
+            Rescue elsewhere{};
+            elsewhere.reason = result.reason;
+            elsewhere.recovered = result.recovered;
+            emit rescued(elsewhere);
+        }
+
+        return result;
     }
 
     // Every buffer, for quit and logout, after the final flush: whatever it
@@ -387,6 +432,22 @@ public:
         }
     }
 
+    // Before a disk op moves something to entry: a buffer there, or under it,
+    // whose file is gone was deleted outside Fernanda, and the watcher hasn't
+    // reported it yet. It's discarded as that report would discard it, so no
+    // key holds two buffers after the move. False when one has unsaved text
+    // that can't be copied; the move must then not go ahead
+    [[nodiscard]] bool discardGoneAtOrUnder(const PathKey& entry)
+    {
+        for (auto* model : modelsAtOrUnder_(entry)) {
+            if (!model->key().path().exists() && !discardModel_(model)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     // After the disk op moved oldEntry to newEntry. Every tree moves its row
     // (VaultTreeModel::applyRelocation), keeping the entry and what's under it
     // expanded and selected; a tree left to its watcher would re-list and show
@@ -453,13 +514,14 @@ public:
     // While something outside Fernanda rewrites files at or under entry (a Git
     // switch, pull, or discard), the store leaves their buffers alone.
     //
-    // Autosave skips them, so typing stays in the buffer. An autosave would
-    // find the other program's write and take it in, which could be before it
-    // was finished, and again after. A buffer whose last view closes isn't
-    // written either: it stays in the store until the release
-    // (onLastViewClosed_). Writes asked for outright (a flush, a window
-    // closing) still happen, so text is never dropped, and a file gone
-    // meanwhile is never written back (writeModel_).
+    // Autosave doesn't write them, so typing stays in the buffer, with a copy
+    // in recovery (Recovery) until the release. An autosave would find the
+    // other program's write and take it in, which could be before it was
+    // finished, and again after. A buffer whose last view closes isn't written
+    // either: it stays in the store until the release (onLastViewClosed_).
+    // Writes asked for outright (a flush, a window closing) still happen, so
+    // text is never dropped, and a file gone meanwhile is never written back
+    // (writeModel_).
     //
     // The watcher's reports wait for the release too (reconcileOne_). A file
     // removed and put back (a discard trashes it, Git restores it) would
@@ -555,30 +617,35 @@ public:
     // under it follow their files, so every view on them closes, in every
     // window. A tree whose vault folder was inside the entry has no row for
     // it and does nothing; App closes that vault's window when it hears
-    // entryRemoved, announced last. Returns how many buffers went
+    // entryRemoved, announced last. Returns how many buffers went. One whose
+    // unsaved text can't be copied stays (discardModel_)
     qsizetype applyRemoval(const PathKey& entry)
     {
         for (auto* tree : trees_) {
             tree->applyRemoval(spelledIn_(tree, entry));
         }
 
-        auto affected = modelsAtOrUnder_(entry);
+        qsizetype discarded = 0;
 
-        for (auto* model : affected) {
-            discardModel_(model);
+        for (auto* model : modelsAtOrUnder_(entry)) {
+            if (discardModel_(model)) {
+                ++discarded;
+            }
         }
 
         emit entryRemoved(entry);
-        return affected.size();
+        return discarded;
     }
 
     // Adjust the while-typing autosave: the debounce (write this long after
-    // typing pauses) and the ceiling (write ANYWAY this long into unbroken
-    // input). Not a saved setting yet
-    void setAutosaveTiming(int debounceMs, int ceilingMs)
+    // typing pauses), the ceiling (write ANYWAY this long into unbroken
+    // input), and the retry (try again this long after a save that failed). Not
+    // a saved setting yet
+    void setAutosaveTiming(int debounceMs, int ceilingMs, int retryMs)
     {
         autosaveDebounceMs_ = debounceMs;
         autosaveCeilingMs_ = ceilingMs;
+        autosaveRetryMs_ = retryMs;
     }
 
 signals:
@@ -601,15 +668,21 @@ signals:
     void holdStarted(const PathKey& entry);
     void holdReleased(const PathKey& entry);
 
-    // Rescue copies made on the store's own account: a buffer's last view
-    // closed and its save failed, a buffer with unsaved text was dropped
-    // because its file went, or a change from outside was taken in over
-    // unsaved text. Not emitted for rescue or rescueAll
+    // Copies made on the store's own account: a buffer's last view closed and
+    // its save failed, a buffer with unsaved text was dropped because its file
+    // went, a change from outside was taken in over unsaved text, or a file
+    // that isn't UTF-8 was opened or taken in. Failures are included for a last
+    // view's close, and for an open, which they refuse. Not emitted for
+    // rescueAll, and for rescue only as it says
     void rescued(const Rescue& rescue);
 
 private:
     // Where rescue copies go. Made when the first copy is written
     Coco::Path rescueDir_;
+
+    // Copies of unsaved text whose file can't be saved (saveModel_), and of
+    // what the rescue folder can't take (copyOut_)
+    Recovery recovery_;
 
     // A buffer's last rescue copy: a hash of the bytes copied and where they
     // went, so the same unsaved text isn't copied twice while that copy is
@@ -710,6 +783,10 @@ private:
     int autosaveDebounceMs_ = 1000;
     int autosaveCeilingMs_ = 3000;
 
+    // How long after a failed autosave the next is tried, if no edit brings it
+    // sooner. Whatever stopped it (a locked file, a full disk) may have cleared
+    int autosaveRetryMs_ = 10 * 1000;
+
     void setup_()
     {
         // fileChanged drives external reload and deletion — coalesced, since
@@ -767,10 +844,8 @@ private:
     // below oldBase moves under newBase. The map key, disk hash, and watch
     // move, then the identity, which retitles the views.
     //
-    // The disk op refuses an existing target, so a buffer already at the new
-    // key is one whose file was deleted outside Fernanda before the watcher's
-    // report was reconciled. It's discarded as that reconcile would, so no key
-    // holds two buffers and the moved one doesn't take the other's disk hash.
+    // No other buffer is at the new key: the disk op refuses an existing
+    // target, and discardGoneAtOrUnder cleared any whose file was gone.
     //
     // Each entry is removed before it's put back: after a case-only change,
     // where case is ignored, the keys are equal, and inserting first would keep
@@ -783,9 +858,9 @@ private:
         auto old_key = model->key();
         auto new_key = old_key.rebased(oldBase, newBase);
 
-        if (auto* stale = models_.value(new_key); stale && stale != model) {
-            discardModel_(stale);
-        }
+        ASSERT(
+            models_.value(new_key, model) == model,
+            "A buffer moved onto another's key!");
 
         models_.remove(old_key);
         models_.insert(new_key, model);
@@ -798,6 +873,7 @@ private:
             rescuedCopies_.insert(new_key, copy);
         }
 
+        recovery_.rekey(old_key, new_key);
         model->renameTo(new_key);
         rewatch_(model);
     }
@@ -815,9 +891,11 @@ private:
 
     // What writeModel_ did. Settled: nothing in the buffer is unsaved. Its text
     // was written, or another program had changed the file, and that was taken
-    // in instead. FileGone isn't a save failure: the file was deleted or moved
-    // outside Fernanda — or its folder was — and the watcher hasn't reported
-    // it. Callers that report failures leave it out
+    // in instead. Failed: its text is still unsaved, because the file couldn't
+    // be read or written, or because it holds an outside change that can't be
+    // taken in until this text is copied. FileGone isn't a save failure: the
+    // file was deleted or moved outside Fernanda — or its folder was — and the
+    // watcher hasn't reported it. Callers that report failures leave it out
     enum class WriteResult_
     {
         Settled,
@@ -825,10 +903,46 @@ private:
         FileGone
     };
 
-    // The single write site: the debounce, the ceiling, and every flush come
-    // through here, so the hash the watcher's reports are checked against
-    // (lastDiskHash_) is recorded, and a failure reported, in one place. On
-    // failure the model stays dirty, and the next save retries.
+    // Write a buffer to its file, or, when that fails, keep its text in the
+    // recovery folder. Every save comes through here: autosave, a flush, and a
+    // last view's close
+    WriteResult_ saveModel_(AbstractFileModel* model)
+    {
+        auto result = writeModel_(model);
+
+        if (result == WriteResult_::Failed) {
+            recover_(model);
+        }
+
+        return result;
+    }
+
+    // Keep a buffer's unsaved text in the recovery folder. Text already in a
+    // rescue copy is on disk, and isn't copied again
+    void recover_(const AbstractFileModel* model)
+    {
+        auto key = model->key();
+        auto bytes = model->data();
+
+        if (!isRescued_(key, qHash(bytes))) {
+            recovery_.keep(key, bytes);
+        }
+    }
+
+    // Whether the buffer's last rescue copy holds these bytes, and is still
+    // where it was written
+    [[nodiscard]] bool isRescued_(const PathKey& key, size_t hash) const
+    {
+        auto it = rescuedCopies_.constFind(key);
+
+        return it != rescuedCopies_.constEnd() && it->hash == hash &&
+               it->path.exists();
+    }
+
+    // The single write site: every save comes through here (saveModel_), so the
+    // hash the watcher's reports are checked against (lastDiskHash_) is
+    // recorded, and a failure reported, in one place. On failure the model
+    // stays dirty, and the next save retries.
     //
     // It only OVERWRITES. A live buffer's file is always on disk, so a missing
     // one was deleted or moved outside Fernanda, perhaps with a parent folder,
@@ -882,9 +996,10 @@ private:
         }
 
         if (qHash(*disk) != lastDiskHash_.value(key) && *disk != bytes) {
-            adoptOutsideChange_(model, *disk);
             watcher_->addPath(q_abs);
-            return WriteResult_::Settled;
+
+            return adoptOutsideChange_(model, *disk) ? WriteResult_::Settled
+                                                     : WriteResult_::Failed;
         }
 
         // Drop the watch across our own write. On Windows QSaveFile's atomic
@@ -932,11 +1047,18 @@ private:
     // kept closed buffer leaves keptClosed_ with it.
     //
     // A buffer with unsaved text (typing the file's deletion beat to disk, or
-    // a drive pulled out) is copied first, so nothing typed goes with it
-    void discardModel_(AbstractFileModel* model)
+    // a drive pulled out) is copied first, so nothing typed goes with it. If it
+    // can't be copied, the buffer and its views stay, and this returns false.
+    // The next save finds the file gone and brings it back here
+    bool discardModel_(AbstractFileModel* model)
     {
-        if (model->isModified()) {
-            rescueAndAnnounce_({ model }, Rescue::Reason::NotSaved);
+        if (!copyUnsaved_(model, Rescue::Reason::NotSaved)) {
+            WARN(
+                this,
+                "{} is gone, and its unsaved text can't be copied. Buffer "
+                "kept!",
+                model->key().path());
+            return false;
         }
 
         auto key = model->key();
@@ -946,8 +1068,10 @@ private:
         watcher_->removePath(key.path().toQString());
         lastDiskHash_.remove(key);
         rescuedCopies_.remove(key);
+        recovery_.drop(key);
         model->notifyRemovedFromDisk();
         model->deleteLater();
+        return true;
     }
 
     // A model's last view closed (as when its last tab closes, or a tab's file
@@ -963,7 +1087,7 @@ private:
     //     release takes Git's version in as an undoable change, or autosave
     //     writes the buffer if Git left the file alone
     //   - The write failed: writeModel_ logged it, the text is copied (rescue),
-    //     and the exit sweeps retry it
+    //     and autosave and the exit sweeps retry it
     //   - Its file is gone: the reconcile pass writeModel_ queued discards it,
     //     copying the text first
     //
@@ -990,10 +1114,15 @@ private:
         }
 
         if (model->isModified()) {
-            auto result = writeModel_(model);
+            auto result = saveModel_(model);
 
             if (result == WriteResult_::Failed) {
-                rescueAndAnnounce_({ model }, Rescue::Reason::NotSaved);
+                auto rescue =
+                    rescueModels_({ model }, Rescue::Reason::NotSaved);
+
+                if (!rescue.isEmpty()) {
+                    emit rescued(rescue);
+                }
             }
 
             if (result != WriteResult_::Settled) {
@@ -1090,8 +1219,7 @@ private:
     {
         Rescue result{};
         result.reason = reason;
-        auto folder =
-            rescueDir_ / Coco::Time::nowQString(u"yyyy-MM-dd HH-mm-ss"_s);
+        auto folder = newRescueFolder_();
 
         for (auto* model : models) {
             if (!model->isModified()) {
@@ -1102,57 +1230,104 @@ private:
             auto bytes = model->data();
             auto hash = qHash(bytes);
 
-            if (auto it = rescuedCopies_.constFind(key);
-                it != rescuedCopies_.constEnd() && it->hash == hash &&
-                it->path.exists()) {
+            if (isRescued_(key, hash)) {
                 continue;
             }
 
-            auto planned = folder / rescuePathOf_(key);
-            auto path = uniqueChildPath(
-                planned.parent(),
-                planned.stemQString(),
-                planned.extQString());
+            auto path = copyOut_(key, key, bytes, folder, result);
 
-            if (!Io::write(bytes, path, Io::CreateDirs::Yes)) {
-                CRITICAL(
-                    this,
-                    "Couldn't write a rescue copy of {} to {}!",
-                    key.path().prettyQString(),
-                    path.prettyQString());
-
-                result.failed << key;
-                continue;
+            if (!path.isEmpty()) {
+                rescuedCopies_.insert(key, { hash, path });
             }
-
-            rescuedCopies_.insert(key, { hash, path });
-            result.copies << Rescue::Copy{ key, path };
-
-            INFO(
-                this,
-                "Rescue copy of {} written to {}",
-                key.path().prettyQString(),
-                path.prettyQString());
-        }
-
-        if (!result.copies.isEmpty()) {
-            result.folder = folder;
         }
 
         return result;
     }
 
-    // A rescue on the store's own account, announced when it copied or failed
-    // to copy anything
-    void rescueAndAnnounce_(
-        const QList<AbstractFileModel*>& models,
-        Rescue::Reason reason)
+    // Copy a file as it is on disk, for one that isn't UTF-8, before Fernanda
+    // saves over it. Beside any copy of its unsaved text, and named apart from
+    // it: "Notes (original).txt"
+    [[nodiscard]] Rescue
+    copyOriginal_(const PathKey& key, const QByteArray& bytes)
     {
-        auto result = rescueModels_(models, reason);
+        Rescue result{};
+        result.reason = Rescue::Reason::NotUtf8;
+
+        auto path = key.path();
+        auto place = PathKey::of(
+            path.parent() /
+            (path.stemQString() + u" (original)"_s + path.extQString()));
+
+        copyOut_(key, place, bytes, newRescueFolder_(), result);
+        return result;
+    }
+
+    // Write one copy and add it to result: into folder, a rescue's, or, when
+    // that refuses it, into the recovery folder, to stay there. key is the file
+    // it's a copy of, and place where it's filed, as if it were a file there.
+    // Returns where it went, empty when both refused
+    Coco::Path copyOut_(
+        const PathKey& key,
+        const PathKey& place,
+        const QByteArray& bytes,
+        const Coco::Path& folder,
+        Rescue& result)
+    {
+        auto planned = folder / rescuePathOf_(place);
+        auto path = uniqueChildPath(
+            planned.parent(),
+            planned.stemQString(),
+            planned.extQString());
+
+        if (Io::write(bytes, path, Io::CreateDirs::Yes)) {
+            recovery_.drop(place);
+            result.folder = folder;
+            result.copies << Rescue::Copy{ key, path };
+            INFO(this, "Rescue copy of {} written to {}", key.path(), path);
+            return path;
+        }
+
+        if (recovery_.keep(place, bytes)) {
+            auto kept = recovery_.release(place);
+            result.recovered << Rescue::Copy{ key, kept };
+            WARN(
+                this,
+                "Couldn't write a rescue copy of {} to {}. It's in {}!",
+                key.path(),
+                path,
+                kept);
+            return kept;
+        }
+
+        CRITICAL(this, "Couldn't write a copy of {} anywhere!", key.path());
+        result.failed << key;
+        return {};
+    }
+
+    // The folder a rescue made now writes into, named for this moment
+    [[nodiscard]] Coco::Path newRescueFolder_() const
+    {
+        return rescueDir_ / Coco::Time::nowQString(u"yyyy-MM-dd HH-mm-ss"_s);
+    }
+
+    // Copy a buffer's unsaved text, if it has any, because the buffer is about
+    // to lose it, and announce the copy. Returns whether the buffer may: false
+    // when the text couldn't be copied. That isn't announced, since the buffer
+    // keeps the text, and every retry would say it again
+    [[nodiscard]] bool
+    copyUnsaved_(AbstractFileModel* model, Rescue::Reason reason)
+    {
+        auto result = rescueModels_({ model }, reason);
+
+        if (!result.failed.isEmpty()) {
+            return false;
+        }
 
         if (!result.isEmpty()) {
             emit rescued(result);
         }
+
+        return true;
     }
 
     // Where a file's copy goes inside a rescue's folder: under the name of the
@@ -1174,37 +1349,19 @@ private:
         }
 
         if (innermost.isEmpty()) {
-            return fullRescuePathOf_(key);
+            return Recovery::pathInside(key);
         }
 
         return Coco::Path(vaultName(innermost.path())) /
                key.relativeTo(innermost);
     }
 
-    // A file's full path as a relative one, its root a folder: "C:/Novel/a.md"
-    // becomes "C/Novel/a.md", "//server/share/a.md" "server/share/a.md", and
-    // "/home/a.md" "home/a.md". Only a drive letter's colon goes, since a colon
-    // can be part of a name outside Windows
-    [[nodiscard]] static Coco::Path fullRescuePathOf_(const PathKey& key)
-    {
-        auto path = key.path().prettyQString();
-
-        if (path.size() > 1 && path[0].isLetter() && path[1] == u':') {
-            path.remove(1, 1);
-        }
-
-        while (path.startsWith(u'/')) {
-            path.remove(0, 1);
-        }
-
-        return path;
-    }
-
     // Either timer fired: write every dirty buffer, and stop BOTH — whichever
-    // fired cancels the other, so a burst produces one write. Failures are
-    // logged in writeModel_ and left dirty; the next edit re-arms and retries,
-    // and focus-loss/exit are the backstops. No prompt here: the visible prompt
-    // lives on close, where it can still refuse
+    // fired cancels the other, so a burst produces one write. A buffer that
+    // fails is left dirty, its text kept in recovery (saveModel_), and tried
+    // again at the next edit or after autosaveRetryMs_. A held one is only kept
+    // in recovery: the hold's release starts its save. No prompt here: the
+    // visible prompt lives on close, where it can still refuse
     void autosave_()
     {
         TRACER;
@@ -1212,10 +1369,25 @@ private:
         autosaveDebounceTimer_->stop();
         autosaveCeilingTimer_->stop();
 
+        auto any_unsaved = false;
+
         for (auto* model : models_) {
-            if (model->isModified() && !isHeld_(model)) {
-                writeModel_(model);
+            if (!model->isModified()) {
+                continue;
             }
+
+            if (isHeld_(model)) {
+                recover_(model);
+                continue;
+            }
+
+            if (saveModel_(model) != WriteResult_::Settled) {
+                any_unsaved = true;
+            }
+        }
+
+        if (any_unsaved) {
+            autosaveDebounceTimer_->start(autosaveRetryMs_);
         }
     }
 
@@ -1258,7 +1430,7 @@ private:
     // Write one buffer if it's modified. One that isn't is Settled already
     WriteResult_ flushOne_(AbstractFileModel* model)
     {
-        return model->isModified() ? writeModel_(model) : WriteResult_::Settled;
+        return model->isModified() ? saveModel_(model) : WriteResult_::Settled;
     }
 
     // Every edit re-arms the debounce so the write lands after typing pauses.
@@ -1373,24 +1545,40 @@ private:
 
     // Take in a file another program changed, over whatever the buffer holds.
     // Found by the watcher's pass (reconcileOne_), or by a save, which looks
-    // before it writes (writeModel_)
-    void adoptOutsideChange_(AbstractFileModel* model, const QByteArray& disk)
+    // before it writes (writeModel_).
+    //
+    // Returns false, changing nothing, when what it would replace can't be
+    // copied first. The file keeps the change, and it's found again by the next
+    // save, which never writes over it
+    bool adoptOutsideChange_(AbstractFileModel* model, const QByteArray& disk)
     {
         auto path = model->key().path();
 
         // Typing not yet saved is copied before the change replaces it, so it
         // outlives the undo history that also keeps it
-        if (model->isModified()) {
-            rescueAndAnnounce_({ model }, Rescue::Reason::ChangedOutside);
+        if (!copyUnsaved_(model, Rescue::Reason::ChangedOutside)) {
+            WARN(
+                this,
+                "External change waits — unsaved text can't be copied: {}",
+                path.prettyQString());
+            return false;
         }
 
         // An external tool re-encoded the file out of UTF-8. There's no GUI
         // here to ask, so it's adopted like any external change: the
         // undecodable sequences become U+FFFD in the buffer and reach disk
-        // at the next edit. Rare, and accepted — logged so it's findable
-        // when someone asks where their quotes went
+        // at the next edit. The file is copied as it is first, so the
+        // characters they stood for aren't lost
         if (FileTypes::typeOf(path) == FileTypes::Type::Text &&
             !TextFileModel::isValidUtf8(disk)) {
+            auto original = copyOriginal_(model->key(), disk);
+
+            if (!original.failed.isEmpty()) {
+                return false;
+            }
+
+            emit rescued(original);
+
             WARN(
                 this,
                 "External change isn't valid UTF-8 — adopting lossily: {}",
@@ -1400,15 +1588,16 @@ private:
         // Adopt the external change. reloadContent routes through the prime
         // as an UNDOABLE replace, so Ctrl+Z reverts it and the next
         // autosave rewrites the buffer — the escape hatch that lets us
-        // adopt unconditionally rather than prompting. A dirty buffer's
-        // unsaved edits are exactly what undo restores, and were copied
-        // above, so nothing is lost that the user can't get back. (If a future
-        // case ever needs to BLOCK an external rewrite — a merge in progress, a
-        // protected file — the gate goes here, on model->isModified().)
+        // adopt without prompting. A dirty buffer's unsaved edits are exactly
+        // what undo restores, and were copied above, so nothing is lost that
+        // the user can't get back. (If a future case ever needs to BLOCK an
+        // external rewrite — a merge in progress, a protected file — the gate
+        // goes here, on model->isModified().)
         DEBUG(this, "External change — reload: {}", path.prettyQString());
         model->reloadContent(disk);
         lastDiskHash_.insert(model->key(), qHash(disk));
         model->notifyReloaded();
+        return true;
     }
 };
 

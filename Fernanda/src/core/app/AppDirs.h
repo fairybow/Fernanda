@@ -63,6 +63,10 @@ GEN_DIR_METHOD_(dictionaries, appData() / "dictionaries")
 
 #undef GEN_DIR_METHOD_
 
+// Unsaved text while its own file can't take it (Recovery). Made when something
+// is written there, and removed when it's empty, so it doesn't use the macro
+inline Coco::Path recovery() { return appData() / "recovery"; }
+
 // Beside the default vaults, where a writer can find them, and named with a
 // dot, so a vault opened on the folder above doesn't list them:
 //

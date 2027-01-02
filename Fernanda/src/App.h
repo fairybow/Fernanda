@@ -262,7 +262,8 @@ private:
     // Every open file's buffer, for every vault and window. Made before any
     // Vault, which is given it, and a child of App, so it outlives every
     // window and every view of its buffers
-    BufferStore* bufferStore_ = new BufferStore(AppDirs::rescueCopies(), this);
+    BufferStore* bufferStore_ =
+        new BufferStore(AppDirs::rescueCopies(), AppDirs::recovery(), this);
 
     Vault* commonVault_ = nullptr;
 
@@ -583,12 +584,11 @@ private:
         RescueNotice::openForLastExit(folders, failures);
     }
 
-    // The store copied unsaved text on its own account: a last view's save
-    // failed, or a buffer with unsaved text was dropped because its file
-    // went. Copies made in one pass (a deleted folder's files, say) arrive
-    // one by one, so they're gathered and told in one message a tick later.
-    // While quitting, they wait for onAboutToQuit_ to record them for the
-    // next launch; a quit a window refuses tells them then
+    // The store made copies on its own account, or couldn't
+    // (BufferStore::rescued says when). Copies made in one pass (a deleted
+    // folder's files, say) arrive one by one, so they're gathered and told in
+    // one message a tick later. While quitting, they wait for onAboutToQuit_ to
+    // record them for the next launch; a quit a window refuses tells them then
     void onStoreRescued_(const Rescue& rescue)
     {
         pendingRescues_ << rescue;
@@ -920,17 +920,25 @@ private:
     // Manage Vaults' rename of a vault's folder, in place. No Vault does it,
     // since the vault may not be open, so it's done here as a Vault does its
     // own (Vault::relocate_): the store lets go of every watch inside the
-    // folder, every buffer's and every tree's, then the folder is renamed, and
-    // then the store moves every tree's row and every buffer, and announces
-    // the move. From there it's any other move of a folder holding vaults:
-    // the vault's record, and its Vault if it's open or the Common Vault,
-    // follow it (followVaults_). On failure the watches come back and nothing
-    // else changes
+    // folder, every buffer's and every tree's (once any buffer left at the new
+    // place has made way), then the folder is renamed, and then the store moves
+    // every tree's row and every buffer, and announces the move. From there
+    // it's any other move of a folder holding vaults: the vault's record, and
+    // its Vault if it's open or the Common Vault, follow it (followVaults_). On
+    // failure the watches come back and nothing else changes
     bool
     renameVaultFolder_(const Coco::Path& oldRoot, const Coco::Path& newRoot)
     {
         auto old_key = PathKey::of(oldRoot);
         auto new_key = PathKey::of(newRoot);
+
+        if (!bufferStore_->discardGoneAtOrUnder(new_key)) {
+            WARN(
+                "Renaming {} refused — unsaved text at {} can't be copied!",
+                oldRoot,
+                newRoot);
+            return false;
+        }
 
         bufferStore_->unwatchAtOrUnder(old_key);
 

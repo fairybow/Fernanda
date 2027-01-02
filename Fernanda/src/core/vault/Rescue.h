@@ -23,9 +23,9 @@
 
 namespace Fernanda {
 
-// What one rescue did (BufferStore::rescue): the copies it wrote of unsaved
-// text, why, and the files it couldn't copy. A buffer whose unsaved text was
-// already copied as it is now, to a copy that's still there, is in neither list
+// What one rescue did (BufferStore::rescue): the copies it wrote, why, and the
+// files it couldn't copy. A buffer whose unsaved text was already copied as it
+// is now, to a copy that's still there, is in none of the lists
 struct Rescue
 {
     struct Copy
@@ -34,27 +34,38 @@ struct Rescue
         Coco::Path path{};
     };
 
-    // Why the text was copied: it couldn't be saved to its file, or its file
-    // changed outside Fernanda before it was saved, and the change was taken
-    // in over it
+    // Why the copies were made, or tried.
+    //
+    // - NotSaved: unsaved text couldn't be saved to its file
+    // - ChangedOutside: the file changed outside Fernanda before the text was
+    //   saved, and the change was taken in over it
+    // - NotUtf8: the file itself, as it was on disk, since Fernanda can't keep
+    //   every character in it
     enum class Reason
     {
         NotSaved,
-        ChangedOutside
+        ChangedOutside,
+        NotUtf8
     };
 
     Reason reason = Reason::NotSaved;
 
     // The folder this rescue wrote into, inside the rescue copies folder.
-    // Empty when nothing was copied
+    // Empty when nothing was copied there
     Coco::Path folder{};
 
+    // Written to the rescue copies folder
     QList<Copy> copies{};
+
+    // That folder refused them, so they're in the recovery folder (Recovery)
+    QList<Copy> recovered{};
+
+    // Neither folder took them
     QList<PathKey> failed{};
 
     [[nodiscard]] bool isEmpty() const
     {
-        return copies.isEmpty() && failed.isEmpty();
+        return copies.isEmpty() && recovered.isEmpty() && failed.isEmpty();
     }
 };
 
