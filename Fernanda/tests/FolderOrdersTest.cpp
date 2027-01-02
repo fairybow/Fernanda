@@ -456,11 +456,12 @@ private slots:
         QVERIFY(orders.applyRelocation(key_(u"Drafts"_s), key_(u"DRAFTS"_s)));
         QVERIFY(orders.write(path, Fernanda::Io::CreateDirs::No));
 
-        auto written = Fernanda::Io::read(path);
-        QVERIFY(written.contains("\"DRAFTS\""));
-        QVERIFY(written.contains("\"STORM.txt\""));
-        QVERIFY(!written.contains("\"Drafts\""));
-        QVERIFY(!written.contains("\"Storm.txt\""));
+        auto written = Fernanda::Io::tryRead(path);
+        QVERIFY(written.has_value());
+        QVERIFY(written->contains("\"DRAFTS\""));
+        QVERIFY(written->contains("\"STORM.txt\""));
+        QVERIFY(!written->contains("\"Drafts\""));
+        QVERIFY(!written->contains("\"Storm.txt\""));
     }
 
     void moveRootKeepsEveryOrder()

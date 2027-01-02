@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include <QAbstractButton>
 #include <QCoreApplication>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QString>
 #include <QStringList>
 

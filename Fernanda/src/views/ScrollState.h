@@ -30,8 +30,9 @@
 namespace Fernanda {
 
 // A view's scroll position, both axes, as it goes into workspace.json and comes
-// back. A plain value type beside ZoomState: the view holds one, and passes its
-// scroll area to it.
+// back. The view holds one, beside its ZoomState, and passes its scroll area to
+// it. It can't be copied, since a scroll waiting to be applied points back to
+// it (applyOnShow).
 //
 // A position read back waits for the view's first show, since a scroll bar has
 // no range until the view is laid out. Until then it's also what's written, so
@@ -39,6 +40,11 @@ namespace Fernanda {
 class ScrollState
 {
 public:
+    ScrollState() = default;
+
+    ScrollState(const ScrollState&) = delete;
+    ScrollState& operator=(const ScrollState&) = delete;
+
     void write(QJsonObject& state, const QAbstractScrollArea* area) const
     {
         auto position = pending_.value_or(

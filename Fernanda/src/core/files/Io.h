@@ -37,10 +37,10 @@ namespace Fernanda::Io {
 using namespace Qt::StringLiterals;
 
 // The whole file, or nullopt when it couldn't be read: missing, locked by
-// another program, or failing partway. readAll returns whatever it got before a
-// failure, so a file whose read fails is refused, never taken for a shorter
-// one, which a save would then cut the real file down to. An empty QByteArray
-// is a file that really is empty
+// another program, or failing partway. When a read fails partway, readAll
+// returns the part it got. That part is refused: taken for the whole file, it
+// would be written back at the next save, and the rest of the file lost. An
+// empty QByteArray is a file that really is empty
 inline std::optional<QByteArray> tryRead(const Coco::Path& path)
 {
     if (path.isEmpty()) {
@@ -72,12 +72,6 @@ inline std::optional<QByteArray> tryRead(const Coco::Path& path)
     }
 
     return data;
-}
-
-// Like tryRead, for a caller that takes a file it can't read as an empty one
-inline QByteArray read(const Coco::Path& path)
-{
-    return tryRead(path).value_or(QByteArray{});
 }
 
 COCO_BOOL(CreateDirs)

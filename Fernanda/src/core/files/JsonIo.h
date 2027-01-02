@@ -37,7 +37,8 @@
 //
 //   - One the user would mend, or that's shared through Git (a vault's
 //     settings, its folder orders, its writing history) is left as it is, and
-//     not written until it reads again. Its owner uses tryRead.
+//     not written: folder orders until the file reads again, the others until
+//     the vault next opens. Its owner uses tryRead.
 //   - One Fernanda can't go on without saving (fernanda.json, workspace.json)
 //     is moved out of the way. Its owner uses readOrSetAside
 namespace Fernanda::JsonIo {

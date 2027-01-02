@@ -403,11 +403,11 @@ private:
             this,
             &VaultWindow::saveWorkspaceNow);
 
-        auto* tree = tabPaneTree();
+        wireWindow_(this);
 
         // The tree is BaseWindow's. It opens as a single empty leaf — underlay
         // showing, no tabs — until workspace restore or the user adds one
-        wireWindow_(this);
+        auto* tree = tabPaneTree();
 
         // Sidebar left, editor tree centre. WorkspaceFile persists the split
         // sizes; the values here are the first-run defaults
@@ -1967,8 +1967,8 @@ private:
     // bar, and colors follow the vault's settings. Called before the window
     // has any pages.
     //
-    // The window is the context of what acts on it, so those connections go
-    // with it. The vault outlives them all, and this window its pop-outs
+    // Capturing this is safe: a pop-out never outlives this window, which
+    // closes its pop-outs as it closes
     void wireWindow_(BaseWindow* window)
     {
         auto* tree = window->tabPaneTree();

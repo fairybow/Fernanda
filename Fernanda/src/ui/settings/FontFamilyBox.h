@@ -67,8 +67,9 @@ public:
     [[nodiscard]] QString family() const { return currentData().toString(); }
 
 private:
-    // A database family name without its "[Foundry]" suffix. Linux lists a
-    // family once for each foundry it has it from
+    // A database family name without its "[Foundry]" suffix. On Linux, a family
+    // installed from two foundries is listed twice, with the foundry added to
+    // tell them apart
     [[nodiscard]] static QString familyOf_(const QString& family)
     {
         auto foundry = family.lastIndexOf(u" ["_s);

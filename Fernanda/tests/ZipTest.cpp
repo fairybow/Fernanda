@@ -69,7 +69,8 @@ private:
 
         [[nodiscard]] QByteArray read(const QString& relative) const
         {
-            return Fernanda::Io::read(absolute(relative));
+            return Fernanda::Io::tryRead(absolute(relative))
+                .value_or(QByteArray{});
         }
 
         void makeFolder(const QString& relative) const

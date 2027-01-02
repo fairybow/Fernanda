@@ -952,7 +952,8 @@ public:
     // A file that's there but can't be read, damaged (by a merge conflict,
     // say) or locked by another program, leaves its values unset too, and save
     // won't write it. That lasts until the vault next opens, even if the file
-    // is mended sooner, since these values aren't the ones in it
+    // is mended sooner, since these values aren't the ones in it. The number of
+    // snapshots to keep is the exception: it's the maximum, so none is deleted
     void load(const Coco::Path& vaultRoot)
     {
         auto appearance =
